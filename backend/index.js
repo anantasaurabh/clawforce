@@ -839,16 +839,17 @@ app.post('/api/linkedin/post-by-task', async (req, res) => {
     }
 
     const authData = authSnap.data();
-    const token = authData.linkedin_social_token;
+    const credentials = authData.credentials || {};
+    const token = credentials.linkedin_social_token || authData.linkedin_social_token;
     
     if (!token) {
-      return res.status(401).json({ error: 'LinkedIn token missing.' });
+      return res.status(401).json({ error: 'LinkedIn token missing from credentials.' });
     }
 
     // 2. Resolve URN
     let urn = null;
     if (target === 'personal') {
-      const personalInfoRaw = authData.LINKEDIN_PERSONAL_INFO || authData.linkedin_personal_urn || authData.linkedin_social_personal_urn;
+      const personalInfoRaw = credentials.LINKEDIN_PERSONAL_INFO || credentials.linkedin_personal_urn || credentials.linkedin_social_personal_urn || authData.LINKEDIN_PERSONAL_INFO || authData.linkedin_personal_urn || authData.linkedin_social_personal_urn;
       if (personalInfoRaw) {
         try {
           const info = typeof personalInfoRaw === 'string' ? JSON.parse(personalInfoRaw) : personalInfoRaw;
@@ -856,14 +857,28 @@ app.post('/api/linkedin/post-by-task', async (req, res) => {
         } catch (e) { urn = personalInfoRaw; }
       }
     } else {
-      const pageUrnRaw = authData.LINKEDIN_PAGE_URN || authData.linkedin_social_urn;
+      const pageUrnRaw = credentials.LINKEDIN_PAGE_URN || credentials.linkedin_social_urn || authData.LINKEDIN_PAGE_URN || authData.linkedin_social_urn;
       if (pageUrnRaw) {
         try {
           const pages = typeof pageUrnRaw === 'string' ? JSON.parse(pageUrnRaw) : pageUrnRaw;
-          if (Array.isArray(pages) && pages.length > 0) {
-            urn = pages[0].urn;
+          if (Array.isArray(pages)) {
+             // 1. Try to find a page matching the target name/slug
+             const targetLower = target.toLowerCase();
+             const match = pages.find(p => 
+               (p.name && p.name.toLowerCase().includes(targetLower)) || 
+               (p.urn && p.urn.toLowerCase().includes(targetLower))
+             );
+             
+             if (match) {
+               urn = match.urn;
+               console.log(`[LinkedIn] Matched page for target '${target}': ${match.name} (${urn})`);
+             } else {
+               // Fallback to first page if no match found
+               urn = pages[0]?.urn;
+               console.log(`[LinkedIn] No exact match for target '${target}'. Falling back to first page: ${urn}`);
+             }
           } else {
-            urn = pages.urn;
+            urn = pages.urn || pages;
           }
         } catch (e) { urn = pageUrnRaw; }
       }
@@ -905,10 +920,16 @@ app.post('/api/linkedin/post-by-task', async (req, res) => {
     res.json({ success: true, link });
 
   } catch (err) {
-    console.error('[LinkedInPostByTask] Failure:', err.response?.data || err.message);
-    res.status(err.response?.status || 500).json({ 
+    const errorDetails = err.response?.data || {};
+    const statusCode = err.response?.status || 500;
+    
+    console.error(`[LinkedInPostByTask] Failure (Status ${statusCode}):`, JSON.stringify(errorDetails, null, 2));
+    console.error(`[LinkedInPostByTask] Error Message:`, err.message);
+
+    res.status(statusCode).json({ 
       error: err.message, 
-      details: err.response?.data 
+      details: errorDetails,
+      hint: errorDetails.message || 'Check your LinkedIn permissions or URN format.'
     });
   }
 });
