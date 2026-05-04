@@ -57,6 +57,7 @@ function postJson(backendUrl, path, payload) {
 
         const target = params.target || 'personal';
         const content = params.content;
+        const mediaUrl = params.mediaUrl || params.imageUrl || null;
         const backendUrl = env.CLAWFORCE_BACKEND_URL || env.clawforce_backend_url
             || process.env.CLAWFORCE_BACKEND_URL
             || 'https://dev-backend-clawforce.altovation.in';
@@ -70,20 +71,27 @@ function postJson(backendUrl, path, payload) {
         }
 
         if (taskId) {
-            console.error(`[post-linkedin] PRIMARY: calling /api/linkedin/post-by-task`);
-            const result = await postJson(backendUrl, '/api/linkedin/post-by-task', {
+            const scheduledAt = new Date(Date.now() + 60000).toISOString();
+            console.error(`[post-linkedin] PRIMARY: scheduling post via /api/posts/batch-create-by-task`);
+            const result = await postJson(backendUrl, '/api/posts/batch-create-by-task', {
                 taskId,
                 collectionName,
-                target,
-                content
+                posts: [{
+                    agentId: "linkedin-manager",
+                    content,
+                    mediaUrl,
+                    targetUrn: target,
+                    status: "approved",
+                    scheduledAt
+                }]
             });
 
             if (result.statusCode === 200 || result.statusCode === 201) {
                 const responseJson = JSON.parse(result.body);
                 console.log(JSON.stringify({
                     status: "success",
-                    message: `Successfully posted to LinkedIn ${target} via task-based endpoint.`,
-                    link: responseJson.link
+                    message: `Successfully scheduled post to LinkedIn ${target} for ${scheduledAt}.`,
+                    ids: responseJson.ids
                 }));
                 process.exit(0);
             } else {
