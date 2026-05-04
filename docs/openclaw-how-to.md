@@ -1,8 +1,25 @@
+## sample prompt
+create agent image-creator using instructions below
 ## Create Agent
-1. openclaw agents add <agent-name>
-2. Change workspace use workspace-<agent-name>
+1. 
+use command 
+openclaw agents add <agent-name> --workspace ~/.openclaw/workspace-<agent-name>
+after the agent is created update, 
+
+##  SOUL.md
+##  Identity.md
+you will find those file in workspace dir
+
+
+
+
+## Create Agent
+1. openclaw agents add <agent-name> --workspace ~/.openclaw/workspace-<agent-name>
 ## Change SOUL.md
 ## Change Identity.md
+
+
+
 ## Add Skill
 in the skills folder add your skill in .md file
 use skill format
@@ -30,5 +47,6 @@ update `openclaw.json` skills section
 }   
 ```
 
-
- 
+## Infrastructure
+- **OpenClaw Server**: Hosted on VPS `opencalw`.
+- **Runner**: Hosted on a separate VPS.
