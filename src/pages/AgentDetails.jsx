@@ -175,6 +175,7 @@ export default function AgentDetails() {
   const [isSendingMessage, setIsSendingMessage] = useState(false);
   const [copying, setCopying] = useState(false);
   const [showHumanControls, setShowHumanControls] = useState(false);
+  const [actionLoading, setActionLoading] = useState(false);
   const humanControlsRef = useRef(null);
 
   // Refs for auto-scroll
@@ -336,6 +337,18 @@ export default function AgentDetails() {
     };
   }, [selectedTask?.id]);
 
+  // Sync selectedTask with tasks list to reflect status changes in modal
+  useEffect(() => {
+    if (selectedTask) {
+      const updatedTask = tasks.find(t => t.id === selectedTask.id);
+      if (updatedTask && JSON.stringify(updatedTask) !== JSON.stringify(selectedTask)) {
+        setSelectedTask(updatedTask);
+        // Reset action loading if the status has changed as expected
+        setActionLoading(false);
+      }
+    }
+  }, [tasks, selectedTask]);
+
   // Auto-scroll Effects
   useEffect(() => {
     if (detailTab === 'logs' && logsEndRef.current) {
@@ -403,31 +416,32 @@ export default function AgentDetails() {
   };
 
   const handleRetryTask = async () => {
-    if (!selectedTask) return;
+    if (!selectedTask || actionLoading) return;
     try {
+      setActionLoading(true);
       await taskService.updateTask(selectedTask.id, {
         status: 'enqueued',
         startTime: null,
         endTime: null,
         progress: 0
       });
-      // Optionally clear logs for the retry? 
-      // User didn't specify, standard Practice is to keep them or at least provide fresh ones.
-      // We will just set status to enqueued so runner picks it up.
     } catch (err) {
       console.error('Error retrying task:', err);
+      setActionLoading(false);
     }
   };
 
   const handleCancelTask = async () => {
-    if (!selectedTask) return;
+    if (!selectedTask || actionLoading) return;
     try {
+      setActionLoading(true);
       await taskService.updateTask(selectedTask.id, {
         status: 'cancelled',
         endTime: serverTimestamp()
       });
     } catch (err) {
       console.error('Error cancelling task:', err);
+      setActionLoading(false);
     }
   };
 
@@ -1278,17 +1292,19 @@ export default function AgentDetails() {
                 {selectedTask.status === 'in-progress' || selectedTask.status === 'enqueued' ? (
                   <button
                     onClick={handleCancelTask}
-                    className="w-full py-4 bg-white border-2 border-slate-900 text-slate-900 font-black text-xs uppercase tracking-widest rounded-xl hover:bg-slate-900 hover:text-white transition-all flex items-center justify-center gap-3 group"
+                    disabled={actionLoading}
+                    className="w-full py-4 bg-white border-2 border-slate-900 text-slate-900 font-black text-xs uppercase tracking-widest rounded-xl hover:bg-slate-900 hover:text-white transition-all flex items-center justify-center gap-3 group disabled:opacity-50"
                   >
-                    <StopCircle size={16} className="group-hover:scale-110 transition-transform" />
+                    {actionLoading ? <Loader2 size={16} className="animate-spin" /> : <StopCircle size={16} className="group-hover:scale-110 transition-transform" />}
                     Cancel Execution
                   </button>
                 ) : (
                   <button
                     onClick={handleRetryTask}
-                    className="w-full py-4 bg-slate-900 text-white font-black text-xs uppercase tracking-widest rounded-xl hover:bg-slate-800 transition-all flex items-center justify-center gap-3 group shadow-xl shadow-slate-900/20"
+                    disabled={actionLoading}
+                    className="w-full py-4 bg-slate-900 text-white font-black text-xs uppercase tracking-widest rounded-xl hover:bg-slate-800 transition-all flex items-center justify-center gap-3 group shadow-xl shadow-slate-900/20 disabled:opacity-50"
                   >
-                    <RotateCcw size={16} className="group-hover:rotate-180 transition-transform duration-500" />
+                    {actionLoading ? <Loader2 size={16} className="animate-spin" /> : <RotateCcw size={16} className="group-hover:rotate-180 transition-transform duration-500" />}
                     {selectedTask.status === 'completed' ? 'Restart Task' : 'Retry Task'}
                   </button>
                 )}

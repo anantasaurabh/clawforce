@@ -31,3 +31,5 @@ runner/service-account*
 landing-page/service-account*
 vite.config.js
 scratch/
+trello-*
+trello*

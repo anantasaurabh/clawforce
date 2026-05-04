@@ -191,7 +191,7 @@ async function processMission(missionId, mission) {
     OPENCLAW_TASK_ID: missionId,
     COLLECTION_NAME: COLLECTIONS.MISSIONS,
     OPENCLAW_SKILLS_PATH: '/var/www/web/hq-clawforce.altovation.in/public_html/agents/skills',
-    CLAWFORCE_BACKEND_URL: globalVars.CLAWFORCE_BACKEND_URL || 'https://dev-backend-clawforce.altovation.in'
+    CLAWFORCE_BACKEND_URL: process.env.CLAWFORCE_BACKEND_URL || 'https://dev-backend-clawforce.altovation.in'
   };
 
   console.log(`[Mission ${missionId}] TOKEN being injected: ${env.TOKEN ? 'YES' : 'NO'}`);

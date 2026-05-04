@@ -4,11 +4,15 @@ export default {
   scopes: 'w_member_social r_basicprofile r_organization_social rw_organization_admin w_organization_social',
   clientIdEnv: 'LINKEDIN_SOCIAL_CLIENT_ID',
   clientSecretEnv: 'LINKEDIN_SOCIAL_CLIENT_SECRET',
-  fieldMap: (data) => ({
-    linkedin_social_token: data.access_token,
-    linkedin_social_expires_at: Date.now() + (data.expires_in * 1000),
-    token_expires_at: Date.now() + (data.expires_in * 1000)
-  }),
+  fieldMap: (data) => {
+    const expiresIn = data.expires_in || data.expires;
+    const expiresAt = expiresIn ? Date.now() + (expiresIn * 1000) : null;
+    return {
+      linkedin_social_token: data.access_token,
+      linkedin_social_expires_at: expiresAt,
+      token_expires_at: expiresAt
+    };
+  },
   postAuthFetch: async (accessToken, axios) => {
     const headers = {
       Authorization: `Bearer ${accessToken}`,

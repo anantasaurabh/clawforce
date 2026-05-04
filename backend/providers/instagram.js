@@ -4,11 +4,15 @@ export default {
   scopes: 'public_profile,instagram_basic,instagram_content_publish,pages_show_list',
   clientIdEnv: 'INSTAGRAM_CONTENT_AUTOMATION_APP_ID',
   clientSecretEnv: 'INSTAGRAM_CONTENT_AUTOMATION_SECRET',
-  fieldMap: (data) => ({
-    instagram_access_token: data.access_token,
-    instagram_expires_at: Date.now() + (data.expires_in * 1000),
-    token_expires_at: Date.now() + (data.expires_in * 1000)
-  }),
+  fieldMap: (data) => {
+    const expiresIn = data.expires_in || data.expires;
+    const expiresAt = expiresIn ? Date.now() + (expiresIn * 1000) : null;
+    return {
+      instagram_access_token: data.access_token,
+      instagram_expires_at: expiresAt,
+      token_expires_at: expiresAt
+    };
+  },
   postAuthFetch: async (accessToken, axios) => {
     try {
       // 1. Get user info from FB

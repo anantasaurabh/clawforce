@@ -536,9 +536,13 @@ function MyConnections({ currentUser, deepLink, onDeepLinkHandled }) {
 
   const handleAuthorize = async (appId) => {
     try {
-      // The backend needs to start the OAuth flow.
-      // We will redirect the user to the backend which will construct the Auth URL.
-      const stateObj = { userId: currentUser.uid, agentId: 'settings' };
+      // Redirect user to the backend which will construct the Auth URL.
+      const currentUrl = window.location.origin + window.location.pathname + '#connection@' + appId;
+      const stateObj = { 
+        userId: currentUser.uid, 
+        agentId: 'settings',
+        redirectUrl: currentUrl
+      };
       const stateStr = btoa(JSON.stringify(stateObj));
       window.location.href = `${import.meta.env.VITE_BACKEND_URL}/auth/${appId}?state=${stateStr}`;
     } catch (err) {
@@ -606,8 +610,10 @@ function MyConnections({ currentUser, deepLink, onDeepLinkHandled }) {
             };
 
             const formatFullExpiry = (ts) => {
-              if (!ts) return null;
-              return new Date(ts).toLocaleString('en-US', {
+              if (!ts || isNaN(ts)) return null;
+              const date = new Date(ts);
+              if (date.toString() === 'Invalid Date') return null;
+              return date.toLocaleString('en-US', {
                 month: 'short',
                 day: 'numeric',
                 year: 'numeric',
@@ -669,7 +675,7 @@ function MyConnections({ currentUser, deepLink, onDeepLinkHandled }) {
                       <ExternalLink size={16} />
                     </button>
 
-                    {isConnected && expiresAt && (
+                    {isConnected && expiresAt && !isNaN(expiresAt) && (
                       <div className={cn(
                         "text-[10px] font-bold flex flex-col items-end",
                         isExpired || isNearExpiry ? "text-red-500" : "text-slate-400"

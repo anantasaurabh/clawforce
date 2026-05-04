@@ -110,10 +110,15 @@ app.get('/auth/:provider/callback', async (req, res) => {
     }
   };
 
-  const { userId, agentId } = getContext(state);
-  const redirectBase = (agentId && agentId !== 'settings') 
-    ? `${process.env.HQ_FRONTEND_URL}/agent/${agentId}` 
-    : `${process.env.HQ_FRONTEND_URL}/settings`;
+  const { userId, agentId, redirectUrl } = getContext(state);
+  
+  const hqBase = process.env.HQ_FRONTEND_URL || 'https://hq-clawforce.altovation.in';
+  
+  let redirectBase = redirectUrl || (
+    (agentId && agentId !== 'settings') 
+      ? `${hqBase}/agent/${agentId}` 
+      : `${hqBase}/settings`
+  );
 
   const actualError = error || error_message || error_code;
   const actualErrorDesc = error_description || error_message || `Auth error code ${error_code}`;

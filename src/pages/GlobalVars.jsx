@@ -290,7 +290,7 @@ export default function GlobalVars() {
           <h4 className="text-sm font-black text-amber-900 uppercase tracking-widest mb-1">Security Protocol</h4>
           <p className="text-sm text-amber-800/80 font-medium leading-relaxed">
             These variables are transmitted to the OpenClaw Runner and injected into the execution environment. 
-            Sensitive keys like <code className="bg-amber-100 px-1.5 py-0.5 rounded font-bold">CLAWFORCE_BACKEND_URL</code> or API endpoints should be managed with caution.
+            Sensitive keys like <code className="bg-amber-100 px-1.5 py-0.5 rounded font-bold">API_GATEWAY_URL</code> or API endpoints should be managed with caution.
             Changes take effect on the next task picked up by the runner.
           </p>
         </div>

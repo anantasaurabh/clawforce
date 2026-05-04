@@ -4,11 +4,15 @@ export default {
   scopes: 'openid profile email',
   clientIdEnv: 'LINKEDIN_PERSONAL_CLIENT_ID',
   clientSecretEnv: 'LINKEDIN_PERSONAL_CLIENT_SECRET',
-  fieldMap: (data) => ({
-    linkedin_personal_token: data.access_token,
-    linkedin_personal_expires_at: Date.now() + (data.expires_in * 1000),
-    token_expires_at: Date.now() + (data.expires_in * 1000)
-  }),
+  fieldMap: (data) => {
+    const expiresIn = data.expires_in || data.expires;
+    const expiresAt = expiresIn ? Date.now() + (expiresIn * 1000) : null;
+    return {
+      linkedin_personal_token: data.access_token,
+      linkedin_personal_expires_at: expiresAt,
+      token_expires_at: expiresAt
+    };
+  },
   postAuthFetch: async (accessToken, axios) => {
     const headers = { Authorization: `Bearer ${accessToken}` };
     const url = 'https://api.linkedin.com/v2/userinfo';

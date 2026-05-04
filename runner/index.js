@@ -136,7 +136,7 @@ async function processTask(collectionName, taskId, task) {
     OPENCLAW_TASK_ID: taskId,
     COLLECTION_NAME: collectionName,
     OPENCLAW_SKILLS_PATH: '/var/www/web/hq-clawforce.altovation.in/public_html/agents/skills',
-    CLAWFORCE_BACKEND_URL: globalVars.CLAWFORCE_BACKEND_URL || 'https://dev-backend-clawforce.altovation.in'
+    CLAWFORCE_BACKEND_URL: process.env.CLAWFORCE_BACKEND_URL || 'https://dev-backend-clawforce.altovation.in'
   };
 
   console.log(`[Runner] TOKEN being injected: ${env.TOKEN ? 'YES' : 'NO'}`);

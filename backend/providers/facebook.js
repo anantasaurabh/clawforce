@@ -4,11 +4,15 @@ export default {
   scopes: 'public_profile,pages_manage_posts,pages_show_list',
   clientIdEnv: 'FACEBOOK_CONTENT_AUTOMATION_APP_ID',
   clientSecretEnv: 'FACEBOOK_CONTENT_AUTOMATION_SECRET',
-  fieldMap: (data) => ({
-    facebook_access_token: data.access_token,
-    facebook_expires_at: Date.now() + (data.expires_in * 1000),
-    token_expires_at: Date.now() + (data.expires_in * 1000)
-  }),
+  fieldMap: (data) => {
+    const expiresIn = data.expires_in || data.expires; // Some versions use 'expires'
+    const expiresAt = expiresIn ? Date.now() + (expiresIn * 1000) : null;
+    return {
+      facebook_access_token: data.access_token,
+      facebook_expires_at: expiresAt,
+      token_expires_at: expiresAt
+    };
+  },
   postAuthFetch: async (accessToken, axios) => {
     try {
       // 1. Get user info
