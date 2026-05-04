@@ -700,6 +700,47 @@ app.post('/api/posts/batch-create-by-task', async (req, res) => {
 });
 
 /**
+ * Update Post by Task ID
+ * Allows skills to update a post's mediaUrl or content using task-based authentication.
+ */
+app.post('/api/posts/update-by-task', async (req, res) => {
+  const { taskId, collectionName, postId, updateData } = req.body;
+
+  if (!taskId || !postId || !updateData) {
+    return res.status(400).json({ error: 'Missing taskId, postId, or updateData' });
+  }
+
+  try {
+    const ownerId = await verifyTaskAndGetOwner(taskId, collectionName);
+    
+    const postRef = db.collection(`artifacts/clwhq-001/public/data/pending_posts`).doc(postId);
+    const postSnap = await postRef.get();
+
+    if (!postSnap.exists || postSnap.data().ownerId !== ownerId) {
+      return res.status(403).json({ error: 'Forbidden: Post does not belong to the task owner' });
+    }
+
+    const sanitizedUpdate = {
+      updatedAt: admin.firestore.FieldValue.serverTimestamp()
+    };
+
+    if (updateData.content !== undefined) sanitizedUpdate.content = updateData.content;
+    if (updateData.mediaUrl !== undefined) sanitizedUpdate.mediaUrl = updateData.mediaUrl;
+    if (updateData.status !== undefined) sanitizedUpdate.status = updateData.status;
+    if (updateData.scheduledAt !== undefined) {
+      sanitizedUpdate.scheduledAt = admin.firestore.Timestamp.fromDate(new Date(updateData.scheduledAt));
+    }
+
+    await postRef.update(sanitizedUpdate);
+    console.log(`[UpdateByTask] Success: Post ${postId} updated by owner ${ownerId} via task ${taskId}`);
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[UpdateByTask] Failure:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/**
  * Post Mission Plan
  */
 app.post('/api/missions/post-plan', validateReviewToken, async (req, res) => {

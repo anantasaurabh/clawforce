@@ -196,6 +196,46 @@ export default function GlobalVars() {
         </div>
       </div>
 
+      {/* CDN Configuration Section */}
+      <div className="bg-slate-900 rounded-[2.5rem] border border-slate-800 shadow-[0_20px_50px_rgba(0,0,0,0.3)] p-8 text-white">
+        <div className="flex items-center gap-4 mb-6">
+          <div className="p-3 bg-brand-primary/20 rounded-2xl text-brand-primary">
+            <Upload size={24} />
+          </div>
+          <div>
+            <h3 className="text-xl font-black">Image CDN Deployment</h3>
+            <p className="text-slate-400 text-sm font-medium">Configure remote storage for AI-generated assets.</p>
+          </div>
+        </div>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {[
+            { key: 'CDN_SERVER', label: 'Server Host', placeholder: 'e.g. cdn.example.com' },
+            { key: 'CDN_PORT', label: 'SSH Port', placeholder: '22' },
+            { key: 'CDN_FOLDER', label: 'Target Folder', placeholder: '/var/www/cdn' },
+            { key: 'CDN_URL_PREFIX', label: 'Public URL Prefix', placeholder: 'https://cdn.example.com/' }
+          ].map((field) => (
+            <div key={field.key} className="space-y-2">
+              <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest block ml-1">{field.label}</label>
+              <input
+                type="text"
+                value={editedVars[field.key] || ''}
+                onChange={(e) => handleUpdateValue(field.key, e.target.value)}
+                placeholder={field.placeholder}
+                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-sm font-medium focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary outline-none transition-all placeholder:opacity-30"
+              />
+            </div>
+          ))}
+        </div>
+        
+        <div className="mt-6 flex items-start gap-3 bg-slate-800/50 p-4 rounded-2xl border border-slate-700/50">
+          <AlertCircle size={18} className="text-amber-400 shrink-0 mt-0.5" />
+          <p className="text-xs text-slate-400 leading-relaxed">
+            <span className="font-bold text-slate-300">Public Key Auth Required:</span> Ensure the OpenClaw Runner's public key is added to the CDN server's <code className="bg-slate-700 px-1 rounded text-slate-200">authorized_keys</code>. Password-based auth is not supported for automated uploads.
+          </p>
+        </div>
+      </div>
+
       <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-[0_20px_50px_rgba(0,0,0,0.02)] overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
