@@ -1,19 +1,13 @@
-# Antigravity Rules
+# Project Rules & Guidelines
 
-You are a senior developer working on the Clawforce HQ platform.
-Follow these rules strictly when editing this codebase:
+## Firestore Management
+- **Schema Documentation**: The `docs/firestore-setup.md` file MUST always be kept in sync with the actual Firestore structure. Any changes to collections, documents, or field schemas must be documented there immediately.
+- **Structural Changes & Migrations**: 
+    - If a structural change is introduced (e.g., field renaming, data type changes, collection restructuring), you MUST create a migration script in the `migrations/` directory.
+    - Migration scripts should be Node.js files that use `firebase-admin` to apply changes.
+    - These scripts must be configured to use `backend/service-account-alpha.json` to update the `clawhub-alpha` environment.
+    - Name migration scripts with a timestamp prefix for ordering (e.g., `YYYYMMDD_HHMMSS_description.js`).
 
-## Git Management
-- **Atomic Commits**: Every task or significant logical change should be committed.
-- **Commit Messages**: Use conventional commits (e.g., `feat:`, `fix:`, `chore:`, `style:`, `refactor:`).
-- **No Direct Master Push**: If possible, suggest branch workflows. However, for quick iterations as an agent, ensure every major step is committed locally so the user can easily revert.
-- **Always Verify**: Before committing, check for lint errors or obvious breaks if tools allow.
-
-## Development Standards
-- **Component Archetypes**: Keep React components consistent with the existing `src/pages` and `src/layouts` patterns.
-- **Styling**: Use the existing design system tokens in `src/index.css`.
-- **Firebase**: All database interactions should go through `src/services/firestore.js` or `src/firebase.js`.
-
-## Operational Mode
-- When starting a task, announce your plan.
-- After finishing a piece of work, summarize what was done and what the commit hash is.
+## General Development
+- **Git**: Follow atomic commit patterns and conventional commit messages (`feat:`, `fix:`, `docs:`, etc.).
+- **Consistency**: Maintain consistency with existing patterns in `src/pages`, `src/layouts`, and `src/services`.
