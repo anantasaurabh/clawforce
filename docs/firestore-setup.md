@@ -75,7 +75,44 @@ This path contains shared data managed primarily by the SuperAdmin.
 * **Fields:**  
   * `isConfigured`: (boolean) Flag to quickly check if the agent is ready for deployment.
 
-## **4\. Database Setup Checklist**
+### **3.2 `userConfigs` Collection**
+
+* **Path:** `/artifacts/{appId}/userConfigs/{userId}`
+* **Fields:**
+  * `sharedParameters`: (map) Global variables shared across agents (e.g., brand names, common tags).
+
+### **3.3 `userAuthorizations` Collection**
+
+* **Path:** `/artifacts/{appId}/userAuthorizations/{userId}/providers`
+* **Document ID:** Provider Slug (e.g., `facebook`, `linkedin`)
+* **Fields:**
+  * `credentials`: (map) Encrypted or raw OAuth tokens and identifiers.
+
+## **4. Extended Operational Data (`/artifacts/{appId}/public/data/`)**
+
+### **4.1 `pending_posts` Collection**
+Used by the `cron-scheduler.js` to manage scheduled social media content.
+
+* **Fields:**
+  * `content`: (string) Post text.
+  * `mediaUrl`: (string) Optional image/video URL.
+  * `agentId`: (string) Creator agent.
+  * `ownerId`: (string) User UID.
+  * `status`: (string) `draft`, `approved`, `completed`, `failed`.
+  * `scheduledAt`: (timestamp) Time to publish.
+  * `publishedAt`: (timestamp) Actual publication time.
+  * `targetUrn`: (string) Social media specific ID (Page ID, etc).
+
+### **4.2 `missions` Collection**
+High-level groupings of multiple tasks.
+
+### **4.3 `silent_tasks` Collection**
+Background tasks that don't require immediate UI feedback or human intervention.
+
+### **4.4 `globalVars` Collection**
+Global system-wide variables.
+
+## **5. Database Setup Checklist**
 
 1. **Security:** By storing `credentials` in the `/users/{userId}/` path, other operators cannot steal a user's API keys.  
 
