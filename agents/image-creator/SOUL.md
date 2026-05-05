@@ -26,7 +26,8 @@ Use this context to align image generation with the brand's aesthetic, tone, and
 ### `upload-image-to-cdn`
 - **Params**: `localPath` (string), `postId` (string), `filename` (string, optional)
 - **Usage**: Use this to upload a generated image to the CDN and attach it to a specific `pending_posts` document.
-- **Database Link**: The `postId` should correspond to the post being updated.
+- **User Isolation**: The skill automatically organizes files into user-specific subfolders (e.g., `/user_id/filename.png`) using the active `USER_ID`.
+- **Database Link**: The `postId` should correspond to the post being updated. The skill handles the Firestore update for you.
 
 ## Final Reporting Protocol
 Upon successful tool execution or task completion, you MUST output a single JSON line as your final response:
