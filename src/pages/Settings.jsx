@@ -38,7 +38,12 @@ import {
   Image as ImageIcon,
   Link2,
   ExternalLink,
-  Edit
+  Edit,
+  Users,
+  Volume2,
+  Palette,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -93,7 +98,7 @@ export default function Settings() {
   }, []);
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto">
+    <div className="space-y-6 mx-auto">
       <div>
         <h1 className="text-4xl font-black text-slate-900">System Settings</h1>
         <p className="text-slate-500 mt-1 font-medium">Manage your account connections and system configurations.</p>
@@ -122,25 +127,25 @@ export default function Settings() {
       )}
 
       {/* Tabs */}
-      <div className="flex bg-white p-1 rounded-2xl border border-slate-100 shadow-sm w-fit">
+      <div className="flex items-center border-b border-slate-100 overflow-x-auto no-scrollbar mb-4">
         <button
           onClick={() => setActiveTab('my-company')}
           className={cn(
-            "px-6 py-2 rounded-xl text-sm font-bold transition-all whitespace-nowrap",
+            "px-1 mx-4 py-3 text-sm font-bold transition-all whitespace-nowrap border-b-4",
             activeTab === 'my-company'
-              ? "bg-slate-50 text-brand-primary shadow-inner"
-              : "text-slate-400 hover:text-slate-600"
+              ? "text-slate-900 border-brand-primary"
+              : "text-slate-400 border-transparent hover:text-slate-600"
           )}
         >
-          My Company
+          My Identity
         </button>
         <button
           onClick={() => setActiveTab('my-connections')}
           className={cn(
-            "px-6 py-2 rounded-xl text-sm font-bold transition-all whitespace-nowrap",
+            "px-1 mx-4 py-3 text-sm font-bold transition-all whitespace-nowrap border-b-4",
             activeTab === 'my-connections'
-              ? "bg-slate-50 text-brand-primary shadow-inner"
-              : "text-slate-400 hover:text-slate-600"
+              ? "text-slate-900 border-brand-primary"
+              : "text-slate-400 border-transparent hover:text-slate-700"
           )}
         >
           My Connections
@@ -149,10 +154,10 @@ export default function Settings() {
           <button
             onClick={() => setActiveTab('auth-providers')}
             className={cn(
-              "px-6 py-2 rounded-xl text-sm font-bold transition-all whitespace-nowrap",
+              "px-1 mx-4 py-3 text-sm font-bold transition-all whitespace-nowrap border-b-4",
               activeTab === 'auth-providers'
-                ? "bg-slate-50 text-brand-primary shadow-inner"
-                : "text-slate-400 hover:text-slate-600"
+                ? "text-slate-900 border-brand-primary"
+                : "text-slate-400 border-transparent hover:text-slate-700"
             )}
           >
             Auth Providers (Admin)
@@ -170,27 +175,134 @@ export default function Settings() {
 // --- My Company Component ---
 
 function MyCompany({ currentUser }) {
-  const [companyData, setCompanyData] = useState({ companyInfo: '', icp: '', companyId: '' });
+  const [companyData, setCompanyData] = useState({
+    companyInfo: '',
+    icp: '',
+    brandInfo: '',
+    imageGuidelines: '',
+    companyId: '',
+    globalReviewToken: ''
+  });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [building, setBuilding] = useState(false);
-  const [activeLocalTab, setActiveLocalTab] = useState('info');
+  const [buildingField, setBuildingField] = useState(null); // 'icp', 'brandInfo', or 'imageGuidelines'
+  const [activeLocalTab, setActiveLocalTab] = useState('identity');
   const [copySuccess, setCopySuccess] = useState(false);
-  // Use a ref so Firestore snapshot callbacks always see the latest value of `building`
-  // without needing to re-register listeners on every state change.
-  const buildingRef = React.useRef(false);
+  const [currentExampleIndex, setCurrentExampleIndex] = useState(0);
+
+  const allExamples = {
+    identity: [
+      {
+        title: 'SaaS / Tech Startup',
+        image: '/examples/core_identity_example_tech_1777920041908.png',
+        description: 'We provide AI-driven marketing automation for e-commerce brands, helping them scale without increasing headcount. Our mission is to democratize elite-level marketing strategy.'
+      },
+      {
+        title: 'Local Service Business',
+        image: '/examples/identity_local_service_1777920767853.png',
+        description: 'A family-owned plumbing and HVAC company serving the tri-state area. We pride ourselves on 24/7 availability, transparent pricing, and 5-star community trust.'
+      },
+      {
+        title: 'E-commerce Brand',
+        image: '/examples/minimalist_clean_style_1777917912657.png',
+        description: 'A sustainable lifestyle brand focusing on organic home goods and eco-friendly kitchenware. We cater to modern families who value quality and environmental responsibility.'
+      },
+      {
+        title: 'Content Creator / Portfolio',
+        image: '/examples/identity_creator_portfolio_1777920804390.png',
+        description: 'A digital creator focusing on high-end lifestyle, tech reviews, and minimal productivity. Built for an audience that values aesthetic excellence and focused living.'
+      }
+    ],
+    icp: [
+      {
+        title: 'B2B Decision Makers',
+        image: '/examples/target_audience_example_b2b_1777920076463.png',
+        description: 'Marketing Directors at mid-sized e-commerce companies ($1M-$10M ARR) who are struggling with manual campaign management and high customer acquisition costs.'
+      },
+      {
+        title: 'Health-Conscious Shoppers',
+        image: '/examples/icp_d2c_health_shopper_1777920844584.png',
+        description: 'Millennial professionals living in urban areas who prioritize organic ingredients, sustainable packaging, and transparent brand ethics in their daily purchases.'
+      },
+      {
+        title: 'Enterprise Tech Leaders',
+        image: '/examples/icp_enterprise_tech_leader_1777920887407.png',
+        description: 'CTOs and VPs of Engineering at Fortune 500 companies looking for enterprise-grade AI solutions that comply with strict security and data privacy regulations.'
+      },
+      {
+        title: 'Local Homeowners',
+        image: '/examples/identity_local_service_1777920767853.png',
+        description: 'Middle-aged homeowners in suburban neighborhoods who value reliability and long-term maintenance partnerships for their high-value residential properties.'
+      }
+    ],
+    brand: [
+      {
+        title: 'Friendly & Witty',
+        image: '/examples/brand_voice_example_friendly_1777920112286.png',
+        description: 'Our voice is like a smart, funny friend. We use clear language, relatable analogies, and a touch of humor to make complex topics feel approachable and fun.'
+      },
+      {
+        title: 'Authoritative & Bold',
+        image: '/examples/moody_cinematic_style_1777917964987.png',
+        description: 'We are the industry experts. Our voice is confident, direct, and uncompromising on quality. We lead with data-driven insights and bold results that speak for themselves.'
+      },
+      {
+        title: 'Inspirational & Visionary',
+        image: '/examples/brand_voice_inspirational_1777920933960.png',
+        description: 'We believe in the power of potential. Our voice is empathetic, powerful, and always looking toward the horizon. We inspire our community to build the future they imagine.'
+      },
+      {
+        title: 'Educational & Simple',
+        image: '/examples/brand_voice_educational_1777920981161.png',
+        description: 'Complexity is the enemy. Our voice is the ultimate simplifier—clear, helpful, and intellectually accessible. We break down the hardest problems into simple, actionable steps.'
+      }
+    ],
+    visuals: [
+      {
+        title: 'Minimalist & Clean',
+        image: '/examples/minimalist_clean_style_1777917912657.png',
+        description: 'Soft pastels, high white space, san-serif typography. Best for modern, professional, and breathable designs.'
+      },
+      {
+        title: 'Vibrant & Energetic',
+        image: '/examples/vibrant_energetic_style_1777917935686.png',
+        description: 'High contrast, bold neon colors, dynamic angles. Best for youthful, striking, and high-energy brands.'
+      },
+      {
+        title: 'Moody & Cinematic',
+        image: '/examples/moody_cinematic_style_1777917964987.png',
+        description: 'Deep shadows, warm amber highlights, film grain. Best for high-end lifestyle and storytelling-driven content.'
+      },
+      {
+        title: 'Premium & Elegant',
+        image: '/examples/premium_elegant_style_1777917993635.png',
+        description: 'Gold accents, deep matte black backgrounds, luxurious textures. Best for sophisticated and exclusive products.'
+      }
+    ]
+  };
+
+  const activeExamples = allExamples[activeLocalTab] || [];
+
+  // Use a ref for real-time listeners to avoid stale closures
+  const buildingFieldRef = React.useRef(null);
+
+  const tabs = [
+    { id: 'identity', label: 'Core Identity', icon: Building2, hint: 'Tell Clawforce about your business, products, and overall mission. This is the foundation for everything else.' },
+    { id: 'icp', label: 'Target Audience', icon: Users, canGenerate: true, hint: 'A detailed breakdown of who you are selling to. Use the "Let Clawforce Generate" button to build this from your identity.' },
+    { id: 'brand', label: 'Brand Voice', icon: Volume2, canGenerate: true, hint: 'Define your tone, personality, and communication style. This ensures all generated content sounds like you.' },
+    { id: 'visuals', label: 'Visual Style', icon: Palette, canGenerate: true, hint: 'Guidelines for images, colors, and creative direction. Includes examples of what to aim for.' },
+  ];
+
+  const activeTab = tabs.find(t => t.id === activeLocalTab);
 
   useEffect(() => {
     // Initial fetch
     configService.getCompanyInfo(currentUser.uid).then(data => {
-      setCompanyData(data);
+      setCompanyData(prev => ({ ...prev, ...data }));
       setLoading(false);
     });
 
-    // --- Real-time listener for ICP updates ---
-    // IMPORTANT: We use buildingRef.current instead of the `building` state variable
-    // to avoid the stale closure bug where the snapshot callback would always see
-    // `building=false` from the time the effect first ran.
+    // Real-time listener for config updates
     const unsubConfig = onSnapshot(doc(db, `artifacts/clwhq-001/userConfigs`, currentUser.uid), (docSnap) => {
       if (docSnap.exists()) {
         const data = docSnap.data();
@@ -198,285 +310,352 @@ function MyCompany({ currentUser }) {
           ...prev,
           companyInfo: data.companyInfo || prev.companyInfo,
           icp: data.icp || prev.icp,
-          companyId: data.companyId || prev.companyId || currentUser.uid
+          brandInfo: data.brandInfo || prev.brandInfo,
+          imageGuidelines: data.imageGuidelines || prev.imageGuidelines,
+          companyId: data.companyId || prev.companyId || currentUser.uid,
+          globalReviewToken: data.globalReviewToken || prev.globalReviewToken
         }));
-        // Use ref so this callback always sees the latest building state
-        if (data.icp && buildingRef.current) {
-          buildingRef.current = false;
-          setBuilding(false);
+
+        // If the field we are building has content now, stop the loading state
+        const fieldMap = { 'icp': 'icp', 'brand': 'brandInfo', 'visuals': 'imageGuidelines' };
+        const currentTargetField = fieldMap[buildingFieldRef.current];
+        if (currentTargetField && data[currentTargetField]) {
+          buildingFieldRef.current = null;
+          setBuildingField(null);
         }
       }
     });
 
-    // --- Real-time listener for task status (always active, handles failures & completion) ---
+    // Real-time listener for task status
     const tasksRef = collection(db, `artifacts/clwhq-001/public/data/silent_tasks`);
-    const q = query(tasksRef, where('ownerId', '==', currentUser.uid), orderBy('startTime', 'desc'), limit(1));
+    // WORKAROUND: Remove orderBy to avoid composite index requirement (failed-precondition)
+    const q = query(tasksRef, where('ownerId', '==', currentUser.uid));
     const unsubTasks = onSnapshot(q, (snapshot) => {
-      if (!snapshot.empty && buildingRef.current) {
-        const taskData = snapshot.docs[0].data();
+      if (!snapshot.empty && buildingFieldRef.current) {
+        // Sort client-side to find the latest task
+        const sortedDocs = [...snapshot.docs].sort((a, b) => {
+          const timeA = a.data().startTime?.toMillis() || 0;
+          const timeB = b.data().startTime?.toMillis() || 0;
+          return timeB - timeA;
+        });
+
+        const taskData = sortedDocs[0].data();
         if (taskData.status === 'failed') {
-          buildingRef.current = false;
-          setBuilding(false);
-          console.error('ICP Build Task Failed:', taskData.error);
+          console.error(`Task failed for ${buildingFieldRef.current}:`, taskData.error);
+          buildingFieldRef.current = null;
+          setBuildingField(null);
         } else if (taskData.status === 'completed') {
-          // Task completed — ICP should arrive via the config listener above.
-          // If it doesn't arrive within 10s, release the building lock anyway.
+          // Content should arrive via config listener. Timeout if it doesn't.
           setTimeout(() => {
-            if (buildingRef.current) {
-              buildingRef.current = false;
-              setBuilding(false);
+            if (buildingFieldRef.current) {
+              buildingFieldRef.current = null;
+              setBuildingField(null);
             }
-          }, 10000);
+          }, 15000);
         }
       }
+    }, (error) => {
+      console.error('[Firestore] Task snapshot error:', error);
     });
 
     return () => {
       unsubConfig();
       unsubTasks();
     };
-  }, [currentUser.uid]); // Only re-run on uid change; building is tracked via ref
+  }, [currentUser.uid]);
 
-  const handleSaveAndBuild = async () => {
-    if (!companyData.companyInfo.trim()) return;
+  // Reset example index when switching tabs
+  useEffect(() => {
+    setCurrentExampleIndex(0);
+  }, [activeLocalTab]);
 
+  const handleSaveField = async (field, value) => {
     setSaving(true);
     try {
-      // 0. Ensure Review Token exists
-      await configService.initializeGlobalReviewToken(currentUser.uid);
-
-      // 1. Save company info
-      await configService.updateCompanyInfo(currentUser.uid, {
-        companyInfo: companyData.companyInfo
-      });
-
-      // 2. Spawn silent task for icp-builder
-      buildingRef.current = true; // Set ref BEFORE setBuilding so listeners see it immediately
-      setBuilding(true);
-      await taskService.createSilentOperation(
-        currentUser.uid,
-        'icp-builder',
-        'Build Ideal Customer Profile (ICP)',
-        `Build a detailed ICP based on the following company information:\n\n${companyData.companyInfo}\n\nOutput the final ICP in markdown format.`,
-        { companyInfo: companyData.companyInfo }
-      );
+      const fieldMap = { 'identity': 'companyInfo', 'icp': 'icp', 'brand': 'brandInfo', 'visuals': 'imageGuidelines' };
+      const dbField = fieldMap[field];
+      await configService.updateCompanyInfo(currentUser.uid, { [dbField]: value });
     } catch (err) {
       console.error(err);
-      buildingRef.current = false;
-      setBuilding(false);
     } finally {
       setSaving(false);
     }
   };
 
-  const handleSaveICP = async () => {
+  const handleGenerate = async (field) => {
+    if (!companyData.companyInfo.trim()) {
+      alert("Please provide Company Identity first so Clawforce has context to generate this.");
+      setActiveLocalTab('identity');
+      return;
+    }
+
     setSaving(true);
     try {
-      await configService.updateCompanyInfo(currentUser.uid, {
-        icp: companyData.icp.substring(0, 5000)
-      });
+      // 0. Ensure Review Token exists
+      const token = await configService.initializeGlobalReviewToken(currentUser.uid);
+
+      let agentId = 'strategy-architect';
+      let title, prompt;
+      
+      if (field === 'icp') {
+        title = 'Strategy Architect: Building Target Audience';
+        prompt = `Build a detailed Ideal Customer Profile (ICP) based on the following company information:\n\n${companyData.companyInfo}\n\nOutput the final ICP in markdown format. Use the skill 'post-config-by-task' with field='icp'.`;
+      } else if (field === 'brand') {
+        title = 'Strategy Architect: Crafting Brand Voice';
+        prompt = `Craft detailed Brand Guidelines (Voice, Tone, Personality) based on the following company information:\n\n${companyData.companyInfo}\n\nOutput the final guidelines in markdown format. Use the skill 'post-config-by-task' with field='brandInfo'.`;
+      } else if (field === 'visuals') {
+        title = 'Strategy Architect: Defining Visual Style';
+        prompt = `Define detailed Visual Style Guidelines (Image style, color palette, creative direction) based on the following company information:\n\n${companyData.companyInfo}\n\nInclude examples or descriptions of ideal visuals. Output in markdown format. Use the skill 'post-config-by-task' with field='imageGuidelines'.`;
+      }
+
+      buildingFieldRef.current = field;
+      setBuildingField(field);
+
+      await taskService.createSilentOperation(
+        currentUser.uid,
+        agentId,
+        title,
+        prompt,
+        {
+          companyInfo: companyData.companyInfo,
+          targetField: field // passed for metadata
+        }
+      );
     } catch (err) {
       console.error(err);
+      buildingFieldRef.current = null;
+      setBuildingField(null);
     } finally {
       setSaving(false);
     }
   };
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(companyData.icp);
+    const fieldMap = { 'identity': 'companyInfo', 'icp': 'icp', 'brand': 'brandInfo', 'visuals': 'imageGuidelines' };
+    const content = companyData[fieldMap[activeLocalTab]];
+    navigator.clipboard.writeText(content);
     setCopySuccess(true);
     setTimeout(() => setCopySuccess(false), 2000);
   };
 
-  const handleDownload = () => {
-    const element = document.createElement("a");
-    const file = new Blob([companyData.icp], { type: 'text/plain' });
-    element.href = URL.createObjectURL(file);
-    element.download = `ICP-${companyData.companyId || 'company'}.md`;
-    document.body.appendChild(element);
-    element.click();
+  const activeContent = (() => {
+    const fieldMap = { 'identity': 'companyInfo', 'icp': 'icp', 'brand': 'brandInfo', 'visuals': 'imageGuidelines' };
+    return companyData[fieldMap[activeLocalTab]] || '';
+  })();
+
+  const setContent = (val) => {
+    const fieldMap = { 'identity': 'companyInfo', 'icp': 'icp', 'brand': 'brandInfo', 'visuals': 'imageGuidelines' };
+    setCompanyData({ ...companyData, [fieldMap[activeLocalTab]]: val });
   };
 
   if (loading) return <div className="flex items-center justify-center p-12"><Loader2 className="animate-spin text-brand-primary" size={32} /></div>;
 
   return (
-    <div className="bg-white rounded-[40px] border border-slate-100 shadow-[0_20px_60px_rgba(0,0,0,0.02)] overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-700">
-      {/* Header & Tabs */}
-      <div className="px-10 py-2 border-b border-slate-50 flex flex-col lg:flex-row lg:items-center justify-between gap-6 bg-slate-50/30">
-        <div className="flex items-center gap-4">
-          <div className="w-14 h-14 bg-white rounded-2xl flex items-center justify-center text-slate-900 border border-slate-100 shadow-sm">
-            {activeLocalTab === 'info' ? <Building2 size={28} /> : <Sparkles className="text-brand-primary" size={28} />}
-          </div>
-          <div>
-            <h2 className="text-2xl font-black text-slate-900 leading-none">
-              {activeLocalTab === 'info' ? 'Company Identity' : 'Ideal Customer Profile'}
-            </h2>
-            <p className="text-sm text-slate-400 font-medium mt-1.5">
-              {activeLocalTab === 'info' ? 'Define your company mission and target market.' : 'AI-generated strategist output based on your identity.'}
-            </p>
-          </div>
+    <div className="flex flex-col lg:flex-row gap-6 h-[700px] animate-in fade-in slide-in-from-bottom-4 duration-700">
+      {/* Sidebar - File Browser Style */}
+      <div className="w-full lg:w-72 shrink-0 bg-white rounded-[32px] border border-slate-100 shadow-sm flex flex-col overflow-hidden">
+        <div className="p-6 border-b border-slate-50 bg-slate-50/30">
+          <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
+            <Building2 size={14} /> My Identity
+          </h3>
+        </div>
+        <div className="flex-1 p-3 space-y-1 overflow-y-auto">
+          {tabs.map(tab => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveLocalTab(tab.id)}
+              className={cn(
+                "w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl transition-all text-sm font-bold group",
+                activeLocalTab === tab.id
+                  ? "bg-slate-900 text-white shadow-xl shadow-slate-900/10"
+                  : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+              )}
+            >
+              <tab.icon size={18} className={cn(activeLocalTab === tab.id ? "text-brand-primary" : "text-slate-300 group-hover:text-slate-400")} />
+              <span className="flex-1 text-left">{tab.label}</span>
+              {buildingField === tab.id && <RefreshCw size={14} className="animate-spin text-brand-primary" />}
+            </button>
+          ))}
         </div>
 
-        <div className="flex bg-white p-1.5 rounded-2xl border border-slate-100 shadow-sm self-start lg:self-center">
-          <button
-            onClick={() => setActiveLocalTab('info')}
-            className={cn(
-              "px-6 py-2.5 rounded-xl text-sm font-black transition-all flex items-center gap-2",
-              activeLocalTab === 'info'
-                ? "bg-slate-900 text-white shadow-lg shadow-slate-900/20"
-                : "text-slate-400 hover:text-slate-600"
-            )}
-          >
-            <Building2 size={16} />
-            My Identity
-          </button>
-          <button
-            onClick={() => setActiveLocalTab('icp')}
-            className={cn(
-              "px-6 py-2.5 rounded-xl text-sm font-black transition-all flex items-center gap-2",
-              activeLocalTab === 'icp'
-                ? "bg-slate-900 text-white shadow-lg shadow-slate-900/20"
-                : "text-slate-400 hover:text-slate-600"
-            )}
-          >
-            <Sparkles size={16} />
-            ICP Strategy
-          </button>
-        </div>
-      </div>
-
-      <div className="p-4">
-        {activeLocalTab === 'info' ? (
-          <div className="space-y-8 animate-in fade-in duration-500">
-            <div className="relative group">
-              <div className="absolute -top-4 -left-4 w-24 h-24 bg-brand-primary/5 rounded-full blur-3xl opacity-0 group-focus-within:opacity-100 transition-opacity" />
-              <textarea
-                value={companyData.companyInfo}
-                onChange={(e) => setCompanyData({ ...companyData, companyInfo: e.target.value })}
-                placeholder="E.g. We are an AI company that provides AI-driven marketing automation for e-commerce brands..."
-                className="w-full h-[500px] p-8 rounded-[32px] bg-slate-50 border border-slate-100 focus:bg-white focus:ring-8 focus:ring-brand-primary/5 focus:border-brand-primary/20 transition-all resize-none text-slate-700 font-bold text-lg leading-relaxed shadow-inner"
-              />
-              <div className="absolute top-8 right-8 text-slate-300 group-focus-within:text-brand-primary/40 transition-colors pointer-events-none">
-                <FileText size={24} />
-              </div>
+        {companyData.companyId && (
+          <div className="p-6 border-t border-slate-50 bg-slate-50/30">
+            <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Company Token</div>
+            <div className="text-[10px] font-mono text-slate-500 bg-white border border-slate-100 rounded-lg p-2 break-all line-clamp-2">
+              {companyData.globalReviewToken || 'Token Pending...'}
             </div>
-
-            <div className="flex flex-col sm:flex-row items-center justify-end gap-4">
-              <div className="px-6 py-4 bg-slate-50 rounded-2xl border border-slate-100 flex items-center gap-3">
-                <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Agentic Soul Ready</span>
-              </div>
-
-              <button
-                onClick={handleSaveAndBuild}
-                disabled={saving || building || !companyData.companyInfo.trim()}
-                className={cn(
-                  "w-full sm:w-auto px-10 py-5 rounded-2xl font-black uppercase tracking-widest text-sm flex items-center justify-center gap-3 transition-all shadow-xl",
-                  (saving || building)
-                    ? "bg-slate-100 text-slate-400 cursor-not-allowed"
-                    : "bg-brand-primary text-white hover:bg-brand-primary/90 hover:scale-[1.01] active:scale-95 shadow-brand-primary/20"
-                )}
-              >
-                {building ? (
-                  <><Loader2 className="animate-spin" size={20} /> Building Your ICP...</>
-                ) : (
-                  <><Sparkles size={20} /> Save & Build ICP</>
-                )}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-8 animate-in fade-in duration-500">
-            {!companyData.icp && !building ? (
-              <div className="h-[500px] flex flex-col items-center justify-center gap-6 bg-slate-50/50 rounded-[32px] border-2 border-dashed border-slate-100">
-                <div className="w-20 h-20 bg-white rounded-3xl flex items-center justify-center text-slate-200 border border-slate-100 shadow-sm">
-                  <Sparkles size={40} />
-                </div>
-                <div className="text-center max-w-sm">
-                  <p className="text-lg font-black text-slate-900 mb-2">No ICP Strategy Yet</p>
-                  <p className="text-sm font-medium text-slate-400 leading-relaxed">
-                    Once you provide your company information, our strategist agent will build a detailed profile here.
-                  </p>
-                </div>
-                <button
-                  onClick={() => setActiveLocalTab('info')}
-                  className="px-6 py-3 bg-white text-slate-900 border border-slate-200 rounded-xl text-xs font-black uppercase tracking-widest hover:border-slate-400 transition-all shadow-sm"
-                >
-                  Go to Company Info
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-6">
-                <div className="flex items-center justify-end gap-3">
-                  <button
-                    onClick={handleCopy}
-                    className="flex items-center gap-2 px-4 py-2 bg-slate-50 text-slate-600 rounded-xl hover:bg-slate-100 transition-all text-xs font-black uppercase tracking-widest border border-slate-100"
-                  >
-                    {copySuccess ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
-                    {copySuccess ? 'Copied!' : 'Copy'}
-                  </button>
-                  <button
-                    onClick={handleDownload}
-                    className="flex items-center gap-2 px-4 py-2 bg-slate-50 text-slate-600 rounded-xl hover:bg-slate-100 transition-all text-xs font-black uppercase tracking-widest border border-slate-100"
-                  >
-                    <Download size={14} />
-                    Download .MD
-                  </button>
-
-                  <button
-                    onClick={handleSaveICP}
-                    disabled={saving}
-                    className="flex items-center gap-2 px-6 py-2 bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 transition-all text-xs font-black uppercase tracking-widest shadow-lg shadow-emerald-600/20 disabled:opacity-50"
-                  >
-                    {saving ? <Loader2 className="animate-spin" size={14} /> : <Save size={14} />}
-                    Save Changes
-                  </button>
-                </div>
-
-                <div className="relative group">
-                  <textarea
-                    value={companyData.icp}
-                    onChange={(e) => setCompanyData({ ...companyData, icp: e.target.value.substring(0, 5000) })}
-                    maxLength={5000}
-                    placeholder={building ? "ICP Builder is analyzing your company info..." : "Your ICP strategy will appear here..."}
-                    disabled={building}
-                    className={cn(
-                      "w-full h-[500px] p-8 rounded-[32px] border transition-all resize-none text-slate-700 font-bold text-lg leading-relaxed shadow-inner",
-                      building
-                        ? "bg-slate-50/50 border-slate-100 animate-pulse"
-                        : "bg-slate-50 border-slate-100 focus:bg-white focus:ring-8 focus:ring-emerald-500/5 focus:border-emerald-500/20"
-                    )}
-                  />
-                  <div className="absolute bottom-8 right-8 text-[10px] font-black text-slate-400 uppercase tracking-widest bg-white/80 px-3 py-1.5 rounded-xl border border-slate-100 shadow-sm">
-                    {companyData.icp.length} / 5000 Characters
-                  </div>
-                </div>
-
-                {companyData.companyId && (
-                  <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-6 bg-slate-50 rounded-[24px] border border-slate-100">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center text-slate-400 border border-slate-100">
-                        <Globe size={20} />
-                      </div>
-                      <div>
-                        <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Public Deployment ID</div>
-                        <div className="text-xs font-mono font-bold text-slate-600 break-all">{companyData.companyId}</div>
-                      </div>
-                    </div>
-                    <a 
-                      href={`${import.meta.env.VITE_BACKEND_URL}/icp/${companyData.companyId}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-6 py-2 bg-white text-slate-900 border border-slate-200 rounded-xl text-[10px] font-black uppercase tracking-widest hover:border-slate-400 transition-all shadow-sm flex items-center gap-2"
-                    >
-                      View Public Context <ArrowRight size={14} />
-                    </a>
-                  </div>
-                )}
-              </div>
-            )}
           </div>
         )}
+      </div>
+
+      {/* Main Document Pane */}
+      <div className="flex-1 bg-white rounded-[32px] border border-slate-100 shadow-xl shadow-slate-200/20 flex flex-col overflow-hidden relative group/pane">
+        {/* Pane Header */}
+        <div className="px-8 py-5 border-b border-slate-50 flex items-center justify-between bg-white sticky top-0 z-10">
+          <div className="flex items-center gap-4">
+            <div className="w-10 h-10 bg-slate-50 rounded-xl flex items-center justify-center text-slate-900 border border-slate-100">
+              <activeTab.icon size={20} className={activeLocalTab === 'identity' ? 'text-slate-900' : 'text-brand-primary'} />
+            </div>
+            <div>
+              <h2 className="text-lg font-black text-slate-900 leading-none">{activeTab.label}</h2>
+              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-1">{activeLocalTab === 'identity' ? 'Source Content' : 'AI-Enhanced Asset'}</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {activeTab.canGenerate && (
+              <button
+                onClick={() => handleGenerate(activeLocalTab)}
+                disabled={saving || buildingField}
+                className="flex items-center gap-2 px-4 py-2 bg-brand-primary/10 text-brand-primary rounded-xl hover:bg-brand-primary/20 transition-all text-[10px] font-black uppercase tracking-widest disabled:opacity-50"
+              >
+                {buildingField === activeLocalTab ? <RefreshCw size={14} className="animate-spin" /> : <Sparkles size={14} />}
+                {buildingField === activeLocalTab ? 'Generating...' : 'Let Clawforce Generate'}
+              </button>
+            )}
+
+            <button
+              onClick={handleCopy}
+              className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-50 rounded-lg transition-all"
+              title="Copy Content"
+            >
+              {copySuccess ? <Check size={18} className="text-emerald-500" /> : <Copy size={18} />}
+            </button>
+
+            <button
+              onClick={() => handleSaveField(activeLocalTab, activeContent)}
+              disabled={saving || buildingField === activeLocalTab}
+              className="flex items-center gap-2 px-6 py-2 bg-slate-900 text-white rounded-xl hover:bg-slate-800 transition-all text-[10px] font-black uppercase tracking-widest shadow-lg shadow-slate-900/20 disabled:opacity-50"
+            >
+              {saving ? <Loader2 className="animate-spin" size={14} /> : <Save size={14} />}
+              Save
+            </button>
+          </div>
+        </div>
+
+        {/* Hints/Info Bar */}
+        <div className="px-8 py-3 bg-amber-50/50 border-b border-amber-50/80 flex items-start gap-3">
+          <Info size={14} className="text-amber-500 mt-0.5 shrink-0" />
+          <p className="text-[11px] text-amber-700 font-medium leading-relaxed">
+            {activeTab.hint}
+          </p>
+        </div>
+
+        {/* Editor Area */}
+        <div className="flex-1 flex flex-col relative overflow-hidden">
+          <textarea
+            value={activeContent}
+            onChange={(e) => setContent(e.target.value)}
+            placeholder={buildingField === activeLocalTab ? `Clawforce is crafting your ${activeTab.label.toLowerCase()}...` : `Enter your ${activeTab.label.toLowerCase()} here...`}
+            disabled={buildingField === activeLocalTab}
+            className={cn(
+              "flex-1 w-full p-8 bg-transparent focus:outline-none resize-none text-slate-700 font-bold text-lg leading-relaxed placeholder:text-slate-300 transition-all",
+              buildingField === activeLocalTab && "animate-pulse"
+            )}
+          />
+
+          {/* Dynamic Examples Carousel */}
+          {activeExamples.length > 0 && !buildingField && (
+            <div className="px-8 pb-8 pt-4 border-t border-slate-50 bg-slate-50/50">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2">
+                  <ImageIcon size={14} className="text-brand-primary" />
+                  <span className="text-[10px] font-black text-slate-900 uppercase tracking-widest">
+                    {activeLocalTab === 'visuals' ? 'Visual Style Examples' : 'Inspiration & Templates'}
+                  </span>
+                </div>
+                {activeExamples.length > 1 && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setCurrentExampleIndex(prev => (prev === 0 ? activeExamples.length - 1 : prev - 1))}
+                      className="p-1.5 bg-white border border-slate-100 rounded-lg hover:border-slate-300 transition-all shadow-sm"
+                    >
+                      <ChevronLeft size={14} />
+                    </button>
+                    <span className="text-[10px] font-black text-slate-400 font-mono">
+                      {currentExampleIndex + 1} / {activeExamples.length}
+                    </span>
+                    <button
+                      onClick={() => setCurrentExampleIndex(prev => (prev === activeExamples.length - 1 ? 0 : prev + 1))}
+                      className="p-1.5 bg-white border border-slate-100 rounded-lg hover:border-slate-300 transition-all shadow-sm"
+                    >
+                      <ChevronRight size={14} />
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-col md:flex-row gap-6 bg-white p-6 rounded-2xl border border-slate-100 shadow-sm animate-in fade-in slide-in-from-right-4 duration-500" key={`${activeLocalTab}-${currentExampleIndex}`}>
+                {activeExamples[currentExampleIndex] && (
+                  <>
+                    <div className="w-full md:w-32 h-32 shrink-0 rounded-xl overflow-hidden border border-slate-100 shadow-inner bg-slate-50">
+                      <img
+                        src={activeExamples[currentExampleIndex].image}
+                        alt={activeExamples[currentExampleIndex].title}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="flex-1 py-1">
+                      <h4 className="text-sm font-black text-slate-900 mb-2">{activeExamples[currentExampleIndex].title}</h4>
+                      <p className="text-xs font-medium text-slate-500 leading-relaxed italic">
+                        "{activeExamples[currentExampleIndex].description}"
+                      </p>
+                      <button
+                        onClick={() => {
+                          const currentText = activeContent ? activeContent + '\n\n' : '';
+                          const prefix = activeLocalTab === 'visuals' ? '## Visual Direction: ' : '## Template: ';
+                          setContent(currentText + prefix + `${activeExamples[currentExampleIndex].title}\n${activeExamples[currentExampleIndex].description}`);
+                        }}
+                        className="mt-4 px-4 py-2 bg-slate-900 text-white text-[10px] font-black uppercase tracking-widest rounded-lg hover:bg-slate-800 transition-all flex items-center gap-2"
+                      >
+                        <Plus size={12} /> Use This Template
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Visual Feedback for Generation */}
+          {buildingField === activeLocalTab && (
+            <div className="absolute inset-0 bg-white/40 backdrop-blur-[2px] flex flex-col items-center justify-center gap-4 animate-in fade-in duration-500">
+              <div className="w-16 h-16 rounded-full bg-brand-primary/10 flex items-center justify-center border border-brand-primary/20">
+                <RefreshCw size={32} className="animate-spin text-brand-primary" />
+              </div>
+              <div className="text-center">
+                <p className="text-sm font-black text-slate-900">Crafting Strategy...</p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">This usually takes 15-30 seconds</p>
+              </div>
+            </div>
+          )}
+
+          {!activeContent && !buildingField && activeLocalTab !== 'visuals' && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 opacity-20 pointer-events-none">
+              <activeTab.icon size={64} className="text-slate-200" />
+              <p className="text-sm font-bold text-slate-300">Document is Empty</p>
+            </div>
+          )}
+        </div>
+
+        {/* Footer info */}
+        <div className="px-8 py-4 border-t border-slate-50 flex items-center justify-between bg-slate-50/30 shrink-0">
+          <div className="flex items-center gap-2">
+            <ShieldCheck size={14} className="text-emerald-500" />
+            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Context Synchronized with Agentic Runners</span>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <a
+              href={`${import.meta.env.VITE_BACKEND_URL}/${activeLocalTab === 'identity' ? 'identity' : activeLocalTab}/${companyData.companyId}${companyData.globalReviewToken ? '?token=' + companyData.globalReviewToken : ''}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[10px] font-black text-brand-primary uppercase tracking-widest flex items-center gap-1.5 hover:underline"
+            >
+              View Live API <ExternalLink size={12} />
+            </a>
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -538,8 +717,8 @@ function MyConnections({ currentUser, deepLink, onDeepLinkHandled }) {
     try {
       // Redirect user to the backend which will construct the Auth URL.
       const currentUrl = window.location.origin + window.location.pathname + '#connection@' + appId;
-      const stateObj = { 
-        userId: currentUser.uid, 
+      const stateObj = {
+        userId: currentUser.uid,
         agentId: 'settings',
         redirectUrl: currentUrl
       };

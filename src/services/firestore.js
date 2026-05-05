@@ -262,6 +262,8 @@ export const configService = {
     return {
       companyInfo: data?.companyInfo || '',
       icp: data?.icp || '',
+      brandInfo: data?.brandInfo || '',
+      imageGuidelines: data?.imageGuidelines || '',
       companyId: data?.companyId || userId // Use userId as default companyId
     };
   },

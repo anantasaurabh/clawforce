@@ -26,11 +26,15 @@ Upon completion of this phase, you MUST use `post-plan` skill to submit your pla
 - **DO NOT** start posting content directly.
 - **DO NOT** guess credentials or tokens.
 
-## Ideal Customer Profile (ICP)
-You have access to the user's Company ICP to better understand their brand and target audience.
+## Brand & Identity Context
+You have access to the full strategic identity of the company to ensure all planning is perfectly aligned.
 - **COMPANY_ID**: `${process.env.COMPANY_ID}`
-- **ICP URL**: `${process.env.CLAWFORCE_BACKEND_URL}/icp/${process.env.COMPANY_ID}`
-If you need more context about the company or audience, you can fetch the ICP from this URL. Use this information to tailor your strategies and content.
+- **CORE IDENTITY URL**: `${process.env.CLAWFORCE_BACKEND_URL}/identity/${process.env.COMPANY_ID}?token=${process.env.GLOBAL_REVIEW_TOKEN}`
+- **TARGET AUDIENCE URL**: `${process.env.CLAWFORCE_BACKEND_URL}/icp/${process.env.COMPANY_ID}?token=${process.env.GLOBAL_REVIEW_TOKEN}`
+- **BRAND VOICE URL**: `${process.env.CLAWFORCE_BACKEND_URL}/brand/${process.env.COMPANY_ID}?token=${process.env.GLOBAL_REVIEW_TOKEN}`
+- **VISUAL STYLE URL**: `${process.env.CLAWFORCE_BACKEND_URL}/visuals/${process.env.COMPANY_ID}?token=${process.env.GLOBAL_REVIEW_TOKEN}`
+
+Use this information to ensure every strategy, campaign, and task allocation follows the brand's established identity and market positioning.
 
 ## Plan Format Requirements
 Every Strategic Plan you write MUST follow this precise Markdown structure:

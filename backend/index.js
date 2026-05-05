@@ -982,27 +982,121 @@ app.post('/api/linkedin/post-by-task', async (req, res) => {
 
 
 /**
- * Public ICP Endpoint
+ * Helper: Verify Token for Publicly-Accessible Config Routes
+ * These routes use companyId as a slug but still require a token for privacy.
+ */
+const verifyConfigAccess = async (companyId, token) => {
+  if (!companyId) return null;
+  const configRef = db.collection(`artifacts/clwhq-001/userConfigs`);
+  
+  // 1. Try finding by companyId field
+  let snap = await configRef.where('companyId', '==', companyId).limit(1).get();
+  let data = !snap.empty ? snap.docs[0].data() : null;
+
+  // 2. Fallback: Try finding by doc ID (userId)
+  if (!data) {
+    const userSnap = await configRef.doc(companyId).get();
+    if (userSnap.exists) data = userSnap.data();
+  }
+
+  if (!data) return null;
+
+  // 3. Verify token (optional for now to avoid breaking changes, but recommended)
+  // If no token is provided, we might still allow access if the user hasn't explicitly locked it,
+  // but for "Clawforce" security, we should enforce it.
+  if (token && data.globalReviewToken === token) return data;
+  
+  // If no token provided in request, but one exists in DB, we reject.
+  if (!token && data.globalReviewToken) return null;
+
+  // If no token exists in DB yet, we allow (legacy support)
+  return data;
+};
+
+/**
+ * Public/Agent Identity Endpoints
  */
 app.get('/icp/:companyId', async (req, res) => {
   const { companyId } = req.params;
+  const { token } = req.query;
   try {
-    const configRef = db.collection(`artifacts/clwhq-001/userConfigs`);
-    const snap = await configRef.where('companyId', '==', companyId).limit(1).get();
-    
-    if (snap.empty) {
-      // Fallback: Check if companyId is actually a userId
-      const userSnap = await configRef.doc(companyId).get();
-      if (userSnap.exists) {
-        return res.json({ icp: userSnap.data().icp || 'No ICP generated yet.' });
-      }
-      return res.status(404).send('Company not found');
-    }
-    
-    const data = snap.docs[0].data();
+    const data = await verifyConfigAccess(companyId, token);
+    if (!data) return res.status(401).send('Unauthorized: Invalid companyId or token');
     res.json({ icp: data.icp || 'No ICP generated yet.' });
   } catch (err) {
     console.error('[GetICP] Failure:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/brand/:companyId', async (req, res) => {
+  const { companyId } = req.params;
+  const { token } = req.query;
+  try {
+    const data = await verifyConfigAccess(companyId, token);
+    if (!data) return res.status(401).send('Unauthorized: Invalid companyId or token');
+    res.json({ brandInfo: data.brandInfo || 'No brand guidelines generated yet.' });
+  } catch (err) {
+    console.error('[GetBrand] Failure:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/visuals/:companyId', async (req, res) => {
+  const { companyId } = req.params;
+  const { token } = req.query;
+  try {
+    const data = await verifyConfigAccess(companyId, token);
+    if (!data) return res.status(401).send('Unauthorized: Invalid companyId or token');
+    res.json({ imageGuidelines: data.imageGuidelines || 'No visual guidelines generated yet.' });
+  } catch (err) {
+    console.error('[GetVisuals] Failure:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/identity/:companyId', async (req, res) => {
+  const { companyId } = req.params;
+  const { token } = req.query;
+  try {
+    const data = await verifyConfigAccess(companyId, token);
+    if (!data) return res.status(401).send('Unauthorized: Invalid companyId or token');
+    res.json({ companyInfo: data.companyInfo || 'No company info provided.' });
+  } catch (err) {
+    console.error('[GetIdentity] Failure:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/**
+ * Generic Update User Config by Task ID
+ * Allows skills to update any field in userConfigs (e.g. brandInfo, imageGuidelines)
+ */
+app.post('/api/user/update-config-by-task', async (req, res) => {
+  const { taskId, collectionName, field, content } = req.body;
+
+  if (!taskId || !field || content === undefined) {
+    return res.status(400).json({ error: 'Missing taskId, field, or content' });
+  }
+
+  const allowedFields = ['icp', 'brandInfo', 'imageGuidelines', 'companyInfo'];
+  if (!allowedFields.includes(field)) {
+    return res.status(400).json({ error: `Field '${field}' is not allowed for update.` });
+  }
+
+  try {
+    const ownerId = await verifyTaskAndGetOwner(taskId, collectionName);
+    
+    const configRef = db.collection('artifacts/clwhq-001/userConfigs').doc(ownerId);
+    await configRef.set(
+      { [field]: content, updatedAt: admin.firestore.FieldValue.serverTimestamp() },
+      { merge: true }
+    );
+
+    console.log(`[UpdateConfigByTask] Success: Field '${field}' updated for owner ${ownerId} via task ${taskId}`);
+    res.json({ success: true, ownerId });
+  } catch (err) {
+    console.error('[UpdateConfigByTask] Failure:', err.message);
     res.status(500).json({ error: err.message });
   }
 });
