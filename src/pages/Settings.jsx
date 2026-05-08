@@ -186,6 +186,7 @@ function MyCompany({ currentUser }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [buildingField, setBuildingField] = useState(null); // 'icp', 'brandInfo', or 'imageGuidelines'
+  const [taskFeedback, setTaskFeedback] = useState(null); // { status: 'success' | 'error' | 'generating', message: string }
   const [activeLocalTab, setActiveLocalTab] = useState('identity');
   const [copySuccess, setCopySuccess] = useState(false);
   const [currentExampleIndex, setCurrentExampleIndex] = useState(0);
@@ -342,16 +343,27 @@ function MyCompany({ currentUser }) {
         const taskData = sortedDocs[0].data();
         if (taskData.status === 'failed') {
           console.error(`Task failed for ${buildingFieldRef.current}:`, taskData.error);
+          setTaskFeedback({ 
+            status: 'error', 
+            message: 'Earlier attempt failed, please retry.' 
+          });
           buildingFieldRef.current = null;
           setBuildingField(null);
         } else if (taskData.status === 'completed') {
+          setTaskFeedback({ status: 'success', message: 'Strategy generated and saved!' });
           // Content should arrive via config listener. Timeout if it doesn't.
           setTimeout(() => {
             if (buildingFieldRef.current) {
               buildingFieldRef.current = null;
               setBuildingField(null);
             }
-          }, 15000);
+            setTaskFeedback(null);
+          }, 3000);
+        } else if (taskData.status === 'running' || taskData.status === 'enqueued') {
+          setTaskFeedback({ 
+            status: 'generating', 
+            message: 'Our AI Agent Marketing Strategist is working on it and content will be updated automatically. Check back later Estimated Time: ~3mins' 
+          });
         }
       }
     }, (error) => {
@@ -394,22 +406,26 @@ function MyCompany({ currentUser }) {
       // 0. Ensure Review Token exists
       const token = await configService.initializeGlobalReviewToken(currentUser.uid);
 
-      let agentId = 'strategy-architect';
+      let agentId = 'marketing-strategist';
       let title, prompt;
       
       if (field === 'icp') {
-        title = 'Strategy Architect: Building Target Audience';
-        prompt = `Build a detailed Ideal Customer Profile (ICP) based on the following company information:\n\n${companyData.companyInfo}\n\nOutput the final ICP in markdown format. Use the skill 'post-config-by-task' with field='icp'.`;
+        title = 'Marketing Strategist: Building Target Audience';
+        prompt = `Build a detailed Ideal Customer Profile (ICP) based on the following company information:\n\n${companyData.companyInfo}\n\nOutput the final ICP in markdown format. Use the skill 'post-marketing-strategy' with field='icp'.`;
       } else if (field === 'brand') {
-        title = 'Strategy Architect: Crafting Brand Voice';
-        prompt = `Craft detailed Brand Guidelines (Voice, Tone, Personality) based on the following company information:\n\n${companyData.companyInfo}\n\nOutput the final guidelines in markdown format. Use the skill 'post-config-by-task' with field='brandInfo'.`;
+        title = 'Marketing Strategist: Crafting Brand Voice';
+        prompt = `Craft detailed Brand Guidelines (Voice, Tone, Personality) based on the following company information:\n\n${companyData.companyInfo}\n\nOutput the final guidelines in markdown format. Use the skill 'post-marketing-strategy' with field='brandInfo'.`;
       } else if (field === 'visuals') {
-        title = 'Strategy Architect: Defining Visual Style';
-        prompt = `Define detailed Visual Style Guidelines (Image style, color palette, creative direction) based on the following company information:\n\n${companyData.companyInfo}\n\nInclude examples or descriptions of ideal visuals. Output in markdown format. Use the skill 'post-config-by-task' with field='imageGuidelines'.`;
+        title = 'Marketing Strategist: Defining Visual Style';
+        prompt = `Define detailed Visual Style Guidelines (Image style, color palette, creative direction) based on the following company information:\n\n${companyData.companyInfo}\n\nInclude examples or descriptions of ideal visuals. Output in markdown format. Use the skill 'post-marketing-strategy' with field='imageGuidelines'.`;
       }
 
       buildingFieldRef.current = field;
       setBuildingField(field);
+      setTaskFeedback({ 
+        status: 'generating', 
+        message: 'Our AI Agent Marketing Strategist is working on it and content will be updated automatically. Check back later Estimated Time: ~3mins' 
+      });
 
       await taskService.createSilentOperation(
         currentUser.uid,
@@ -507,10 +523,15 @@ function MyCompany({ currentUser }) {
               <button
                 onClick={() => handleGenerate(activeLocalTab)}
                 disabled={saving || buildingField}
-                className="flex items-center gap-2 px-4 py-2 bg-brand-primary/10 text-brand-primary rounded-xl hover:bg-brand-primary/20 transition-all text-[10px] font-black uppercase tracking-widest disabled:opacity-50"
+                className={cn(
+                   "flex items-center gap-2 px-4 py-2 rounded-xl transition-all text-[10px] font-black uppercase tracking-widest disabled:opacity-50",
+                   buildingField === activeLocalTab 
+                    ? "bg-slate-100 text-slate-400" 
+                    : "bg-brand-primary/10 text-brand-primary hover:bg-brand-primary/20"
+                )}
               >
                 {buildingField === activeLocalTab ? <RefreshCw size={14} className="animate-spin" /> : <Sparkles size={14} />}
-                {buildingField === activeLocalTab ? 'Generating...' : 'Let Clawforce Generate'}
+                {buildingField === activeLocalTab ? 'Architect Working...' : 'Let Clawforce Generate'}
               </button>
             )}
 
@@ -530,6 +551,20 @@ function MyCompany({ currentUser }) {
               {saving ? <Loader2 className="animate-spin" size={14} /> : <Save size={14} />}
               Save
             </button>
+
+            {taskFeedback && (
+              <div className={cn(
+                "px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center gap-2 animate-in fade-in slide-in-from-right-4 duration-300 shadow-sm border",
+                taskFeedback.status === 'success' ? "bg-emerald-50 text-emerald-600 border-emerald-100" :
+                taskFeedback.status === 'error' ? "bg-rose-50 text-rose-600 border-rose-100" :
+                "bg-brand-primary/5 text-brand-primary border-brand-primary/10"
+              )}>
+                {taskFeedback.status === 'generating' && <RefreshCw size={12} className="animate-spin" />}
+                {taskFeedback.status === 'success' && <Check size={12} />}
+                {taskFeedback.status === 'error' && <X size={12} />}
+                {taskFeedback.message}
+              </div>
+            )}
           </div>
         </div>
 
@@ -564,25 +599,6 @@ function MyCompany({ currentUser }) {
                     {activeLocalTab === 'visuals' ? 'Visual Style Examples' : 'Inspiration & Templates'}
                   </span>
                 </div>
-                {activeExamples.length > 1 && (
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => setCurrentExampleIndex(prev => (prev === 0 ? activeExamples.length - 1 : prev - 1))}
-                      className="p-1.5 bg-white border border-slate-100 rounded-lg hover:border-slate-300 transition-all shadow-sm"
-                    >
-                      <ChevronLeft size={14} />
-                    </button>
-                    <span className="text-[10px] font-black text-slate-400 font-mono">
-                      {currentExampleIndex + 1} / {activeExamples.length}
-                    </span>
-                    <button
-                      onClick={() => setCurrentExampleIndex(prev => (prev === activeExamples.length - 1 ? 0 : prev + 1))}
-                      className="p-1.5 bg-white border border-slate-100 rounded-lg hover:border-slate-300 transition-all shadow-sm"
-                    >
-                      <ChevronRight size={14} />
-                    </button>
-                  </div>
-                )}
               </div>
 
               <div className="flex flex-col md:flex-row gap-6 bg-white p-6 rounded-2xl border border-slate-100 shadow-sm animate-in fade-in slide-in-from-right-4 duration-500" key={`${activeLocalTab}-${currentExampleIndex}`}>
@@ -595,21 +611,44 @@ function MyCompany({ currentUser }) {
                         className="w-full h-full object-cover"
                       />
                     </div>
-                    <div className="flex-1 py-1">
+                    <div className="flex-1 py-1 flex flex-col">
                       <h4 className="text-sm font-black text-slate-900 mb-2">{activeExamples[currentExampleIndex].title}</h4>
-                      <p className="text-xs font-medium text-slate-500 leading-relaxed italic">
+                      <p className="text-xs font-medium text-slate-500 leading-relaxed italic mb-4">
                         "{activeExamples[currentExampleIndex].description}"
                       </p>
-                      <button
-                        onClick={() => {
-                          const currentText = activeContent ? activeContent + '\n\n' : '';
-                          const prefix = activeLocalTab === 'visuals' ? '## Visual Direction: ' : '## Template: ';
-                          setContent(currentText + prefix + `${activeExamples[currentExampleIndex].title}\n${activeExamples[currentExampleIndex].description}`);
-                        }}
-                        className="mt-4 px-4 py-2 bg-slate-900 text-white text-[10px] font-black uppercase tracking-widest rounded-lg hover:bg-slate-800 transition-all flex items-center gap-2"
-                      >
-                        <Plus size={12} /> Use This Template
-                      </button>
+                      
+                      <div className="mt-auto flex items-center justify-between border-t border-slate-50 pt-4">
+                        <button
+                          onClick={() => {
+                            const currentText = activeContent ? activeContent + '\n\n' : '';
+                            const prefix = activeLocalTab === 'visuals' ? '## Visual Direction: ' : '## Template: ';
+                            setContent(currentText + prefix + `${activeExamples[currentExampleIndex].title}\n${activeExamples[currentExampleIndex].description}`);
+                          }}
+                          className="px-4 py-2 bg-slate-900 text-white text-[10px] font-black uppercase tracking-widest rounded-lg hover:bg-slate-800 transition-all flex items-center gap-2"
+                        >
+                          <Plus size={12} /> Use This Template
+                        </button>
+
+                        {activeExamples.length > 1 && (
+                          <div className="flex items-center gap-3">
+                            <button
+                              onClick={() => setCurrentExampleIndex(prev => (prev === 0 ? activeExamples.length - 1 : prev - 1))}
+                              className="p-1.5 bg-slate-50 border border-slate-100 rounded-lg hover:border-slate-200 transition-all text-slate-600"
+                            >
+                              <ChevronLeft size={14} />
+                            </button>
+                            <span className="text-[10px] font-black text-slate-400 font-mono tracking-tighter">
+                              {currentExampleIndex + 1} / {activeExamples.length}
+                            </span>
+                            <button
+                              onClick={() => setCurrentExampleIndex(prev => (prev === activeExamples.length - 1 ? 0 : prev + 1))}
+                              className="p-1.5 bg-slate-50 border border-slate-100 rounded-lg hover:border-slate-200 transition-all text-slate-600"
+                            >
+                              <ChevronRight size={14} />
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </>
                 )}

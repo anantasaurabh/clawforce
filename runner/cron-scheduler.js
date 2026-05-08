@@ -45,7 +45,7 @@ async function runScheduler() {
     // Filter by date in memory
     const readyPosts = snap.docs.filter(doc => {
       const data = doc.data();
-      return data.scheduledAt && data.scheduledAt.toDate() <= now;
+      return data.scheduledAt && data.scheduledAt.toDate() <= now && !data.isMediaPending;
     });
 
     if (readyPosts.length === 0) {

@@ -1,7 +1,7 @@
 export default {
   authUrl: 'https://www.linkedin.com/oauth/v2/authorization',
   tokenUrl: 'https://www.linkedin.com/oauth/v2/accessToken',
-  scopes: 'w_member_social r_basicprofile r_organization_social rw_organization_admin w_organization_social',
+  scopes: 'w_member_social r_basicprofile w_member_social r_organization_social rw_organization_admin w_organization_social r_member_postAnalytics r_member_profileAnalytics r_1st_connections_size',
   clientIdEnv: 'LINKEDIN_SOCIAL_CLIENT_ID',
   clientSecretEnv: 'LINKEDIN_SOCIAL_CLIENT_SECRET',
   fieldMap: (data) => {
@@ -16,58 +16,38 @@ export default {
   postAuthFetch: async (accessToken, axios) => {
     const headers = {
       Authorization: `Bearer ${accessToken}`,
-      'X-Restli-Protocol-Version': '2.0.0'
+      'X-Restli-Protocol-Version': '2.0.0',
+      'LinkedIn-Version': '202505'
     };
 
-    const meRes = await axios.get('https://api.linkedin.com/v2/me?projection=(id,localizedFirstName,localizedLastName,profilePicture(displayImage~:playableStreams))', { headers });
+    // Use /rest/me for versioned API
+    const meRes = await axios.get('https://api.linkedin.com/rest/me', { headers });
     const meData = meRes.data;
     const memberId = meData.id;
-    
-    const firstName = meData.localizedFirstName || '';
-    const lastName = meData.localizedLastName || '';
+
+    const firstName = meData.firstName?.localized?.en_US || '';
+    const lastName = meData.lastName?.localized?.en_US || '';
     const personalName = `${firstName} ${lastName}`.trim() || 'Personal Profile';
     const personalUrn = `urn:li:person:${memberId}`;
-    let personalPic = null;
-    try {
-      const picElements = meData.profilePicture?.['displayImage~']?.elements || [];
-      for (const el of picElements) {
-        if (el.identifiers && el.identifiers[0] && el.identifiers[0].identifier) {
-          personalPic = el.identifiers[0].identifier;
-          break;
-        }
-      }
-    } catch (e) {}
 
-    const personalInfo = [{ name: personalName, urn: personalUrn, pic: personalPic }];
+    const personalInfo = [{ name: personalName, urn: personalUrn, pic: null }];
 
     try {
-      const orgsAclUrl = 'https://api.linkedin.com/v2/organizationalEntityAcls?q=roleAssignee&role=ADMINISTRATOR&state=APPROVED';
+      // Use /rest/ version for ACLs
+      const orgsAclUrl = 'https://api.linkedin.com/rest/organizationAcls?q=roleAssignee&role=ADMINISTRATOR&state=APPROVED';
       const orgsAclRes = await axios.get(orgsAclUrl, { headers });
-      const urns = (orgsAclRes.data.elements || []).map(el => el.organizationalTarget);
-      
+      const urns = (orgsAclRes.data.elements || []).map(el => el.organization);
+
       const organizations = await Promise.all(urns.map(async (urn) => {
         try {
-          const isBrand = urn.includes('organizationBrand');
-          const type = isBrand ? 'organizationBrands' : 'organizations';
           const id = urn.split(':').pop();
-          const url = `https://api.linkedin.com/v2/${type}/${id}?projection=(id,localizedName,vanityName,logoV2(original~:playableStreams))`;
-          
+          const url = `https://api.linkedin.com/rest/organizations/${id}`;
+
           const res = await axios.get(url, { headers });
           const data = res.data;
           const name = data.localizedName || data.vanityName || urn;
-          
-          let pic = null;
-          try {
-            const elements = data.logoV2?.['original~']?.elements || [];
-            for (const el of elements) {
-              if (el.identifiers && el.identifiers[0] && el.identifiers[0].identifier) {
-                pic = el.identifiers[0].identifier;
-                break;
-              }
-            }
-          } catch (e) {}
 
-          return { name, urn, pic };
+          return { name, urn, pic: null };
         } catch (e) {
           return { name: urn, urn, pic: null };
         }
@@ -80,13 +60,14 @@ export default {
         linkedin_social_personal_urn: JSON.stringify(personalInfo)
       };
     } catch (err) {
-      console.error('[LinkedIn PostAuth] Overall fetch failed:', err.response?.data || err.message);
+      console.error('[LinkedIn PostAuth] Organization fetch failed:', err.response?.data || err.message);
       return {
         linkedin_social_urn: memberId,
         LINKEDIN_PAGE_URN: '[]',
         LINKEDIN_PERSONAL_INFO: JSON.stringify(personalInfo),
-        linkedin_personal_urn: JSON.stringify(personalInfo)
+        linkedin_social_personal_urn: JSON.stringify(personalInfo)
       };
     }
   }
 };
+

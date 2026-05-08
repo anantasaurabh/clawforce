@@ -1,7 +1,7 @@
 export default {
   authUrl: 'https://www.facebook.com/v19.0/dialog/oauth',
   tokenUrl: 'https://graph.facebook.com/v19.0/oauth/access_token',
-  scopes: 'public_profile,pages_manage_posts,pages_show_list',
+  scopes: 'public_profile,pages_manage_posts,pages_show_list,business_management',
   clientIdEnv: 'FACEBOOK_CONTENT_AUTOMATION_APP_ID',
   clientSecretEnv: 'FACEBOOK_CONTENT_AUTOMATION_SECRET',
   fieldMap: (data) => {
@@ -20,7 +20,7 @@ export default {
         params: { access_token: accessToken }
       });
       const me = meRes.data;
-      
+
       const personalInfo = [{
         name: me.name,
         id: me.id,
@@ -31,7 +31,7 @@ export default {
       const pagesRes = await axios.get('https://graph.facebook.com/v19.0/me/accounts?fields=name,access_token,id,picture,category', {
         params: { access_token: accessToken }
       });
-      
+
       const pages = (pagesRes.data.data || []).map(p => ({
         name: p.name,
         id: p.id,

@@ -171,9 +171,22 @@ async function processMission(missionId, mission) {
   for (const [key, value] of Object.entries(sharedParameters)) {
     authorizations[key] = value;
     authorizations[key.toUpperCase()] = value;
+    authorizations[key.toUpperCase().replace(/-/g, '_')] = value;
   }
 
-  // 2.2 Fetch System-wide Global Variables
+  // 2.2 Merge Mission Metadata (Per-mission overrides)
+  if (mission.metadata) {
+    console.log(`[Mission ${missionId}] Found metadata in mission: ${JSON.stringify(mission.metadata)}`);
+    for (const [key, value] of Object.entries(mission.metadata)) {
+      if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+        authorizations[key] = value;
+        authorizations[key.toUpperCase()] = value;
+        authorizations[key.toUpperCase().replace(/-/g, '_')] = value;
+      }
+    }
+  }
+
+  // 2.3 Fetch System-wide Global Variables
   const globalVarsRef = db.collection(COLLECTIONS.GLOBAL_VARS).doc('settings');
   const globalVarsSnap = await globalVarsRef.get();
   const globalVars = globalVarsSnap.exists ? globalVarsSnap.data() : {};
@@ -196,7 +209,12 @@ async function processMission(missionId, mission) {
 
   console.log(`[Mission ${missionId}] TOKEN being injected: ${env.TOKEN ? 'YES' : 'NO'}`);
 
-  const command = `openclaw agent --agent "${tab_slug}" --session-id "${missionId}" --message "${message.replace(/"/g, '\\"')}" --local`;
+  let finalMessage = message;
+  if (mission.metadata) {
+    finalMessage += `\n\n[SYSTEM_SIGNAL] Mission Configuration: ${JSON.stringify(mission.metadata)}`;
+  }
+
+  const command = `openclaw agent --agent "${tab_slug}" --session-id "${missionId}" --message "${finalMessage.replace(/"/g, '\\"')}" --local`;
 
   console.log(`[Mission ${missionId}] Spawning OpenClaw for tab: ${tab_slug}`);
 

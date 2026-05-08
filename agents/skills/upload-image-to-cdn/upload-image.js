@@ -132,7 +132,12 @@ function postJson(backendUrl, path, payload) {
                         taskId,
                         collectionName,
                         postId,
-                        updateData: { mediaUrl }
+                        updateData: { 
+                            mediaUrl,
+                            isMediaPending: false,
+                            isGenerated: true,
+                            status: 'approved'
+                        }
                     });
 
                     if (result.statusCode === 200) {

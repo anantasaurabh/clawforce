@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
+  ArrowRight,
   ExternalLink,
   Settings,
   Play,
@@ -24,6 +25,7 @@ import {
   Plus,
   Zap,
   ShieldCheck,
+  ShieldAlert,
   Link2,
   Info,
   Loader2,
@@ -36,6 +38,7 @@ import {
   UserRoundCog,
   RefreshCw,
   Eraser,
+  Edit,
   BarChart3,
   Calendar,
   TrendingUp,
@@ -106,15 +109,26 @@ export default function AgentDetails() {
 
 
   const missingAuths = (agent?.requiredAuths || []).filter(authId => {
+    // Only consider authorizations for apps that still exist in the catalog
+    const exists = authApps.some(a => a.id === authId);
+    if (!exists) return false;
+
     const auth = userAuthorizations[authId];
     if (!auth || !auth.credentials) return true;
-    const expiresAt = auth.credentials[`${authId}_expires_at`];
+    const expiresAt = auth.credentials.token_expires_at || auth.credentials[`${authId}_expires_at`];
     if (expiresAt && Date.now() > expiresAt) return true;
     return false;
   });
 
   const isAuthConfigured = missingAuths.length === 0;
   const isConfigured = isAuthConfigured;
+  const [showAuthModal, setShowAuthModal] = useState(false);
+
+  useEffect(() => {
+    if (agent && !isAuthConfigured) {
+      setShowAuthModal(true);
+    }
+  }, [agent, isAuthConfigured]);
 
   // Performance Dashboard State
   const [metrics, setMetrics] = useState(null);
@@ -142,7 +156,7 @@ export default function AgentDetails() {
   async function fetchMetrics() {
     try {
       setLoadingMetrics(true);
-      let url = `${import.meta.env.VITE_BACKEND_URL}/metrics/${selectedProvider}?timeRange=${timeRange}`;
+      let url = `${import.meta.env.VITE_BACKEND_URL}/metrics/${selectedProvider}?timeRange=${timeRange}&userId=${currentUser.uid}`;
       if (selectedTargetId) {
         url += `&targetId=${encodeURIComponent(selectedTargetId)}`;
       }
@@ -159,6 +173,7 @@ export default function AgentDetails() {
       setLoadingMetrics(false);
     }
   }
+
 
   // Task Creation State
   const [showTaskModal, setShowTaskModal] = useState(false);
@@ -382,7 +397,10 @@ export default function AgentDetails() {
 
     try {
       setIsCreatingTask(true);
-      await taskService.createOperation(currentUser.uid, id, taskTitle, taskDescription);
+      await taskService.createOperation(currentUser.uid, id, taskTitle, taskDescription, {
+        ...sharedParams,
+        source: 'agent-details'
+      });
       setTaskTitle('');
       setTaskDescription('');
       setShowTaskModal(false);
@@ -684,19 +702,31 @@ export default function AgentDetails() {
 
                     <button
                       onClick={() => {
-                        isConfigured ? setShowTaskModal(true) : setShowDeployModal(true);
+                        if (isAuthConfigured) {
+                          setShowTaskModal(true);
+                        } else {
+                          setShowAuthModal(true);
+                        }
                         setShowHumanControls(false);
                       }}
                       className="w-full px-10 py-4 text-left hover:bg-slate-50 transition-all flex items-center gap-4 group"
                     >
-                      <div className="w-10 h-10 rounded-2xl bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-lg shadow-slate-900/10 transition-transform">
-                        <Plus size={18} />
+                      <div className={cn(
+                        "w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-lg transition-transform",
+                        isAuthConfigured ? "bg-slate-900 text-white shadow-slate-900/10" : "bg-amber-100 text-amber-600 shadow-amber-600/10"
+                      )}>
+                        {isAuthConfigured ? <Plus size={18} /> : <ShieldAlert size={18} />}
                       </div>
                       <div className="flex flex-col">
-                        <span className="text-xs font-black uppercase tracking-widest text-slate-900">
-                          {isConfigured ? 'Create Task' : 'Configure Agent'}
+                        <span className={cn(
+                          "text-xs font-black uppercase tracking-widest",
+                          isAuthConfigured ? "text-slate-900" : "text-amber-600"
+                        )}>
+                          {isAuthConfigured ? 'Create Task' : 'Missing Handshake'}
                         </span>
-                        <span className="text-[10px] text-slate-500 font-medium">Create and assign task to this agent</span>
+                        <span className="text-[10px] text-slate-500 font-medium">
+                          {isAuthConfigured ? 'Create and assign task to this agent' : 'Authorize required providers to continue'}
+                        </span>
                       </div>
                     </button>
 
@@ -820,8 +850,16 @@ export default function AgentDetails() {
                   const creds = userAuthorizations[selectedProvider]?.credentials || {};
                   let subAccounts = [];
                   try {
-                    if (selectedProvider === 'linkedin_social' && creds.LINKEDIN_PAGE_URN) {
-                      subAccounts = JSON.parse(creds.LINKEDIN_PAGE_URN).map(org => ({ id: org.urn, name: org.name }));
+                    if (selectedProvider === 'linkedin_social') {
+                      if (creds.LINKEDIN_PAGE_URN) {
+                        subAccounts = JSON.parse(creds.LINKEDIN_PAGE_URN).map(org => ({ id: org.urn || `urn:li:organization:${org.id}`, name: org.name }));
+                      }
+                      if (creds.LINKEDIN_PERSONAL_INFO) {
+                        const personal = JSON.parse(creds.LINKEDIN_PERSONAL_INFO);
+                        if (personal.length > 0) {
+                          subAccounts = [{ id: personal[0].urn, name: `Personal Profile (${personal[0].name})` }, ...subAccounts];
+                        }
+                      }
                     } else if (selectedProvider === 'facebook' && creds.FACEBOOK_PAGE_LIST) {
                       subAccounts = JSON.parse(creds.FACEBOOK_PAGE_LIST).map(page => ({ id: page.id, name: page.name }));
                     } else if (selectedProvider === 'instagram' && creds.INSTAGRAM_PAGE_LIST) {
@@ -944,7 +982,9 @@ export default function AgentDetails() {
                     <div className="flex items-center justify-center py-20">
                       <Loader2 className="animate-spin text-brand-primary" size={40} />
                     </div>
-                  ) : metrics ? (
+                  ) : (metrics && metrics.summary) ? (
+
+
                     <div className="space-y-10 animate-in fade-in duration-500">
                       {/* Summary Cards */}
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -1052,11 +1092,35 @@ export default function AgentDetails() {
                         </div>
                       </div>
                     </div>
+                  ) : metrics?.error === 'Authorization Required' ? (
+                    <div className="py-20 text-center space-y-6">
+                      <div className="w-16 h-16 bg-brand-primary/10 rounded-full flex items-center justify-center mx-auto text-brand-primary">
+                        <ShieldCheck size={32} />
+                      </div>
+                      <div className="space-y-2">
+                        <p className="text-slate-900 font-black uppercase tracking-widest text-sm">Authorization Required</p>
+                        <p className="text-slate-400 text-xs font-medium max-w-xs mx-auto">
+                          To view real-time performance metrics, you need to authorize the analytics product.
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => {
+                          const providerId = metrics.provider || selectedProvider;
+                          const stateObj = { userId: currentUser.uid, agentId: id };
+                          const stateStr = btoa(JSON.stringify(stateObj));
+                          window.location.href = `${import.meta.env.VITE_BACKEND_URL}/auth/${providerId}?state=${stateStr}`;
+                        }}
+                        className="px-8 py-3 bg-brand-primary text-white rounded-xl text-xs font-black uppercase tracking-widest shadow-lg shadow-brand-primary/20 hover:scale-105 transition-all"
+                      >
+                        Connect Analytics
+                      </button>
+                    </div>
                   ) : (
                     <div className="py-20 text-center">
                       <p className="text-slate-400 font-medium">No metrics data available for this provider.</p>
                     </div>
                   )}
+
                 </div>
               )}
             </div>
@@ -1160,71 +1224,173 @@ export default function AgentDetails() {
       {/* Task Creation Modal */}
       {showTaskModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-md" onClick={() => setShowTaskModal(false)} />
-          <div className="bg-white max-w-lg w-full rounded-2xl shadow-2xl relative overflow-hidden animate-in fade-in zoom-in-95 duration-300">
-            <header className="p-10 pb-4 flex items-center justify-between">
+          <div className="absolute inset-0 bg-slate-900/60 " onClick={() => setShowTaskModal(false)} />
+          <div className="bg-white max-w-5xl w-full rounded-2xl shadow-2xl relative overflow-hidden animate-in fade-in zoom-in-95 duration-300 flex flex-col max-h-[90vh]">
+            <header className="p-10 pb-6 flex items-center justify-between shrink-0 border-b border-slate-50">
               <div>
                 <h2 className="text-3xl font-black text-slate-900 ">Deploy Task</h2>
                 <p className="text-slate-500 font-medium text-sm mt-1">Initialize new operational cycle for {agent.name}.</p>
               </div>
+              <button onClick={() => setShowTaskModal(false)} className="p-2 text-slate-400 hover:text-slate-600 transition-colors">
+                <X size={24} />
+              </button>
             </header>
 
-            <form onSubmit={handleCreateTask} className="p-10 pt-4 space-y-10">
-              <div className="space-y-8">
-                <div className="space-y-2">
-                  <label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 ml-1">Task Objective / Title</label>
-                  <input
-                    required
-                    placeholder="e.g. Weekly Pipeline Scan"
-                    value={taskTitle}
-                    className="w-full border-b border-slate-100 py-3 focus:outline-none focus:border-brand-primary transition-colors font-bold text-slate-900"
-                    onChange={(e) => setTaskTitle(e.target.value)}
-                  />
-                </div>
+            <form onSubmit={handleCreateTask} className="flex-1 overflow-y-auto custom-scrollbar">
+              <div className="grid grid-cols-12 h-full">
+                {/* Left Column: Context & Verification */}
+                <div className="col-span-4 p-10 bg-slate-50/50 border-r border-slate-100 space-y-10">
+                  <div className="space-y-6">
+                    {agent.imageUrl ? (
+                      <div className="w-full rounded-2xl overflow-hidden border-4 border-white ">
+                        <img src={agent.imageUrl} alt={agent.name} className="w-full h-full object-cover" />
+                      </div>
+                    ) : (
+                      <div className="w-full aspect-square rounded-2xl bg-slate-900 flex items-center justify-center text-white border-4 border-white shadow-xl">
+                        <Zap size={64} />
+                      </div>
+                    )}
 
-                <div className="space-y-2">
-                  <label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 ml-1">AI Instruction Prompt (Long Detail)</label>
-                  <textarea
-                    required
-                    rows={4}
-                    placeholder="Describe the specific task parameters, goal, and any constraints for the AI operative..."
-                    value={taskDescription}
-                    className="w-full bg-slate-50 rounded-xl p-4 focus:outline-none focus:ring-2 focus:ring-brand-primary/20 transition-all font-medium text-slate-700 text-sm resize-none"
-                    onChange={(e) => setTaskDescription(e.target.value)}
-                  />
-                </div>
-
-                <div className="p-6 bg-slate-50 rounded-xl space-y-3">
-                  <div className="flex items-center gap-2 text-emerald-600">
-                    <ShieldCheck size={18} />
-                    <span className="text-[10px] font-black uppercase tracking-widest">Protocol Verified</span>
+                    <div className="space-y-1">
+                      <p className="text-[12px] font-black uppercase tracking-[0.2em] text-slate-400">Target Operational Tier</p>
+                      <div className="flex items-center gap-2">
+                        <span className={cn(
+                          "px-4 py-1.5 rounded-full text-[11px] font-black uppercase tracking-widest",
+                          agent.tier === 'PREMIUM' ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-600"
+                        )}>
+                          {agent.tier}
+                        </span>
+                        <span className="text-sm font-bold text-slate-400">v1.0.4-stable</span>
+                      </div>
+                    </div>
                   </div>
-                  <p className="text-slate-500 text-[11px] font-medium leading-relaxed">
-                    Agent is fully configured. This task will execute using your established {agent.tier} credentials.
-                  </p>
-                </div>
-              </div>
 
-              <div className="flex items-center gap-4 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setShowTaskModal(false)}
-                  className="flex-1 py-4 text-xs font-black uppercase tracking-widest text-slate-400 hover:text-slate-900"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isCreatingTask || !taskTitle.trim()}
-                  className="flex-[2] py-4 bg-slate-900 text-white font-black text-xs uppercase tracking-widest rounded-xl shadow-xl shadow-slate-900/20 hover:bg-slate-800 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
-                >
-                  {isCreatingTask ? <Loader2 className="animate-spin" size={20} /> : (
-                    <>
-                      <Play size={16} />
-                      Deploy Task
-                    </>
-                  )}
-                </button>
+                  <div className="p-8 bg-white rounded-2xl shadow-sm border border-slate-100 space-y-5">
+                    <div className="flex items-center gap-2 text-emerald-600">
+                      <ShieldCheck size={24} />
+                      <span className="text-xs font-black uppercase tracking-widest">Protocol Verified</span>
+                    </div>
+                    <p className="text-slate-500 text-sm font-medium leading-relaxed">
+                      Handshake complete. This task will execute using your established credentials and brand guidelines.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Right Column: Objective & Parameters */}
+                <div className="col-span-8 p-12 space-y-12">
+                  <div className="space-y-10">
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-3 mb-2">
+                        <Edit size={18} className="text-slate-400" />
+                        <span className="text-xs font-black uppercase tracking-widest text-slate-400">Task Objective / Title</span>
+                      </div>
+
+                      <input
+                        required
+                        placeholder="e.g. Weekly Pipeline Scan"
+                        value={taskTitle}
+                        className="w-full border-b border-slate-100 py-4 focus:outline-none focus:border-brand-primary transition-colors font-bold text-lg text-slate-900"
+                        onChange={(e) => setTaskTitle(e.target.value)}
+                      />
+                    </div>
+
+                    <div className="space-y-3">
+                      <label className="text-[12px] font-black uppercase tracking-[0.2em] text-slate-400 ml-1">AI Instruction Prompt (Long Detail)</label>
+                      <textarea
+                        required
+                        rows={5}
+                        placeholder="Describe the specific task parameters, goal, and any constraints for the AI operative..."
+                        value={taskDescription}
+                        className="w-full bg-slate-50 rounded-xl p-5 focus:outline-none focus:ring-2 focus:ring-brand-primary/20 transition-all font-medium text-slate-700 text-base resize-none"
+                        onChange={(e) => setTaskDescription(e.target.value)}
+                      />
+                    </div>
+
+                    {/* Extra Configuration Fields */}
+                    {agent?.configFields && agent.configFields.length > 0 && (
+                      <div className="space-y-8 pt-10 border-t border-slate-100">
+                        <div className="flex items-center gap-3 mb-2">
+                          <Settings size={18} className="text-slate-400" />
+                          <span className="text-xs font-black uppercase tracking-widest text-slate-400">Agent Hints & Signals</span>
+                        </div>
+                        <div className="space-y-8">
+                          {agent.configFields.map((field) => (
+                            <div key={field.slug} className="flex flex-col gap-2">
+                              <div className="flex items-center justify-between group">
+                                <label className="text-sm font-black text-slate-700 uppercase tracking-tight">
+                                  {field.label}
+                                </label>
+                                {field.type === 'checkbox' ? (
+                                  <label className="relative inline-flex items-center cursor-pointer scale-110">
+                                    <input
+                                      type="checkbox"
+                                      className="sr-only peer"
+                                      checked={sharedParams[field.slug] || false}
+                                      onChange={(e) => {
+                                        const val = e.target.checked;
+                                        setSharedParams(prev => ({ ...prev, [field.slug]: val }));
+                                        configService.updateSharedParameters(currentUser.uid, { ...sharedParams, [field.slug]: val });
+                                      }}
+                                    />
+                                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-brand-primary/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-primary"></div>
+                                  </label>
+                                ) : field.type === 'text' ? (
+                                  <input
+                                    type="text"
+                                    value={sharedParams[field.slug] || ''}
+                                    placeholder={field.hint}
+                                    className="w-64 bg-slate-50 border-b border-slate-100 py-2 text-sm focus:outline-none focus:border-brand-primary transition-colors font-bold text-slate-900 text-right"
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setSharedParams(prev => ({ ...prev, [field.slug]: val }));
+                                    }}
+                                    onBlur={() => configService.updateSharedParameters(currentUser.uid, sharedParams)}
+                                  />
+                                ) : (
+                                  <textarea
+                                    rows={3}
+                                    value={sharedParams[field.slug] || ''}
+                                    className="w-full bg-slate-50 rounded-xl p-4 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/10 transition-all font-medium text-slate-700 resize-none mt-2 border border-slate-100"
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setSharedParams(prev => ({ ...prev, [field.slug]: val }));
+                                    }}
+                                    onBlur={() => configService.updateSharedParameters(currentUser.uid, sharedParams)}
+                                  />
+                                )}
+                              </div>
+                              {field.hint && (
+                                <p className="text-xs text-slate-400 font-medium italic leading-relaxed pl-1">{field.hint}</p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-6 pt-8 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setShowTaskModal(false)}
+                      className="flex-1 py-4 text-xs font-black uppercase tracking-widest text-slate-400 hover:text-slate-900"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isCreatingTask || !taskTitle.trim()}
+                      className="flex-[2] py-4 bg-slate-900 text-white font-black text-xs uppercase tracking-widest rounded-xl shadow-xl shadow-slate-900/20 hover:bg-slate-800 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                    >
+                      {isCreatingTask ? <Loader2 className="animate-spin" size={20} /> : (
+                        <>
+                          <Play size={16} />
+                          Deploy Task
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
               </div>
             </form>
           </div>
@@ -1233,7 +1399,7 @@ export default function AgentDetails() {
       {/* Task Detail Modal */}
       {selectedTask && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-md" onClick={() => setSelectedTask(null)} />
+          <div className="absolute inset-0 bg-slate-900/60 " onClick={() => setSelectedTask(null)} />
 
           <div className="bg-white w-[95vw] max-w-7xl h-[90vh] rounded-2xl shadow-2xl relative overflow-hidden animate-in fade-in zoom-in-95 duration-300 flex">
             {/* Left Panel: Task Info */}
@@ -1486,7 +1652,7 @@ export default function AgentDetails() {
       {/* Auth Result Modal */}
       {authResult && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={() => setAuthResult(null)} />
+          <div className="absolute inset-0 bg-slate-900/60 " onClick={() => setAuthResult(null)} />
           <div className="bg-white max-w-sm w-full rounded-2xl shadow-2xl relative overflow-hidden animate-in fade-in zoom-in-95 duration-300">
             <div className="p-8 text-center space-y-6">
               <div className={cn(
@@ -1519,6 +1685,176 @@ export default function AgentDetails() {
                 {authResult.status === 'success' ? 'Continue Operations' : 'Dismiss'}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Authorization Required Modal */}
+      {showAuthModal && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-slate-900/90" onClick={() => setShowAuthModal(false)} />
+          <div className="bg-white max-w-md w-full rounded-[2.5rem] shadow-2xl relative overflow-hidden animate-in fade-in zoom-in-95 duration-300">
+            <div className="p-10 text-center space-y-8">
+              <div className="w-24 h-24 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center mx-auto border-4 border-white shadow-xl">
+                <ShieldAlert size={48} />
+              </div>
+
+              <div className="space-y-3">
+                <h3 className="text-2xl font-black text-slate-900 uppercase tracking-tight">Authorization Required</h3>
+                <p className="text-slate-500 text-sm font-medium leading-relaxed">
+                  This agent requires active credentials to function. Please authorize the following providers to continue.
+                </p>
+              </div>
+
+              <div className="space-y-3">
+                {missingAuths.map(authId => {
+                  const app = authApps.find(a => a.id === authId);
+                  return (
+                    <div key={authId} className="flex items-center justify-between p-4 bg-slate-50 rounded-2xl border border-slate-100 group hover:border-brand-primary/20 transition-all">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center shadow-sm text-slate-400 group-hover:text-brand-primary transition-colors">
+                          <Link2 size={20} />
+                        </div>
+                        <div className="text-left">
+                          <p className="text-xs font-black text-slate-900 uppercase tracking-tight">{app?.name || authId}</p>
+                          <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Missing Handshake</p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => navigate(`/settings#connection@${authId}`)}
+                        className="p-2 bg-white text-brand-primary rounded-lg shadow-sm hover:bg-brand-primary hover:text-white transition-all"
+                      >
+                        <ArrowRight size={18} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="pt-4 flex flex-col gap-3">
+                <button
+                  onClick={() => navigate('/settings#my-connections')}
+                  className="w-full py-4 bg-slate-900 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-slate-900/20 hover:bg-slate-800 transition-all flex items-center justify-center gap-2"
+                >
+                  <Settings size={16} />
+                  Go to Connection Settings
+                </button>
+                <button
+                  onClick={() => setShowAuthModal(false)}
+                  className="w-full py-4 text-slate-400 font-black text-[10px] uppercase tracking-[0.2em] hover:text-slate-600 transition-colors"
+                >
+                  Dismiss for now
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Deployment / Configuration Modal */}
+      {showDeployModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-slate-900/60 " onClick={() => setShowDeployModal(false)} />
+          <div className="bg-white max-w-2xl w-full rounded-3xl shadow-2xl relative overflow-hidden animate-in fade-in zoom-in-95 duration-300 flex flex-col max-h-[90vh]">
+            <header className="p-10 pb-6 flex items-center justify-between border-b border-slate-50">
+              <div>
+                <h2 className="text-3xl font-black text-slate-900">Configure Operative</h2>
+                <p className="text-slate-500 font-medium text-sm mt-1">Establish operational parameters for {agent?.name}.</p>
+              </div>
+              <button onClick={() => setShowDeployModal(false)} className="p-2 text-slate-300 hover:text-slate-600 transition-colors">
+                <X size={24} />
+              </button>
+            </header>
+
+            <form onSubmit={handleSaveConfig} className="flex-1 overflow-y-auto p-10 space-y-8 custom-scrollbar">
+              {(!agent?.configFields || agent.configFields.length === 0) ? (
+                <div className="py-10 text-center space-y-4">
+                  <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto text-slate-200">
+                    <Settings size={32} />
+                  </div>
+                  <p className="text-slate-400 text-sm font-medium italic">No extra configuration required for this agent.</p>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {agent.configFields.map((field) => (
+                    <div key={field.slug} className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-black uppercase tracking-[0.2em] text-slate-900 ml-1">
+                          {field.label}
+                        </label>
+                        {field.type === 'checkbox' && (
+                          <input
+                            type="checkbox"
+                            checked={sharedParams[field.slug] || false}
+                            onChange={(e) => setSharedParams(prev => ({ ...prev, [field.slug]: e.target.checked }))}
+                            className="w-6 h-6 rounded border-slate-200 text-brand-primary focus:ring-brand-primary/20 cursor-pointer"
+                          />
+                        )}
+                      </div>
+
+                      {field.type === 'text' && (
+                        <input
+                          type="text"
+                          value={sharedParams[field.slug] || ''}
+                          placeholder={field.hint || `Enter ${field.label}...`}
+                          onChange={(e) => setSharedParams(prev => ({ ...prev, [field.slug]: e.target.value }))}
+                          className="w-full bg-slate-50 border-b border-slate-100 py-4 px-5 focus:outline-none focus:border-brand-primary transition-colors font-bold text-slate-900 text-base rounded-t-xl"
+                        />
+                      )}
+
+                      {field.type === 'textarea' && (
+                        <textarea
+                          rows={3}
+                          value={sharedParams[field.slug] || ''}
+                          placeholder={field.hint || `Enter ${field.label}...`}
+                          onChange={(e) => setSharedParams(prev => ({ ...prev, [field.slug]: e.target.value }))}
+                          className="w-full bg-slate-50 rounded-2xl p-5 focus:outline-none focus:ring-4 focus:ring-brand-primary/5 focus:border-brand-primary/20 transition-all font-medium text-slate-700 text-base resize-none"
+                        />
+                      )}
+
+                      {field.hint && (
+                        <p className="text-xs text-slate-400 font-medium ml-1 leading-relaxed">
+                          {field.hint}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="p-8 bg-brand-primary/5 rounded-2xl space-y-4 border border-brand-primary/10">
+                <div className="flex items-center gap-2 text-brand-primary">
+                  <ShieldCheck size={24} />
+                  <span className="text-xs font-black uppercase tracking-widest">Persistence Protocol</span>
+                </div>
+                <p className="text-slate-500 text-sm font-medium leading-relaxed">
+                  These settings are stored globally for your account and will be applied to all future tasks executed by this agent.
+                </p>
+              </div>
+            </form>
+
+            <footer className="p-10 pt-6 bg-slate-50 border-t border-slate-100 flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => setShowDeployModal(false)}
+                className="flex-1 py-4 text-xs font-black uppercase tracking-widest text-slate-400 hover:text-slate-900 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                onClick={handleSaveConfig}
+                disabled={isConfiguring}
+                className="flex-[2] py-4 bg-slate-900 text-white font-black text-xs uppercase tracking-widest rounded-2xl shadow-xl shadow-slate-900/20 hover:bg-slate-800 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+              >
+                {isConfiguring ? <Loader2 className="animate-spin" size={20} /> : (
+                  <>
+                    <Check size={16} />
+                    Apply & Save Configuration
+                  </>
+                )}
+              </button>
+            </footer>
           </div>
         </div>
       )}

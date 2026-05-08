@@ -116,9 +116,22 @@ async function processTask(collectionName, taskId, task) {
   for (const [key, value] of Object.entries(sharedParameters)) {
     authorizations[key] = value;
     authorizations[key.toUpperCase()] = value;
+    authorizations[key.toUpperCase().replace(/-/g, '_')] = value;
   }
 
-  // 2.3 Fetch System-wide Global Variables
+  // 2.3 Merge Task Metadata (Per-task overrides)
+  if (task.metadata) {
+    console.log(`[Runner] Found metadata in task: ${JSON.stringify(task.metadata)}`);
+    for (const [key, value] of Object.entries(task.metadata)) {
+      if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+        authorizations[key] = value;
+        authorizations[key.toUpperCase()] = value;
+        authorizations[key.toUpperCase().replace(/-/g, '_')] = value;
+      }
+    }
+  }
+
+  // 2.4 Fetch System-wide Global Variables
   const globalVarsRef = db.collection(COLLECTIONS.GLOBAL_VARS).doc('settings');
   const globalVarsSnap = await globalVarsRef.get();
   const globalVars = globalVarsSnap.exists ? globalVarsSnap.data() : {};
@@ -141,7 +154,12 @@ async function processTask(collectionName, taskId, task) {
 
   console.log(`[Runner] TOKEN being injected: ${env.TOKEN ? 'YES' : 'NO'}`);
 
-  const command = `openclaw agent --agent "${agentId}" --session-id "${taskId}" --message "${message.replace(/"/g, '\\"')}" --local`;
+  let finalMessage = message;
+  if (task.metadata) {
+    finalMessage += `\n\n[SYSTEM_SIGNAL] Task Configuration: ${JSON.stringify(task.metadata)}`;
+  }
+
+  const command = `openclaw agent --agent "${agentId}" --session-id "${taskId}" --message "${finalMessage.replace(/"/g, '\\"')}" --local`;
 
   const clawProcess = spawn(command, {
     env,

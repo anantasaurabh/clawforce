@@ -70,10 +70,6 @@ function postJson(backendUrl, path, payload) {
             process.exit(1);
         }
 
-        if (!missionId) {
-            console.log(JSON.stringify({ status: "error", message: "Missing missionId." }));
-            process.exit(1);
-        }
 
         if (taskId) {
             console.error(`[post-tasks] PRIMARY: calling /api/missions/post-tasks-by-task`);

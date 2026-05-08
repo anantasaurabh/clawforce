@@ -1,13 +1,13 @@
 ---
-name: post-config-by-task
+name: post-marketing-strategy
 version: 1.0.0
-description: Generic skill to save configuration fields (icp, brandInfo, imageGuidelines) to the user's Firestore configuration via the Clawforce backend.
-metadata: {"clawdbot": {"emoji": "⚙️", "requires": {"bins": ["node"]}}, "entrypoint": "node post-config.js"}
+description: Skill to save marketing strategy (icp, brandInfo, imageGuidelines) to user config.
+metadata: {"clawdbot": {"emoji": "📋", "requires": {"bins": ["node"]}}, "entrypoint": "node post.js"}
 ---
 
 # Config Poster (Generic)
 
-This skill saves a specific configuration field to the user's Firestore via the Clawforce backend.
+This skill saves the generated marketing strategy to the user's Firestore via the Clawforce backend.
 
 ## Parameters
 

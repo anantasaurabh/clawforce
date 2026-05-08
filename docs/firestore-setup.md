@@ -22,6 +22,7 @@ This path contains shared data managed by the SuperAdmin and operational data fo
 * **Document ID:** Unique Agent Slug (e.g., `market-researcher`)
 * **Fields:**
     * `name`, `description`, `category`, `tier`, `icon`.
+    * `configFields`: (array) Custom configuration schema `{ label, slug, type, hint }`.
 
 ### **1.3 `packages` Collection**
 * **Fields:** `name`, `allowedAgentIds` (array), `maxConcurrentTasks` (number).
@@ -53,6 +54,8 @@ Used for scheduled social media content.
     * `status`: `pending`, `approved`, `completed`, `failed`.
     * `scheduledAt`, `publishedAt`, `updatedAt`, `lastError`.
     * `targetUrn`, `targetName`, `targetPic`.
+    * `isMediaPending`: (boolean) True if waiting for image generation.
+    * `isGenerated`: (boolean) True if media was AI generated.
 
 ### **1.7 `missions` Collection**
 High-level groupings of multiple tasks.
@@ -98,8 +101,9 @@ Stores high-level user-specific state.
 
 ## **3. User Authorizations (`userAuthorizations/{userId}/providers/`)**
 
-* **Document ID:** Provider Slug (e.g., `facebook`, `linkedin`).
+* **Document ID:** Provider Slug (e.g., `facebook`, `linkedin_social`, `linkedin_page_data_analytics`, `linkedin_member_data_analytics`).
 * **Fields:**
     * `credentials`: (map) OAuth tokens (access, refresh), expires_at, URNs.
     * `authMetadata`: (map) `{ provider, lastAuth }`.
     * `updatedAt`: (timestamp).
+

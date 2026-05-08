@@ -372,9 +372,19 @@ app.get('/api/:agentId/posts', validateReviewToken, async (req, res) => {
       return { 
         id: doc.id, 
         ...data,
-        scheduledAt: data.scheduledAt ? data.scheduledAt.toDate().toISOString() : null
+        createdAt: data.createdAt ? (data.createdAt.toDate ? data.createdAt.toDate().toISOString() : data.createdAt) : null,
+        scheduledAt: data.scheduledAt ? (data.scheduledAt.toDate ? data.scheduledAt.toDate().toISOString() : data.scheduledAt) : null,
+        updatedAt: data.updatedAt ? (data.updatedAt.toDate ? data.updatedAt.toDate().toISOString() : data.updatedAt) : null
       };
     });
+
+    // Sort by createdAt descending in memory to avoid index requirements
+    posts.sort((a, b) => {
+      const dateA = new Date(a.createdAt || 0);
+      const dateB = new Date(b.createdAt || 0);
+      return dateB - dateA;
+    });
+
     res.json(posts);
   } catch (err) {
     console.error('[GetPosts] Failure:', err.message);
@@ -672,6 +682,8 @@ app.post('/api/posts/batch-create-by-task', async (req, res) => {
         targetUrn: post.targetUrn || null,
         targetName: post.targetName || null,
         targetPic: post.targetPic || null,
+        isMediaPending: post.isMediaPending || false,
+        isGenerated: post.isGenerated || false,
         createdAt: admin.firestore.FieldValue.serverTimestamp(),
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
       };
@@ -727,6 +739,8 @@ app.post('/api/posts/update-by-task', async (req, res) => {
     if (updateData.content !== undefined) sanitizedUpdate.content = updateData.content;
     if (updateData.mediaUrl !== undefined) sanitizedUpdate.mediaUrl = updateData.mediaUrl;
     if (updateData.status !== undefined) sanitizedUpdate.status = updateData.status;
+    if (updateData.isMediaPending !== undefined) sanitizedUpdate.isMediaPending = updateData.isMediaPending;
+    if (updateData.isGenerated !== undefined) sanitizedUpdate.isGenerated = updateData.isGenerated;
     if (updateData.scheduledAt !== undefined) {
       sanitizedUpdate.scheduledAt = admin.firestore.Timestamp.fromDate(new Date(updateData.scheduledAt));
     }
@@ -780,8 +794,8 @@ app.post('/api/missions/post-plan', validateReviewToken, async (req, res) => {
 app.post('/api/missions/post-tasks', validateReviewToken, async (req, res) => {
   const { missionId, userId, tasks, silent = false } = req.body;
 
-  if (!missionId || !userId || !Array.isArray(tasks) || tasks.length === 0) {
-    return res.status(400).json({ error: 'Missing missionId, userId, or tasks array' });
+  if (!userId || !Array.isArray(tasks) || tasks.length === 0) {
+    return res.status(400).json({ error: 'Missing userId or tasks array' });
   }
 
   try {
@@ -802,19 +816,21 @@ app.post('/api/missions/post-tasks', validateReviewToken, async (req, res) => {
         progress: 0,
         startTime: admin.firestore.FieldValue.serverTimestamp(),
         metadata: {
-          parent_mission_id: missionId,
+          ...(missionId ? { parent_mission_id: missionId } : {}),
           isSilent: !!isSilent
         }
       });
       createdIds.push(docRef.id);
     }
 
-    // Update mission status to In-Progress
-    await db.collection(`artifacts/clwhq-001/public/data/missions`).doc(missionId).update({
-      tasksSpawned: true,
-      status: 'In-Progress',
-      updatedAt: admin.firestore.FieldValue.serverTimestamp()
-    });
+    // Update mission status to In-Progress if missionId exists
+    if (missionId) {
+      await db.collection(`artifacts/clwhq-001/public/data/missions`).doc(missionId).update({
+        tasksSpawned: true,
+        status: 'In-Progress',
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+    }
 
     res.json({ success: true, ids: createdIds });
   } catch (err) {
@@ -829,8 +845,8 @@ app.post('/api/missions/post-tasks', validateReviewToken, async (req, res) => {
 app.post('/api/missions/post-tasks-by-task', async (req, res) => {
   const { taskId, collectionName, missionId, tasks, silent = false } = req.body;
 
-  if (!taskId || !missionId || !Array.isArray(tasks) || tasks.length === 0) {
-    return res.status(400).json({ error: 'Missing taskId, missionId, or tasks' });
+  if (!taskId || !Array.isArray(tasks) || tasks.length === 0) {
+    return res.status(400).json({ error: 'Missing taskId or tasks' });
   }
 
   try {
@@ -843,14 +859,16 @@ app.post('/api/missions/post-tasks-by-task', async (req, res) => {
 
     tasks.forEach(task => {
       const targetRef = (task.silent || silent) ? silentTasksRef.doc() : publicTasksRef.doc();
-      batch.set(targetRef, {
+      const taskData = {
         ...task,
-        missionId,
         ownerId: ownerId,
         status: 'enqueued',
         createdAt: admin.firestore.FieldValue.serverTimestamp(),
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
-      });
+      };
+      if (missionId) taskData.missionId = missionId;
+      
+      batch.set(targetRef, taskData);
       createdIds.push(targetRef.id);
     });
 
@@ -1246,7 +1264,7 @@ app.post('/api/missions/post-tasks', validateReviewToken, async (req, res) => {
 
 app.get('/metrics/:provider', async (req, res) => {
   const { provider } = req.params;
-  const { timeRange, targetId } = req.query;
+  const { timeRange, targetId, userId } = req.query;
 
   try {
     const performanceLogic = PERFORMANCE[provider];
@@ -1254,13 +1272,15 @@ app.get('/metrics/:provider', async (req, res) => {
       return res.status(404).json({ error: `Performance tracking not implemented for ${provider}` });
     }
 
-    const metrics = await performanceLogic.fetchMetrics(timeRange, targetId);
+    const metrics = await performanceLogic.fetchMetrics(timeRange, targetId, userId, db);
+
     res.json(metrics);
   } catch (err) {
     console.error(`[Metrics] Error for ${provider}:`, err.message);
     res.status(500).json({ error: err.message });
   }
 });
+
 
 
 

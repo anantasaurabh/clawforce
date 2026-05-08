@@ -14,7 +14,7 @@ It uses **task-ID-based authentication** to securely resolve the owner and missi
 ## Parameters
 
 - **tasks** (array, required): An array of task objects to be spawned.
-- **missionId** (string, optional): The ID of the parent mission.
+- **missionId** (string, optional): The ID of the parent mission. If not provided, tasks are created as standalone tasks.
 - **silent** (boolean, optional): If true, spawns as silent tasks.
 
 ## Required Environment Variables

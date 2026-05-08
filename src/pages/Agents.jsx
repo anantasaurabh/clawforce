@@ -29,7 +29,6 @@ import { useAuth } from '../contexts/AuthContext';
 import RichTextEditor from '../components/RichTextEditor';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
-// removed OAUTH_PROVIDERS
 
 function cn(...inputs) {
   return twMerge(clsx(inputs));
@@ -67,10 +66,253 @@ const DynamicActionRow = React.memo(({ action, index, onUpdate, onRemove }) => {
   );
 });
 
+const ConfigFieldRow = React.memo(({ field, index, onUpdate, onRemove }) => {
+  return (
+    <div className="flex flex-col gap-3 bg-white p-4 rounded-xl border border-slate-100 shadow-sm w-full">
+      <div className="flex items-center gap-3">
+        <div className="flex-1">
+          <input
+            placeholder="Field Label (e.g. Create Image)"
+            value={field.label || ''}
+            className="w-full text-sm font-bold bg-slate-50/80 border border-slate-100 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-700"
+            onChange={(e) => onUpdate(index, 'label', e.target.value)}
+          />
+        </div>
+        <div className="w-1/3">
+          <input
+            placeholder="Slug (e.g. create-image)"
+            value={field.slug || ''}
+            className="w-full text-xs font-mono bg-slate-50/80 border border-slate-100 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all text-slate-500"
+            onChange={(e) => onUpdate(index, 'slug', e.target.value)}
+          />
+        </div>
+        <div className="shrink-0">
+          <button
+            type="button"
+            onClick={() => onRemove(index)}
+            className="p-2 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-lg transition-all"
+          >
+            <X size={16} />
+          </button>
+        </div>
+      </div>
+      <div className="flex items-center gap-3">
+        <div className="w-1/4">
+          <select
+            value={field.type || 'checkbox'}
+            className="w-full text-xs font-bold bg-slate-50/80 border border-slate-100 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+            onChange={(e) => onUpdate(index, 'type', e.target.value)}
+          >
+            <option value="checkbox">Checkbox</option>
+            <option value="text">Text Input</option>
+            <option value="textarea">Textarea</option>
+          </select>
+        </div>
+        <div className="flex-1">
+          <input
+            placeholder="Hint/Description for the user..."
+            value={field.hint || ''}
+            className="w-full text-xs bg-slate-50/80 border border-slate-100 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 transition-all text-slate-500"
+            onChange={(e) => onUpdate(index, 'hint', e.target.value)}
+          />
+        </div>
+      </div>
+    </div>
+  );
+});
+
+const InstructionsSection = React.memo(({ value, onChange, isExpanded, onToggleExpand }) => {
+  return (
+    <div className={cn(
+      "space-y-2 transition-all duration-300",
+      isExpanded ? "fixed inset-8 z-[60] bg-white p-8 rounded-2xl shadow-2xl flex flex-col" : "relative"
+    )}>
+      <div className="flex items-center justify-between ml-1">
+        <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
+          Operational Instructions
+          <span className="text-[8px] font-bold text-slate-300">(System Parameters)</span>
+        </label>
+        <button 
+          type="button"
+          onClick={onToggleExpand}
+          className="p-1 px-2 hover:bg-slate-100 rounded text-slate-400 hover:text-emerald-600 transition-colors flex items-center gap-1 text-[10px] font-bold"
+        >
+          {isExpanded ? (
+            <>
+              <Minimize2 size={12} /> Exit Fullscreen
+            </>
+          ) : (
+            <>
+              <Maximize2 size={12} /> Maximize
+            </>
+          )}
+        </button>
+      </div>
+      <div className={cn(isExpanded ? "flex-1 overflow-hidden" : "")}>
+        <RichTextEditor
+          value={value}
+          onChange={onChange}
+          placeholder="Setup steps, verification links, etc..."
+          className={isExpanded ? "h-full" : ""}
+        />
+      </div>
+    </div>
+  );
+});
+
+const DynamicActionsSection = React.memo(({ actions, onAdd, onUpdate, onRemove }) => {
+  return (
+    <div className="p-5 bg-slate-50 rounded-[1.5rem] space-y-4 border border-slate-100">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Zap size={14} className="text-amber-600" />
+          <span className="text-[9px] font-black uppercase tracking-widest text-slate-500">Dynamic Action Buttons</span>
+        </div>
+        <button
+          type="button"
+          onClick={onAdd}
+          className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200 rounded-lg text-[8px] font-black uppercase tracking-widest text-amber-800 hover:border-amber-600 transition-all shadow-sm"
+        >
+          <Plus size={10} /> Add Button
+        </button>
+      </div>
+
+      <div className="space-y-2">
+        {(!actions || actions.length === 0) ? (
+          <p className="text-center py-2 text-[10px] text-slate-400 font-medium italic">No dynamic buttons defined.</p>
+        ) : actions.map((action, index) => (
+          <DynamicActionRow
+            key={index}
+            action={action}
+            index={index}
+            onUpdate={onUpdate}
+            onRemove={onRemove}
+          />
+        ))}
+      </div>
+    </div>
+  );
+});
+
+const ConfigFieldsSection = React.memo(({ fields, onAdd, onUpdate, onRemove }) => {
+  return (
+    <div className="p-5 bg-slate-50 rounded-[1.5rem] space-y-4 border border-slate-100">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Settings2 size={14} className="text-emerald-600" />
+          <span className="text-[9px] font-black uppercase tracking-widest text-slate-500">Extra Configuration Fields</span>
+        </div>
+        <button
+          type="button"
+          onClick={onAdd}
+          className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200 rounded-lg text-[8px] font-black uppercase tracking-widest text-emerald-800 hover:border-emerald-600 transition-all shadow-sm"
+        >
+          <Plus size={10} /> Add Field
+        </button>
+      </div>
+
+      <div className="space-y-3">
+        {(!fields || fields.length === 0) ? (
+          <p className="text-center py-2 text-[10px] text-slate-400 font-medium italic">No extra config fields defined.</p>
+        ) : fields.map((field, index) => (
+          <ConfigFieldRow
+            key={index}
+            field={field}
+            index={index}
+            onUpdate={onUpdate}
+            onRemove={onRemove}
+          />
+        ))}
+      </div>
+    </div>
+  );
+});
+
+const AuthorizationSection = React.memo(({ authGroups, authApps, requiredAuths, onChange }) => {
+  const groupedAuths = React.useMemo(() => {
+    return authGroups.map(group => {
+      const groupApps = authApps.filter(app => app.groupId === group.id);
+      return { ...group, apps: groupApps };
+    }).filter(g => g.apps.length > 0);
+  }, [authApps, authGroups]);
+
+  const otherAuths = React.useMemo(() => {
+    return authApps.filter(app => !app.groupId || !authGroups.find(g => g.id === app.groupId));
+  }, [authApps, authGroups]);
+
+  if (authApps.length === 0) {
+    return <p className="text-xs text-slate-400 italic">No authorization apps defined by Superadmin.</p>;
+  }
+
+  return (
+    <div className="space-y-6">
+      {groupedAuths.map((group) => (
+        <div key={group.id} className="space-y-2">
+          <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 flex items-center gap-2">
+            <div className="w-1 h-1 rounded-full bg-slate-300" />
+            {group.name}
+          </div>
+          <div className="grid grid-cols-1 gap-2">
+            {group.apps.map((provider) => (
+              <label key={provider.id} className="flex items-center gap-3 p-3 rounded-xl border border-slate-50 bg-white hover:border-emerald-100 transition-all cursor-pointer group">
+                <input
+                  type="checkbox"
+                  checked={requiredAuths.includes(provider.id)}
+                  onChange={(e) => {
+                    const current = [...requiredAuths];
+                    if (e.target.checked) {
+                      onChange([...current, provider.id]);
+                    } else {
+                      onChange(current.filter(id => id !== provider.id));
+                    }
+                  }}
+                  className="w-4 h-4 rounded border-slate-200 text-emerald-600 focus:ring-emerald-600/20"
+                />
+                <span className="text-[11px] font-bold text-slate-600 group-hover:text-slate-900 transition-colors uppercase tracking-tight">
+                  {provider.name}
+                </span>
+              </label>
+            ))}
+          </div>
+        </div>
+      ))}
+      
+      {otherAuths.length > 0 && (
+        <div className="space-y-2">
+          <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Other</div>
+          <div className="grid grid-cols-1 gap-2">
+            {otherAuths.map((provider) => (
+              <label key={provider.id} className="flex items-center gap-3 p-3 rounded-xl border border-slate-50 bg-white hover:border-emerald-100 transition-all cursor-pointer group">
+                <input
+                  type="checkbox"
+                  checked={requiredAuths.includes(provider.id)}
+                  onChange={(e) => {
+                    const current = [...requiredAuths];
+                    if (e.target.checked) {
+                      onChange([...current, provider.id]);
+                    } else {
+                      onChange(current.filter(id => id !== provider.id));
+                    }
+                  }}
+                  className="w-4 h-4 rounded border-slate-200 text-emerald-600 focus:ring-emerald-600/20"
+                />
+                <span className="text-[11px] font-bold text-slate-600 group-hover:text-slate-900 transition-colors uppercase tracking-tight">
+                  {provider.name}
+                </span>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+});
+
 export default function Agents() {
   const [agents, setAgents] = useState([]);
   const [categories, setCategories] = useState([]);
   const [authApps, setAuthApps] = useState([]);
+  const [authGroups, setAuthGroups] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editingAgent, setEditingAgent] = useState(null);
@@ -86,14 +328,16 @@ export default function Agents() {
   async function fetchData() {
     try {
       setLoading(true);
-      const [agts, cats, apps] = await Promise.all([
+      const [agts, cats, apps, grps] = await Promise.all([
         catalogService.getAgents(),
         catalogService.getCategories(),
-        catalogService.getAuthApps()
+        catalogService.getAuthApps(),
+        catalogService.getAuthGroups()
       ]);
       setAgents(agts);
       setCategories(cats);
       setAuthApps(apps);
+      setAuthGroups(grps);
     } catch (err) {
       console.error(err);
     } finally {
@@ -273,6 +517,7 @@ export default function Agents() {
           agent={editingAgent}
           categories={categories}
           authApps={authApps}
+          authGroups={authGroups}
           onClose={() => { setShowModal(false); setEditingAgent(null); }}
           onSuccess={() => {
             setShowModal(false);
@@ -285,7 +530,7 @@ export default function Agents() {
   );
 }
 
-function AgentModal({ agent, categories, authApps, onClose, onSuccess }) {
+function AgentModal({ agent, categories, authApps, authGroups, onClose, onSuccess }) {
   const [loading, setLoading] = useState(false);
   const isEdit = !!agent;
 
@@ -298,14 +543,12 @@ function AgentModal({ agent, categories, authApps, onClose, onSuccess }) {
     imageUrl: agent?.imageUrl || '',
     instructions: agent?.instructions || '',
     requiredAuths: Array.isArray(agent?.requiredAuths) ? agent.requiredAuths : [],
-    customActions: Array.isArray(agent?.customActions) ? agent.customActions : []
+    customActions: Array.isArray(agent?.customActions) ? agent.customActions : [],
+    configFields: Array.isArray(agent?.configFields) ? agent.configFields : []
   });
-  const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState(agent?.imageUrl || '');
   const fileInputRef = React.useRef(null);
   const [isExpanded, setIsExpanded] = useState(false);
-
-
 
   const addCustomAction = React.useCallback(() => {
     setFormData(prev => ({
@@ -331,8 +574,36 @@ function AgentModal({ agent, categories, authApps, onClose, onSuccess }) {
     });
   }, []);
 
+  const addConfigField = React.useCallback(() => {
+    setFormData(prev => ({
+      ...prev,
+      configFields: [...(prev.configFields || []), { label: '', slug: '', type: 'checkbox', hint: '' }]
+    }));
+  }, []);
+
+  const removeConfigField = React.useCallback((index) => {
+    setFormData(prev => ({
+      ...prev,
+      configFields: (prev.configFields || []).filter((_, i) => i !== index)
+    }));
+  }, []);
+
+  const updateConfigField = React.useCallback((index, field, value) => {
+    setFormData(prev => {
+      const newFields = [...(prev.configFields || [])];
+      if (newFields[index]) {
+        newFields[index] = { ...newFields[index], [field]: value };
+      }
+      return { ...prev, configFields: newFields };
+    });
+  }, []);
+
   const handleInstructionsChange = React.useCallback((val) => {
     setFormData(prev => ({ ...prev, instructions: val }));
+  }, []);
+
+  const handleRequiredAuthsChange = React.useCallback((val) => {
+    setFormData(prev => ({ ...prev, requiredAuths: val }));
   }, []);
 
   async function handleSubmit(e) {
@@ -360,7 +631,7 @@ function AgentModal({ agent, categories, authApps, onClose, onSuccess }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity" onClick={onClose} />
+      <div className="absolute inset-0 bg-slate-900/60 transition-opacity" onClick={onClose} />
 
       <div className="bg-white max-w-5xl w-full rounded-[0.5rem] shadow-2xl relative overflow-hidden animate-in fade-in zoom-in-95 duration-300 flex flex-col max-h-[90vh]">
         <header className="p-8 pb-4 flex items-center justify-between shrink-0">
@@ -448,7 +719,7 @@ function AgentModal({ agent, categories, authApps, onClose, onSuccess }) {
                       <button
                         key={tier}
                         type="button"
-                        onClick={() => setFormData({ ...formData, tier })}
+                        onClick={() => setFormData(prev => ({ ...prev, tier }))}
                         className={cn(
                           "flex-1 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all",
                           formData.tier === tier
@@ -467,7 +738,10 @@ function AgentModal({ agent, categories, authApps, onClose, onSuccess }) {
                   <select
                     value={formData.category}
                     className="w-full bg-slate-100 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 font-bold text-slate-900 text-[11px] appearance-none"
-                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                    onChange={(e) => {
+                        const val = e.target.value;
+                        setFormData(prev => ({ ...prev, category: val }));
+                    }}
                   >
                     {categories.map(c => (
                       <option key={c.id} value={c.id}>{c.label}</option>
@@ -481,29 +755,13 @@ function AgentModal({ agent, categories, authApps, onClose, onSuccess }) {
                   <ShieldCheck size={14} className="text-emerald-600" />
                   <span className="text-[9px] font-black uppercase tracking-widest text-slate-500">Required Authorizations</span>
                 </div>
-                <div className="space-y-2">
-                  {authApps.length === 0 ? (
-                    <p className="text-xs text-slate-400 italic">No authorization apps defined by Superadmin.</p>
-                  ) : authApps.map((provider) => (
-                    <label key={provider.id} className="flex items-center gap-3 p-3 rounded-xl border border-slate-50 bg-white hover:border-emerald-100 transition-all cursor-pointer group">
-                      <input
-                        type="checkbox"
-                        checked={formData.requiredAuths.includes(provider.id)}
-                        onChange={(e) => {
-                          const current = [...formData.requiredAuths];
-                          if (e.target.checked) {
-                            setFormData({ ...formData, requiredAuths: [...current, provider.id] });
-                          } else {
-                            setFormData({ ...formData, requiredAuths: current.filter(id => id !== provider.id) });
-                          }
-                        }}
-                        className="w-4 h-4 rounded border-slate-200 text-emerald-600 focus:ring-emerald-600/20"
-                      />
-                      <span className="text-[11px] font-bold text-slate-600 group-hover:text-slate-900 transition-colors uppercase tracking-tight">
-                        {provider.name}
-                      </span>
-                    </label>
-                  ))}
+                <div className="space-y-6">
+                  <AuthorizationSection
+                    authGroups={authGroups}
+                    authApps={authApps}
+                    requiredAuths={formData.requiredAuths}
+                    onChange={handleRequiredAuthsChange}
+                  />
                 </div>
               </div>
             </div>
@@ -520,11 +778,14 @@ function AgentModal({ agent, categories, authApps, onClose, onSuccess }) {
                     className="w-full border-b border-slate-100 py-2 focus:outline-none focus:border-emerald-600 transition-colors font-bold text-slate-900 text-lg"
                     onChange={(e) => {
                       const newName = e.target.value;
-                      setFormData(prev => ({
-                        ...prev,
-                        name: newName,
-                        id: isEdit ? prev.id : (prev.id === prev.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '') ? newName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '') : prev.id)
-                      }));
+                      setFormData(prev => {
+                          const newId = isEdit ? prev.id : (prev.id === prev.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '') ? newName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '') : prev.id);
+                          return {
+                            ...prev,
+                            name: newName,
+                            id: newId
+                          };
+                      });
                     }}
                   />
                 </div>
@@ -537,7 +798,10 @@ function AgentModal({ agent, categories, authApps, onClose, onSuccess }) {
                       placeholder="unique-slug"
                       value={formData.id}
                       className="w-full border-b border-slate-100 py-2 focus:outline-none focus:border-emerald-600 transition-colors font-mono text-xs text-slate-500 bg-slate-50 px-2 rounded-t-lg"
-                      onChange={(e) => setFormData({ ...formData, id: e.target.value })}
+                      onChange={(e) => {
+                          const val = e.target.value;
+                          setFormData(prev => ({ ...prev, id: val }));
+                      }}
                     />
                   </div>
                 )}
@@ -550,80 +814,39 @@ function AgentModal({ agent, categories, authApps, onClose, onSuccess }) {
                   placeholder="Briefly state agent capabilities..."
                   value={formData.description}
                   className="w-full border-b border-slate-100 focus:outline-none focus:border-emerald-600 transition-colors font-medium text-slate-600 text-sm resize-none"
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  onChange={(e) => {
+                      const val = e.target.value;
+                      setFormData(prev => ({ ...prev, description: val }));
+                  }}
                 />
               </div>
 
 
 
-              <div className="p-5 bg-slate-50 rounded-[1.5rem] space-y-4 border border-slate-100">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Zap size={14} className="text-amber-600" />
-                    <span className="text-[9px] font-black uppercase tracking-widest text-slate-500">Dynamic Action Buttons</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={addCustomAction}
-                    className="flex items-center gap-1.5 px-3 py-1 bg-white border border-slate-200 rounded-lg text-[8px] font-black uppercase tracking-widest text-amber-800 hover:border-amber-600 transition-all shadow-sm"
-                  >
-                    <Plus size={10} /> Add Button
-                  </button>
-                </div>
+              <DynamicActionsSection
+                actions={formData.customActions}
+                onAdd={addCustomAction}
+                onUpdate={updateCustomAction}
+                onRemove={removeCustomAction}
+              />
 
-                <div className="space-y-2">
-                  {(!formData.customActions || formData.customActions.length === 0) ? (
-                    <p className="text-center py-2 text-[10px] text-slate-400 font-medium italic">No dynamic buttons defined.</p>
-                  ) : formData.customActions.map((action, index) => (
-                    <DynamicActionRow
-                      key={index}
-                      action={action}
-                      index={index}
-                      onUpdate={updateCustomAction}
-                      onRemove={removeCustomAction}
-                    />
-                  ))}
-                </div>
-              </div>
+              <ConfigFieldsSection
+                fields={formData.configFields}
+                onAdd={addConfigField}
+                onUpdate={updateConfigField}
+                onRemove={removeConfigField}
+              />
 
-              <div className={cn(
-                "space-y-2 transition-all duration-300",
-                isExpanded ? "fixed inset-8 z-[60] bg-white p-8 rounded-2xl shadow-2xl flex flex-col" : "relative"
-              )}>
-                <div className="flex items-center justify-between ml-1">
-                  <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
-                    Operational Instructions
-                    <span className="text-[8px] font-bold text-slate-300">(System Parameters)</span>
-                  </label>
-                  <button 
-                    type="button"
-                    onClick={() => setIsExpanded(!isExpanded)}
-                    className="p-1 px-2 hover:bg-slate-100 rounded text-slate-400 hover:text-emerald-600 transition-colors flex items-center gap-1 text-[10px] font-bold"
-                  >
-                    {isExpanded ? (
-                      <>
-                        <Minimize2 size={12} /> Exit Fullscreen
-                      </>
-                    ) : (
-                      <>
-                        <Maximize2 size={12} /> Maximize
-                      </>
-                    )}
-                  </button>
-                </div>
-                <div className={cn(isExpanded ? "flex-1 overflow-hidden" : "")}>
-                  <RichTextEditor
-                    value={formData.instructions}
-                    onChange={handleInstructionsChange}
-                    placeholder="Setup steps, verification links, etc..."
-                    className={isExpanded ? "h-full" : ""}
-                  />
-                </div>
-              </div>
+              <InstructionsSection
+                value={formData.instructions}
+                onChange={handleInstructionsChange}
+                isExpanded={isExpanded}
+                onToggleExpand={React.useCallback(() => setIsExpanded(prev => !prev), [])}
+              />
 
               {isExpanded && (
                 <div 
-                  className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[55] animate-in fade-in duration-200" 
+                  className="fixed inset-0 bg-slate-900/80 z-[55] animate-in fade-in duration-200" 
                   onClick={() => setIsExpanded(false)} 
                 />
               )}

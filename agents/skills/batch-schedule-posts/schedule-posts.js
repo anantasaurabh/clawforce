@@ -112,6 +112,11 @@ function postJson(backendUrl, path, payload) {
         }
 
         const formattedPosts = posts.map(p => {
+            // Log if isMediaPending is present
+            if (p.isMediaPending) {
+                console.error(`[schedule-posts] Detected isMediaPending: true for post.`);
+            }
+            
             let targetUrn = p.targetUrn || defaultTarget.urn;
             let targetName = p.targetName || defaultTarget.name;
             let targetPic = p.targetPic || defaultTarget.pic;
