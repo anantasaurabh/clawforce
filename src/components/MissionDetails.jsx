@@ -2,10 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { X, Check, FileText, Activity, List, Play, Terminal, Copy, Trash2 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { missionService, taskService } from '../services/firestore';
-import { useAuth } from '../contexts/AuthContext';
 
 export default function MissionDetails({ mission, onClose, onUpdate }) {
-  const { currentUser } = useAuth();
   const [activeTab, setActiveTab] = useState('plan'); // 'analytics', 'plan', 'tasks', 'logs'
   const [isUpdating, setIsUpdating] = useState(false);
   const [logs, setLogs] = useState([]);
@@ -14,6 +12,60 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
   const [deleteTasks, setDeleteTasks] = useState(true);
   const [isDeleting, setIsDeleting] = useState(false);
   const logsEndRef = useRef(null);
+
+  // Markdown strategic plan editor states
+  const [isEditingPlan, setIsEditingPlan] = useState(false);
+  const [planContent, setPlanContent] = useState(mission.plan_doc || '');
+
+  // Synchronize editor content when mission doc changes
+  useEffect(() => {
+    setPlanContent(mission.plan_doc || '');
+    setIsEditingPlan(false);
+  }, [mission.id, mission.plan_doc]);
+
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'Planning': return 'text-amber-500 bg-amber-50 border border-amber-200';
+      case 'WaitingApproval': return 'text-purple-500 bg-purple-50 border border-purple-200';
+      case 'Waiting': return 'text-orange-500 bg-orange-50 border border-orange-200';
+      case 'Assigning': return 'text-indigo-500 bg-indigo-50 border border-indigo-200';
+      case 'In-Progress': return 'text-blue-500 bg-blue-50 border border-blue-200';
+      case 'Completed': return 'text-green-500 bg-green-50 border border-green-200';
+      case 'Rejected': return 'text-red-500 bg-red-50 border border-red-200';
+      case 'Failed': return 'text-rose-500 bg-rose-50 border border-rose-200';
+      default: return 'text-slate-500 bg-slate-50 border border-slate-200';
+    }
+  };
+
+  const handleSavePlan = async () => {
+    setIsUpdating(true);
+    try {
+      await missionService.updateMission(mission.id, { plan_doc: planContent });
+      setIsEditingPlan(false);
+      onUpdate({ ...mission, plan_doc: planContent });
+    } catch (err) {
+      console.error("Failed to save edited plan", err);
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
+  const handleApproveWithSave = async () => {
+    setIsUpdating(true);
+    try {
+      const updatedData = { 
+        plan_doc: planContent,
+        status: 'Approved' 
+      };
+      await missionService.updateMission(mission.id, updatedData);
+      onUpdate({ ...mission, ...updatedData });
+      setIsEditingPlan(false);
+    } catch (err) {
+      console.error("Failed to approve mission", err);
+    } finally {
+      setIsUpdating(false);
+    }
+  };
 
   const handleCopyLogs = () => {
     if (!logs.length) return;
@@ -47,18 +99,6 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
     }
   }, [logs, activeTab]);
 
-  const handleApprove = async () => {
-    setIsUpdating(true);
-    try {
-      const updatedData = { status: 'Approved' };
-      await missionService.updateMission(mission.id, updatedData);
-      onUpdate({ ...mission, ...updatedData });
-    } catch (err) {
-      console.error("Failed to approve mission", err);
-    } finally {
-      setIsUpdating(false);
-    }
-  };
 
   const handleReject = async () => {
     setIsUpdating(true);
@@ -169,8 +209,10 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-3">
             <h2 className="font-bold text-xl text-slate-900">{mission.title}</h2>
-            <span className="px-2 py-1 rounded bg-slate-200 text-slate-600 text-[10px] font-bold uppercase tracking-wider">
-              {mission.status}
+            <span className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider ${getStatusColor(mission.status)}`}>
+              {mission.status === 'Planning' ? 'Planning (Plan Mode)' :
+               mission.status === 'Assigning' ? 'Assigning (Task Mode)' :
+               mission.status}
             </span>
             {isFailed && (
               <button 
@@ -242,12 +284,67 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
       <div className="flex-1 overflow-y-auto p-6 bg-slate-50/50">
         {activeTab === 'plan' && (
           <div className="flex flex-col gap-6 max-w-4xl mx-auto w-full">
-            <div className="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm prose prose-slate max-w-none prose-headings:font-bold prose-h1:text-2xl prose-a:text-brand-primary">
-              {mission.plan_doc ? (
-                <ReactMarkdown>{mission.plan_doc}</ReactMarkdown>
-              ) : (
-                <p className="text-slate-400 italic">No strategic plan generated yet.</p>
-              )}
+            {mission.status === 'WaitingApproval' && (
+              <div className="flex items-center justify-between border-b border-slate-200/60 pb-3 mb-1">
+                <div className="flex items-center gap-1.5 bg-slate-100/80 p-1 rounded-xl">
+                  <button
+                    onClick={() => setIsEditingPlan(false)}
+                    className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 ${!isEditingPlan ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+                  >
+                    Preview Plan
+                  </button>
+                  <button
+                    onClick={() => setIsEditingPlan(true)}
+                    className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 ${isEditingPlan ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+                  >
+                    Edit Plan
+                  </button>
+                </div>
+                {isEditingPlan && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => {
+                        setPlanContent(mission.plan_doc || '');
+                        setIsEditingPlan(false);
+                      }}
+                      disabled={isUpdating}
+                      className="px-3 py-1.5 border border-slate-200 text-slate-600 hover:bg-slate-50 rounded-lg text-xs font-bold transition-colors disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={handleSavePlan}
+                      disabled={isUpdating}
+                      className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition-colors disabled:opacity-50 shadow-sm"
+                    >
+                      Save Draft
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              {isEditingPlan ? (
+                <div className="bg-slate-50/50 border-b border-slate-200/60 flex items-center px-6 py-3 justify-between">
+                  <span className="text-xs text-slate-500 font-bold uppercase tracking-wider">Strategic Plan Editor (Markdown Support)</span>
+                </div>
+              ) : null}
+              <div className={`p-8 prose prose-slate max-w-none prose-headings:font-bold prose-h1:text-2xl prose-a:text-brand-primary ${isEditingPlan ? 'p-0' : ''}`}>
+                {isEditingPlan ? (
+                  <textarea
+                    value={planContent}
+                    onChange={(e) => setPlanContent(e.target.value)}
+                    placeholder="Write your strategic plan in markdown..."
+                    className="w-full min-h-[450px] p-6 focus:outline-none font-mono text-sm leading-relaxed border-0 bg-slate-50/20 text-slate-800 resize-y"
+                    style={{ fontFamily: "Menlo, Monaco, Consolas, 'Courier New', monospace" }}
+                  />
+                ) : mission.plan_doc ? (
+                  <ReactMarkdown>{mission.plan_doc}</ReactMarkdown>
+                ) : (
+                  <p className="text-slate-400 italic">No strategic plan generated yet.</p>
+                )}
+              </div>
             </div>
 
             {mission.status === 'WaitingApproval' && (
@@ -264,7 +361,7 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
                   Reject Plan
                 </button>
                 <button 
-                  onClick={handleApprove}
+                  onClick={handleApproveWithSave}
                   disabled={isUpdating}
                   className="px-6 py-2 bg-brand-primary text-white hover:bg-brand-primary/90 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors disabled:opacity-50 shadow-md"
                 >

@@ -1,10 +1,12 @@
+/* global process */
 import admin from 'firebase-admin';
 import { spawn } from 'child_process';
 import dotenv from 'dotenv';
-import { COLLECTIONS, getUserConfigPath, getUserAuthsPath } from './constants.js';
+import { COLLECTIONS, getUserAuthsPath } from './constants.js';
 
 import { fileURLToPath } from 'url';
 import path from 'path';
+import fs from 'fs';
 
 dotenv.config();
 
@@ -22,7 +24,39 @@ if (!admin.apps.length) {
 
 const db = admin.firestore();
 
-console.log('🚀 OpenClaw Mission Runner started and listening for strategic missions...');
+// --- Multi-User & Stability Configuration ---
+const MAX_CONCURRENT_MISSIONS = 2; // Missions are heavy, limit more strictly
+let activeMissions = 0;
+const missionQueue = [];
+
+console.log(`🚀 OpenClaw Mission Runner started (Concurrency Limit: ${MAX_CONCURRENT_MISSIONS})`);
+
+/**
+ * Helper: Run mission with concurrency control
+ */
+async function enqueueMission(missionId, mission, mode = 'create-plan') {
+  return new Promise((resolve, reject) => {
+    missionQueue.push({ missionId, mission, mode, resolve, reject });
+    processQueue();
+  });
+}
+
+async function processQueue() {
+  if (activeMissions >= MAX_CONCURRENT_MISSIONS || missionQueue.length === 0) return;
+
+  const { missionId, mission, mode, resolve, reject } = missionQueue.shift();
+  activeMissions++;
+
+  try {
+    await processMission(missionId, mission, mode);
+    resolve();
+  } catch (err) {
+    reject(err);
+  } finally {
+    activeMissions--;
+    processQueue();
+  }
+}
 
 /**
  * Watch for new Planning missions
@@ -35,20 +69,16 @@ missionsQuery.onSnapshot(snapshot => {
       const mission = change.doc.data();
       const missionId = change.doc.id;
 
-      console.log(`[Mission ${missionId}] Picked up: "${mission.title || 'Untitled Mission'}" for tab: ${mission.tab_slug}`);
-
-      try {
-        await processMission(missionId, mission);
-      } catch (error) {
-        console.error(`[Mission ${missionId}] Failed to start:`, error);
-        await updateMissionStatus(missionId, 'Failed', { error: error.message });
-      }
+      console.log(`[Mission ${missionId}] Enqueued in create-plan mode: "${mission.title || 'Untitled Mission'}" for tab: ${mission.tab_slug}`);
+      enqueueMission(missionId, mission, 'create-plan').catch(error => {
+        console.error(`[Mission ${missionId}] Execution in create-plan mode failed:`, error);
+      });
     }
   });
 });
 
 /**
- * Watch for Approved missions to spawn tasks
+ * Watch for Approved missions to assign tasks
  */
 const approvedMissionsQuery = db.collection(COLLECTIONS.MISSIONS).where('status', '==', 'Approved');
 
@@ -58,16 +88,17 @@ approvedMissionsQuery.onSnapshot(snapshot => {
       const mission = change.doc.data();
       const missionId = change.doc.id;
       
-      // Prevent double spawning
-      if (mission.tasksSpawned) return;
-
-      console.log(`[Mission ${missionId}] Approved. Spawning tasks from plan...`);
+      console.log(`[Mission ${missionId}] Approved. Transitioning to Assigning and enqueuing task assignment...`);
       
       try {
-        await spawnTasksFromPlan(missionId, mission);
-        await updateMissionStatus(missionId, 'In-Progress', { tasksSpawned: true });
+        // Optimistic state lock to prevent concurrent double-executions
+        await updateMissionStatus(missionId, 'Assigning');
+        
+        enqueueMission(missionId, { ...mission, status: 'Assigning' }, 'assign-tasks').catch(error => {
+          console.error(`[Mission ${missionId}] Task assignment process failed:`, error);
+        });
       } catch (error) {
-        console.error(`[Mission ${missionId}] Failed to spawn tasks:`, error);
+        console.error(`[Mission ${missionId}] Failed to lock status or enqueue task assignment:`, error);
         await updateMissionStatus(missionId, 'Failed', { error: error.message });
       }
     }
@@ -75,73 +106,33 @@ approvedMissionsQuery.onSnapshot(snapshot => {
 });
 
 /**
- * Watch for new user comments on Waiting missions to resume them
- */
-db.collection(COLLECTIONS.MISSIONS).where('status', '==', 'Waiting').onSnapshot(snapshot => {
-  snapshot.docs.forEach(missionDoc => {
-    const missionId = missionDoc.id;
-    // Listen for new comments on this waiting mission
-    db.collection(COLLECTIONS.MISSIONS).doc(missionId)
-      .collection('comments')
-      .orderBy('timestamp', 'desc')
-      .limit(1)
-      .onSnapshot(async commentSnap => {
-        if (commentSnap.empty) return;
-        const latestComment = commentSnap.docs[0].data();
-        // Only re-trigger if the latest comment is from the user
-        if (latestComment.role !== 'user') return;
-        // Check mission is still Waiting
-        const missionSnap = await db.collection(COLLECTIONS.MISSIONS).doc(missionId).get();
-        if (!missionSnap.exists || missionSnap.data().status !== 'Waiting') return;
-        console.log(`[Mission ${missionId}] User replied to waiting mission. Re-triggering...`);
-        await streamLog(missionId, 'stdout', `[System] User replied: "${latestComment.content}". Re-triggering agent...`);
-        await db.collection(COLLECTIONS.MISSIONS).doc(missionId).update({
-          status: 'Planning',
-          waitingMessage: null,
-          userReply: latestComment.content,
-          updatedAt: admin.firestore.FieldValue.serverTimestamp()
-        });
-      });
-  });
-});
-
-/**
- * Parse the plan and spawn tasks in the TASKS collection
- */
-async function spawnTasksFromPlan(missionId, mission) {
-  // Simple heuristic: one execution task for the entire plan using the same orchestrator agent (or could be parsed)
-  // The user stated "when plan is approved a new task will be created".
-  const tasksRef = db.collection(COLLECTIONS.TASKS);
-  
-  await tasksRef.add({
-    title: `Execute Plan: ${mission.title}`,
-    description: `Auto-generated execution task from approved strategic plan. Plan context:\n\n${mission.plan_doc || ''}`,
-    agentId: mission.tab_slug || 'system',
-    ownerId: mission.ownerId,
-    status: 'enqueued',
-    progress: 0,
-    startTime: admin.firestore.FieldValue.serverTimestamp(),
-    metadata: {
-      parent_mission_id: missionId
-    }
-  });
-  
-  console.log(`[Mission ${missionId}] Task spawned successfully.`);
-}
-
-/**
  * Main Mission Processing Logic
  */
-async function processMission(missionId, mission) {
+async function processMission(missionId, mission, mode = 'create-plan') {
   const { ownerId, tab_slug, title } = mission;
   let agentReportedError = false;
 
-  // If re-triggered from Waiting state, only send the user's reply.
-  // OpenClaw maintains full session history so it already has all prior context.
-  const message = mission.userReply || title || "No objective provided";
+  let message;
+  if (mode === 'assign-tasks') {
+    message = `Approved strategic plan:\n\n${mission.plan_doc || ''}`;
+  } else {
+    // If re-triggered from Waiting state, only send the user's reply.
+    // OpenClaw maintains full session history so it already has all prior context.
+    message = mission.userReply || title || "No objective provided";
+  }
 
-  // 1. Mark as in-progress immediately to "lock" it
-  await updateMissionStatus(missionId, 'In-Progress', { startTime: admin.firestore.FieldValue.serverTimestamp() });
+  // 1. Log start times and lock status correctly for both modes
+  if (mode === 'create-plan') {
+    await db.collection(COLLECTIONS.MISSIONS).doc(missionId).update({
+      startTime: admin.firestore.FieldValue.serverTimestamp()
+    });
+  } else if (mode === 'assign-tasks') {
+    // Ensure document state in Firestore is set to Assigning
+    await db.collection(COLLECTIONS.MISSIONS).doc(missionId).update({
+      status: 'Assigning',
+      assignStartTime: admin.firestore.FieldValue.serverTimestamp()
+    });
+  }
 
   // 2. Fetch Global User Authorizations (OAuth Tokens)
   const authsPath = getUserAuthsPath(ownerId);
@@ -191,9 +182,26 @@ async function processMission(missionId, mission) {
   const globalVarsSnap = await globalVarsRef.get();
   const globalVars = globalVarsSnap.exists ? globalVarsSnap.data() : {};
 
-  // 3. Prepare OpenClaw Command
+  // 2.4 Filter Environment Variables
+  const allowedEnvKeys = [
+    'PATH', 'USER', 'SHELL', 'NODE_ENV', 'TERM',
+    'GCLOUD_PROJECT', 'FIREBASE_SERVICE_ACCOUNT_PATH', 'CLAWFORCE_BACKEND_URL',
+    'CDN_SERVER', 'CDN_USER', 'CDN_PORT', 'CDN_FOLDER', 'CDN_URL_PREFIX'
+  ];
+
+  const filteredEnv = {};
+  for (const key of allowedEnvKeys) {
+    if (process.env[key]) filteredEnv[key] = process.env[key];
+  }
+
+  // 2.5 Isolate HOME for multi-user safety
+  const isolatedHome = path.join(__dirname, 'temp_homes_missions', ownerId, missionId);
+  fs.mkdirSync(isolatedHome, { recursive: true });
+  console.log(`[Mission ${missionId}] Using isolated HOME: ${isolatedHome}`);
+
   const env = {
-    ...process.env,
+    ...filteredEnv,
+    HOME: isolatedHome,
     ...authorizations,
     ...globalVars,
     USER_ID: ownerId,
@@ -203,8 +211,12 @@ async function processMission(missionId, mission) {
     OPENCLAW_MISSION_ID: missionId,
     OPENCLAW_TASK_ID: missionId,
     COLLECTION_NAME: COLLECTIONS.MISSIONS,
-    OPENCLAW_SKILLS_PATH: '/var/www/web/hq-clawforce.altovation.in/public_html/agents/skills',
-    CLAWFORCE_BACKEND_URL: process.env.CLAWFORCE_BACKEND_URL || 'https://dev-backend-clawforce.altovation.in'
+    OPENCLAW_SKILLS_PATH: path.join(__dirname, '..', 'agents', 'skills'),
+    CLAWFORCE_BACKEND_URL: process.env.CLAWFORCE_BACKEND_URL || 'https://dev-backend-clawforce.altovation.in',
+    MODE: mode,
+    mode: mode,
+    PLAN_DOC: mission.plan_doc || '',
+    plan_doc: mission.plan_doc || ''
   };
 
   console.log(`[Mission ${missionId}] TOKEN being injected: ${env.TOKEN ? 'YES' : 'NO'}`);
@@ -214,13 +226,17 @@ async function processMission(missionId, mission) {
     finalMessage += `\n\n[SYSTEM_SIGNAL] Mission Configuration: ${JSON.stringify(mission.metadata)}`;
   }
 
-  const command = `openclaw agent --agent "${tab_slug}" --session-id "${missionId}" --message "${finalMessage.replace(/"/g, '\\"')}" --local`;
+  console.log(`[Mission ${missionId}] Spawning OpenClaw in ${mode} mode for tab: ${tab_slug}`);
 
-  console.log(`[Mission ${missionId}] Spawning OpenClaw for tab: ${tab_slug}`);
-
-  const clawProcess = spawn(command, {
+  const clawProcess = spawn('openclaw', [
+    'agent',
+    '--agent', tab_slug,
+    '--session-id', missionId,
+    '--message', finalMessage,
+    '--local'
+  ], {
     env,
-    shell: true
+    shell: false
   });
 
   // 3.1 Send Context via STDIN
@@ -235,7 +251,11 @@ async function processMission(missionId, mission) {
         CURRENT_TIME: env.CURRENT_TIME,
         OPENCLAW_MISSION_ID: missionId,
         OPENCLAW_TASK_ID: missionId,
-        COLLECTION_NAME: COLLECTIONS.MISSIONS
+        COLLECTION_NAME: COLLECTIONS.MISSIONS,
+        MODE: mode,
+        mode: mode,
+        PLAN_DOC: mission.plan_doc || '',
+        plan_doc: mission.plan_doc || ''
       }
     }
   };
@@ -311,7 +331,9 @@ async function processMission(missionId, mission) {
             streamComment(missionId, 'agent', content);
             agentReportedError = true;
           }
-        } catch (e) {}
+        } catch {
+          // Ignore invalid JSON lines from stdout
+        }
       }
     }
   });
@@ -324,22 +346,34 @@ async function processMission(missionId, mission) {
 
   // 6. Handle Exit
   clawProcess.on('close', async (code) => {
-    console.log(`[Mission ${missionId}] Process exited with code ${code}`);
-    // Only update if it wasn't already transitioned to a terminal/waiting state
+    console.log(`[Mission ${missionId}] Process (${mode}) exited with code ${code}`);
     const docSnap = await db.collection(COLLECTIONS.MISSIONS).doc(missionId).get();
-    const currentStatus = docSnap.exists ? docSnap.data().status : 'In-Progress';
+    if (!docSnap.exists) return;
+    const currentStatus = docSnap.data().status;
     
-    if (currentStatus === 'In-Progress') {
-        const finalStatus = (code === 0 && !agentReportedError) ? 'Completed' : 'Failed';
+    if (mode === 'create-plan') {
+      if (currentStatus === 'Planning') {
+        const finalStatus = (code === 0 && !agentReportedError) ? 'WaitingApproval' : 'Failed';
         if (finalStatus === 'Failed' && !agentReportedError) {
-          streamComment(missionId, 'agent', `❌ Mission execution failed (Exit Code: ${code}). Please check the logs for details.`);
+          streamComment(missionId, 'agent', `❌ Strategic plan generation failed (Exit Code: ${code}). Please check the logs for details.`);
         }
         await updateMissionStatus(missionId, finalStatus, {
             endTime: admin.firestore.FieldValue.serverTimestamp(),
             exitCode: code
         });
+      }
+    } else if (mode === 'assign-tasks') {
+      if (currentStatus === 'Assigning') {
+        const finalStatus = (code === 0 && !agentReportedError) ? 'In-Progress' : 'Failed';
+        if (finalStatus === 'Failed' && !agentReportedError) {
+          streamComment(missionId, 'agent', `❌ Strategic task assignment failed (Exit Code: ${code}). Please check the logs for details.`);
+        }
+        await updateMissionStatus(missionId, finalStatus, {
+            endTime: admin.firestore.FieldValue.serverTimestamp(),
+            exitCode: code
+        });
+      }
     }
-    // If status is 'Waiting', don't overwrite — it stays Waiting until user replies
   });
 }
 

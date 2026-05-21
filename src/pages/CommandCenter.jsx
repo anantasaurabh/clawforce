@@ -9,7 +9,6 @@ export default function CommandCenter() {
   const [tabs, setTabs] = useState([]);
   const [activeTab, setActiveTab] = useState(null);
   const [missions, setMissions] = useState([]);
-  const [agents, setAgents] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
 
   // Tab management state (admin)
@@ -38,12 +37,11 @@ export default function CommandCenter() {
   useEffect(() => {
     async function loadInitialData() {
       try {
-        const [tabsData, agentsData] = await Promise.all([
+        const [tabsData] = await Promise.all([
           commandCenterService.getTabs(),
           catalogService.getAgents()
         ]);
         setTabs(tabsData);
-        setAgents(agentsData);
         if (tabsData.length > 0) setActiveTab(tabsData[0]);
       } catch (err) {
         console.error("Failed to load command center static data:", err);
@@ -188,6 +186,7 @@ export default function CommandCenter() {
       case 'Planning': return 'text-amber-500 bg-amber-50';
       case 'WaitingApproval': return 'text-purple-500 bg-purple-50';
       case 'Waiting': return 'text-orange-500 bg-orange-50';
+      case 'Assigning': return 'text-indigo-500 bg-indigo-50';
       case 'In-Progress': return 'text-blue-500 bg-blue-50';
       case 'Completed': return 'text-green-500 bg-green-50';
       case 'Rejected': return 'text-red-500 bg-red-50';
@@ -542,7 +541,7 @@ export default function CommandCenter() {
                           <h4 className="font-bold text-slate-800 group-hover:text-brand-primary transition-colors line-clamp-1 flex-1 pr-4">{mission.title}</h4>
                           <div className="flex items-center gap-2 whitespace-nowrap">
                             <span className={`px-2 py-1 rounded text-[10px] font-bold uppercase tracking-wider ${getStatusColor(mission.status)}`}>
-                              {mission.status}
+                              {mission.status === 'Planning' ? 'Planning (Plan Mode)' : mission.status === 'Assigning' ? 'Assigning (Task Mode)' : mission.status}
                             </span>
                             {mission.status?.toLowerCase() === 'failed' && (
                               <button
