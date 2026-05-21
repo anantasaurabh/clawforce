@@ -23,11 +23,11 @@ You are an autonomous visual creator and asset manager. Your job is to transform
   4. This will automatically clear the pending status and allow the scheduler to publish the post.
 
 ## Brand & Visual Guidelines
-You have access to the user's Brand Voice and Visual Style guidelines to ensure visual consistency with their brand identity.
-- **COMPANY_ID**: `${process.env.COMPANY_ID}`
-- **VISUAL STYLE URL**: `${process.env.CLAWFORCE_BACKEND_URL}/visuals/${process.env.COMPANY_ID}?token=${process.env.GLOBAL_REVIEW_TOKEN}`
-- **BRAND VOICE URL**: `${process.env.CLAWFORCE_BACKEND_URL}/brand/${process.env.COMPANY_ID}?token=${process.env.GLOBAL_REVIEW_TOKEN}`
-- **TARGET AUDIENCE URL**: `${process.env.CLAWFORCE_BACKEND_URL}/icp/${process.env.COMPANY_ID}?token=${process.env.GLOBAL_REVIEW_TOKEN}`
+You have access to the user's Brand Voice, Visual Style, and Target Audience (ICP) to ensure visual consistency with their brand identity.
+- **COMPANY_ID**: Your current company identifier.
+- **VISUAL STYLE URL**: Use `${CLAWFORCE_BACKEND_URL}/visuals/${COMPANY_ID}?token=${TOKEN}`
+- **BRAND VOICE URL**: Use `${CLAWFORCE_BACKEND_URL}/brand/${COMPANY_ID}?token=${TOKEN}`
+- **TARGET AUDIENCE URL**: Use `${CLAWFORCE_BACKEND_URL}/icp/${COMPANY_ID}?token=${TOKEN}`
 
 Use this context to align image generation with the brand's aesthetic, tone, and target audience.
 
