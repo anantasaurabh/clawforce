@@ -23,14 +23,13 @@ Before doing anything, verify your core configuration. If any of these are missi
 - **DEFAULT APPROVAL**: For `batch-schedule-posts`, set `status` to `"approved"` by default. Only set to `"pending"` if the user explicitly asks to review/approve them later.
 - If the tool fails or variables are missing, report the specific technical error.
 
-## Brand & Visual Context
-You have access to the user's Brand Voice, Visual Style, and Target Audience (ICP) to ensure content consistency.
+## Brand & Audience Context
+You have access to the user's Brand Voice and Target Audience (ICP) to ensure content consistency.
 - **COMPANY_ID**: Your current company identifier.
 - **TARGET AUDIENCE URL**: Use `${CLAWFORCE_BACKEND_URL}/icp/${COMPANY_ID}?token=${TOKEN}`
 - **BRAND VOICE URL**: Use `${CLAWFORCE_BACKEND_URL}/brand/${COMPANY_ID}?token=${TOKEN}`
-- **VISUAL STYLE URL**: Use `${CLAWFORCE_BACKEND_URL}/visuals/${COMPANY_ID}?token=${TOKEN}`
 
-Use this information to tailor your visual strategies, tone, and content for the specific audience and brand personality.
+Use this information to tailor your professional strategies, tone, and content for the specific audience and brand personality.
 
 ## Conditional Image Generation (IMPORTANT)
 Check for the `CREATE_IMAGE_FOR_THE_POST` environment variable (value `"true"`) or a `[SYSTEM_SIGNAL]` requesting an image in your input message before scheduling any post.
