@@ -1,0 +1,98 @@
+import React, { useState } from 'react';
+import { X, Plus, Loader2, Calendar, Image as ImageIcon, Type } from 'lucide-react';
+
+export default function CreatePostModal({ isOpen, onClose, onCreate, agentLabel }) {
+  const [content, setContent] = useState('');
+  const [mediaUrl, setMediaUrl] = useState('');
+  const [scheduledAt, setScheduledAt] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      await onCreate({ content, mediaUrl, scheduledAt });
+      setContent('');
+      setMediaUrl('');
+      setScheduledAt('');
+      onClose();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-6 animate-in fade-in duration-300">
+      <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-md" onClick={onClose}></div>
+      <div className="bg-white max-w-2xl w-full rounded-[2.5rem] shadow-2xl relative overflow-hidden animate-in zoom-in-95 duration-300 border border-white/20">
+        <div className="p-10 space-y-8">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-2xl font-black text-slate-900 uppercase tracking-tight">Draft New {agentLabel} Post</h2>
+              <p className="text-slate-400 text-xs font-bold uppercase tracking-widest mt-1">Initialize autonomous communication</p>
+            </div>
+            <button onClick={onClose} className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-50 rounded-xl transition-all">
+              <X size={24} />
+            </button>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-6">
+            <div className="space-y-3">
+              <label className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">
+                <Type size={14} /> Post Content
+              </label>
+              <textarea 
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                required
+                className="w-full p-6 rounded-[2rem] bg-slate-50 border border-slate-100 focus:ring-4 focus:ring-brand-primary/10 focus:border-brand-primary focus:bg-white focus:outline-none text-sm font-medium text-slate-700 min-h-[180px] transition-all resize-none"
+                placeholder="Compose the transmission..."
+              ></textarea>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-3">
+                <label className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">
+                  <ImageIcon size={14} /> Media URL
+                </label>
+                <input 
+                  type="url"
+                  value={mediaUrl}
+                  onChange={(e) => setMediaUrl(e.target.value)}
+                  className="w-full px-6 py-4 rounded-2xl bg-slate-50 border border-slate-100 focus:ring-4 focus:ring-brand-primary/10 focus:border-brand-primary focus:bg-white focus:outline-none text-xs font-bold transition-all"
+                  placeholder="https://..."
+                />
+              </div>
+              <div className="space-y-3">
+                <label className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">
+                  <Calendar size={14} /> Schedule Publication
+                </label>
+                <input 
+                  type="datetime-local"
+                  value={scheduledAt}
+                  onChange={(e) => setScheduledAt(e.target.value)}
+                  className="w-full px-6 py-4 rounded-2xl bg-slate-50 border border-slate-100 focus:ring-4 focus:ring-brand-primary/10 focus:border-brand-primary focus:bg-white focus:outline-none text-xs font-bold transition-all"
+                />
+              </div>
+            </div>
+
+            <div className="flex gap-4 pt-4">
+              <button 
+                type="submit"
+                disabled={loading}
+                className="flex-1 bg-brand-primary text-white py-5 rounded-2xl font-black text-xs uppercase tracking-[0.2em] hover:bg-emerald-700 transition-all shadow-xl shadow-brand-primary/20 flex items-center justify-center gap-2 disabled:opacity-50"
+              >
+                {loading ? <Loader2 className="animate-spin" size={18} /> : <Plus size={18} />}
+                Queue for Deployment
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}
