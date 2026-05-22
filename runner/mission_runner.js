@@ -111,6 +111,7 @@ approvedMissionsQuery.onSnapshot(snapshot => {
 async function processMission(missionId, mission, mode = 'create-plan') {
   const { ownerId, tab_slug, title } = mission;
   let agentReportedError = false;
+  let planGenerated = false;
 
   let message;
   if (mode === 'assign-tasks') {
@@ -306,6 +307,7 @@ async function processMission(missionId, mission, mode = 'create-plan') {
           // Plan submitted
           if (planDoc) {
              console.log(`[Mission ${missionId}] Plan generated.`);
+             planGenerated = true;
              db.collection(COLLECTIONS.MISSIONS).doc(missionId).update({
                 plan_doc: planDoc,
                 status: mission.approvePlanBeforeLaunch ? 'WaitingApproval' : 'Approved'
@@ -357,9 +359,12 @@ async function processMission(missionId, mission, mode = 'create-plan') {
     
     if (mode === 'create-plan') {
       if (currentStatus === 'Planning') {
-        const finalStatus = (code === 0 && !agentReportedError) ? 'WaitingApproval' : 'Failed';
+        const finalStatus = (code === 0 && !agentReportedError && planGenerated) ? 'WaitingApproval' : 'Failed';
         if (finalStatus === 'Failed' && !agentReportedError) {
-          streamComment(missionId, 'agent', `❌ Strategic plan generation failed (Exit Code: ${code}). Please check the logs for details.`);
+          const failReason = !planGenerated 
+            ? "Strategic plan was not generated/submitted by the agent." 
+            : `Strategic plan generation failed (Exit Code: ${code}).`;
+          streamComment(missionId, 'agent', `❌ ${failReason} Please check the logs for details.`);
         }
         await updateMissionStatus(missionId, finalStatus, {
             endTime: admin.firestore.FieldValue.serverTimestamp(),
