@@ -327,12 +327,67 @@ export const taskService = {
 
   async getMissionTasks(missionId) {
     const tasksRef = collection(db, COLLECTIONS.TASKS);
-    const q = query(
-      tasksRef, 
-      where('metadata.parent_mission_id', '==', missionId)
-    );
-    const snap = await getDocs(q);
-    return snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    const silentTasksRef = collection(db, COLLECTIONS.SILENT_TASKS);
+    
+    const q1 = query(tasksRef, where('metadata.parent_mission_id', '==', missionId));
+    const q2 = query(silentTasksRef, where('metadata.parent_mission_id', '==', missionId));
+    
+    const [snap1, snap2] = await Promise.all([
+      getDocs(q1).catch(() => ({ docs: [] })),
+      getDocs(q2).catch(() => ({ docs: [] }))
+    ]);
+    
+    const t1 = snap1.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    const t2 = snap2.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    
+    const combined = [...t1, ...t2];
+    combined.sort((a, b) => {
+      const timeA = a.startTime?.seconds ? a.startTime.seconds * 1000 : new Date(a.startTime || 0);
+      const timeB = b.startTime?.seconds ? b.startTime.seconds * 1000 : new Date(b.startTime || 0);
+      return timeA - timeB;
+    });
+    return combined;
+  },
+
+  subscribeMissionTasks(missionId, callback) {
+    const tasksRef = collection(db, COLLECTIONS.TASKS);
+    const silentTasksRef = collection(db, COLLECTIONS.SILENT_TASKS);
+    
+    let publicTasks = [];
+    let silentTasks = [];
+    
+    const emit = () => {
+      const combined = [...publicTasks, ...silentTasks];
+      const filtered = combined.filter(t => 
+        t.missionId === missionId || 
+        t.metadata?.parent_mission_id === missionId
+      );
+      filtered.sort((a, b) => {
+        const timeA = a.startTime?.seconds ? a.startTime.seconds * 1000 : new Date(a.startTime || 0);
+        const timeB = b.startTime?.seconds ? b.startTime.seconds * 1000 : new Date(b.startTime || 0);
+        return timeA - timeB;
+      });
+      callback(filtered);
+    };
+
+    const unsubPublic = onSnapshot(tasksRef, (snapshot) => {
+      publicTasks = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      emit();
+    }, (error) => {
+      console.error("Error subscribing to public mission tasks:", error);
+    });
+
+    const unsubSilent = onSnapshot(silentTasksRef, (snapshot) => {
+      silentTasks = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      emit();
+    }, (error) => {
+      console.error("Error subscribing to silent mission tasks:", error);
+    });
+
+    return () => {
+      unsubPublic();
+      unsubSilent();
+    };
   },
 
   async addComment(taskId, authorRole, content, authorName = '') {
@@ -347,12 +402,21 @@ export const taskService = {
 
   async updateTask(taskId, data) {
     const taskRef = doc(db, COLLECTIONS.TASKS, taskId);
-    await updateDoc(taskRef, data);
+    try {
+      await updateDoc(taskRef, data);
+    } catch (err) {
+      const silentTaskRef = doc(db, COLLECTIONS.SILENT_TASKS, taskId);
+      await updateDoc(silentTaskRef, data);
+    }
   },
 
   async deleteTask(taskId) {
     const taskRef = doc(db, COLLECTIONS.TASKS, taskId);
-    await deleteDoc(taskRef);
+    const silentTaskRef = doc(db, COLLECTIONS.SILENT_TASKS, taskId);
+    await Promise.all([
+      deleteDoc(taskRef).catch(() => {}),
+      deleteDoc(silentTaskRef).catch(() => {})
+    ]);
   }
 };
 

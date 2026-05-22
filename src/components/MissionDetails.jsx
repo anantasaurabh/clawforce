@@ -1,17 +1,45 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Check, FileText, Activity, List, Play, Terminal, Copy, Trash2 } from 'lucide-react';
+import { X, Check, FileText, Activity, List, Play, Terminal, Copy, Trash2, CheckCircle2, Clock, AlertCircle, Zap } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
+import { collection, onSnapshot } from 'firebase/firestore';
+import { db } from '../firebase';
+import { COLLECTIONS } from '../constants/dbPaths';
 import { missionService, taskService } from '../services/firestore';
 
 export default function MissionDetails({ mission, onClose, onUpdate }) {
   const [activeTab, setActiveTab] = useState('plan'); // 'analytics', 'plan', 'tasks', 'logs'
   const [isUpdating, setIsUpdating] = useState(false);
   const [logs, setLogs] = useState([]);
+  const [tasks, setTasks] = useState([]);
+  const [agents, setAgents] = useState({});
   const [copying, setCopying] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteTasks, setDeleteTasks] = useState(true);
   const [isDeleting, setIsDeleting] = useState(false);
   const logsEndRef = useRef(null);
+
+  // Subscribe to agents
+  useEffect(() => {
+    const unsubscribe = onSnapshot(collection(db, COLLECTIONS.AGENTS), (snapshot) => {
+      const agentMap = {};
+      snapshot.docs.forEach(doc => {
+        agentMap[doc.id] = doc.data();
+      });
+      setAgents(agentMap);
+    }, (error) => {
+      console.error("Error subscribing to agents:", error);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // Subscribe to child tasks
+  useEffect(() => {
+    if (!mission?.id) return;
+    const unsubscribe = taskService.subscribeMissionTasks(mission.id, (newTasks) => {
+      setTasks(newTasks);
+    });
+    return () => unsubscribe();
+  }, [mission?.id]);
 
   // Markdown strategic plan editor states
   const [isEditingPlan, setIsEditingPlan] = useState(false);
@@ -383,11 +411,106 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
         )}
 
         {activeTab === 'tasks' && (
-          <div className="flex flex-col items-center justify-center h-full text-slate-400 space-y-4">
-            <div className="w-16 h-16 rounded-2xl bg-white border border-slate-200 flex items-center justify-center shadow-sm">
-              <List size={24} className="text-slate-300" />
-            </div>
-            <p className="text-sm font-medium">Child tasks mapped to Taskforce Agents will be listed here.</p>
+          <div className="max-w-4xl mx-auto w-full py-4">
+            {tasks.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-20 text-slate-400 space-y-4">
+                <div className="w-16 h-16 rounded-2xl bg-white border border-slate-200 flex items-center justify-center shadow-sm">
+                  <List size={24} className="text-slate-300" />
+                </div>
+                <div className="text-center space-y-1">
+                  <p className="text-sm font-bold text-slate-800">No active tasks found</p>
+                  <p className="text-xs text-slate-400">Child tasks will appear here as the campaign executes.</p>
+                </div>
+              </div>
+            ) : (
+              <div className="relative pl-6 border-l-2 border-slate-200 space-y-8 py-2">
+                {tasks.map((task, idx) => {
+                  const agentInfo = agents[task.agentId] || {};
+                  
+                  // Status config
+                  const statusConfigs = {
+                    completed: { bg: 'bg-emerald-50 text-emerald-700 border-emerald-100', text: 'Completed', icon: CheckCircle2 },
+                    'in-progress': { bg: 'bg-amber-50 text-amber-700 border-amber-100 animate-pulse', text: 'In Progress', icon: Activity },
+                    enqueued: { bg: 'bg-blue-50 text-blue-700 border-blue-100', text: 'Enqueued', icon: Clock },
+                    failed: { bg: 'bg-red-50 text-red-700 border-red-100', text: 'Failed', icon: AlertCircle },
+                    cancelled: { bg: 'bg-slate-50 text-slate-500 border-slate-200', text: 'Cancelled', icon: X }
+                  };
+                  const status = task.status || 'enqueued';
+                  const sConf = statusConfigs[status] || { bg: 'bg-slate-50 text-slate-400 border-slate-100', text: status, icon: Clock };
+                  const StatusIcon = sConf.icon;
+
+                  return (
+                    <div key={task.id} className="relative group">
+                      {/* Timeline Node Connector */}
+                      <span className={`absolute -left-[33px] top-4 w-4 h-4 rounded-full border-4 border-white shadow-sm transition-all duration-300 z-10 ${
+                        status === 'completed' ? 'bg-emerald-500 scale-110 shadow-emerald-500/20' : 
+                        status === 'in-progress' ? 'bg-amber-500 scale-125 shadow-amber-500/20 animate-ping' : 
+                        status === 'failed' ? 'bg-red-500 shadow-red-500/20' : 'bg-slate-300'
+                      }`} />
+                      
+                      {status === 'in-progress' && (
+                        <span className="absolute -left-[33px] top-4 w-4 h-4 rounded-full border-4 border-white bg-amber-500 scale-110 shadow-sm z-10" />
+                      )}
+
+                      {/* Card Content */}
+                      <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md hover:border-slate-300/80 transition-all duration-300 flex items-start gap-4">
+                        {/* Agent Avatar / Platform Icon */}
+                        <div className="w-12 h-12 rounded-xl border border-slate-100 flex items-center justify-center shrink-0 shadow-sm overflow-hidden bg-slate-50 relative group-hover:scale-105 transition-transform duration-300">
+                          {agentInfo.imageUrl ? (
+                            <img src={agentInfo.imageUrl} className="w-full h-full object-cover" alt="Agent" />
+                          ) : (
+                            <div className="w-full h-full bg-indigo-950 text-white flex items-center justify-center font-bold">
+                              <Zap size={16} />
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Middle Info */}
+                        <div className="flex-1 min-w-0 space-y-3">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="text-[9px] font-black text-slate-400 tracking-wider uppercase">#OP-{task.id.slice(-4).toUpperCase()}</span>
+                            <span className="w-1.5 h-1.5 rounded-full bg-slate-200" />
+                            <span className="text-[10px] font-black text-indigo-600 uppercase tracking-widest">{agentInfo.name || task.agentId}</span>
+                          </div>
+                          
+                          <div className="space-y-1">
+                            <h4 className="font-bold text-slate-900 text-sm leading-snug group-hover:text-indigo-600 transition-colors">{task.title}</h4>
+                            {task.description && (
+                              <p className="text-slate-500 text-xs leading-relaxed font-medium line-clamp-2">{task.description}</p>
+                            )}
+                          </div>
+
+                          {/* Progress bar */}
+                          <div className="flex items-center gap-3 pt-1">
+                            <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                              <div className={`h-full transition-all duration-1000 ${
+                                status === 'failed' ? 'bg-red-500' :
+                                status === 'completed' ? 'bg-emerald-500' : 'bg-indigo-600'
+                              }`} style={{ width: `${task.progress || 0}%` }} />
+                            </div>
+                            <span className="text-[10px] font-black text-slate-500">{task.progress || 0}%</span>
+                          </div>
+                        </div>
+
+                        {/* Right Status Badge */}
+                        <div className="flex flex-col items-end gap-2 shrink-0">
+                          <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest border ${sConf.bg}`}>
+                            <StatusIcon size={12} strokeWidth={2.5} />
+                            {sConf.text}
+                          </span>
+                          
+                          {task.startTime && (
+                            <span className="text-[9px] font-bold text-slate-400">
+                              {new Date(task.startTime.seconds ? task.startTime.seconds * 1000 : task.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
         {activeTab === 'logs' && (

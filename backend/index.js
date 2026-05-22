@@ -866,7 +866,13 @@ app.post('/api/missions/post-tasks-by-task', async (req, res) => {
         createdAt: admin.firestore.FieldValue.serverTimestamp(),
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
       };
-      if (missionId) taskData.missionId = missionId;
+      if (missionId) {
+        taskData.missionId = missionId;
+        taskData.metadata = {
+          ...(task.metadata || {}),
+          parent_mission_id: missionId
+        };
+      }
       
       batch.set(targetRef, taskData);
       createdIds.push(targetRef.id);
