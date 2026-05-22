@@ -552,3 +552,22 @@ export const missionService = {
   }
 };
 
+/**
+ * Token Metrics & Analytics Services
+ */
+export const metricsService = {
+  subscribeDailyMetrics(userId, callback) {
+    const ref = collection(db, COLLECTIONS.TOKEN_METRICS);
+    const q = query(ref, where('userId', '==', userId));
+    return onSnapshot(q, (snapshot) => {
+      const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      // Sort chronologically in-memory to prevent requiring composite indices in Firestore
+      data.sort((a, b) => a.dateStr.localeCompare(b.dateStr));
+      callback(data);
+    }, (error) => {
+      console.error("Error subscribing to daily token metrics:", error);
+    });
+  }
+};
+
+
