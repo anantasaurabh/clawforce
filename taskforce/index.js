@@ -196,7 +196,10 @@ async function processTask(collectionName, taskId, task) {
     CURRENT_TIME: new Date().toISOString(),
     OPENCLAW_TASK_ID: taskId,
     COLLECTION_NAME: collectionName,
-    CLAWFORCE_BACKEND_URL: process.env.CLAWFORCE_BACKEND_URL || 'https://dev-backend-clawforce.altovation.in'
+    CLAWFORCE_BACKEND_URL: process.env.CLAWFORCE_BACKEND_URL || 'https://dev-backend-clawforce.altovation.in',
+    TARGET_FACEBOOK_PAGE: userConfig.targetFacebookPage || '',
+    TARGET_INSTAGRAM_PAGE: userConfig.targetInstagramPage || '',
+    TARGET_LINKEDIN_PAGE: userConfig.targetLinkedInPage || ''
   };
 
   console.log(`[Runner] TOKEN being injected: ${env.TOKEN ? 'YES' : 'NO'}`);

@@ -264,7 +264,10 @@ export const configService = {
       icp: data?.icp || '',
       brandInfo: data?.brandInfo || '',
       imageGuidelines: data?.imageGuidelines || '',
-      companyId: data?.companyId || userId // Use userId as default companyId
+      companyId: data?.companyId || userId, // Use userId as default companyId
+      targetFacebookPage: data?.targetFacebookPage || '',
+      targetInstagramPage: data?.targetInstagramPage || '',
+      targetLinkedInPage: data?.targetLinkedInPage || ''
     };
   },
 

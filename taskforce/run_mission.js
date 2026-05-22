@@ -203,7 +203,10 @@ async function processMission(missionId, mission, mode = 'create-plan') {
     MODE: mode,
     mode: mode,
     PLAN_DOC: mission.plan_doc || '',
-    plan_doc: mission.plan_doc || ''
+    plan_doc: mission.plan_doc || '',
+    TARGET_FACEBOOK_PAGE: userConfig.targetFacebookPage || '',
+    TARGET_INSTAGRAM_PAGE: userConfig.targetInstagramPage || '',
+    TARGET_LINKEDIN_PAGE: userConfig.targetLinkedInPage || ''
   });
 
   let finalMessage = message;

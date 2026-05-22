@@ -34,7 +34,15 @@ if (!fs.existsSync(soulPath)) {
   console.log(JSON.stringify({ status: "error", message: `SOUL.md not found for agent: ${agentId}` }));
   process.exit(1);
 }
-const soul = fs.readFileSync(soulPath, 'utf8');
+let soul = fs.readFileSync(soulPath, 'utf8');
+
+// Substitute environmental variables placeholders like ${process.env.VAR} or ${VAR}
+soul = soul.replace(/\${process\.env\.([a-zA-Z0-9_]+)}/g, (_, key) => {
+  return process.env[key] !== undefined ? process.env[key] : '';
+});
+soul = soul.replace(/\${([a-zA-Z0-9_]+)}/g, (_, key) => {
+  return process.env[key] !== undefined ? process.env[key] : '';
+});
 
 // Resolve model overrides and variables
 const providerId = agentConfig.provider || globalConfig.defaults.provider;
@@ -244,7 +252,7 @@ async function runLoop() {
             // Sometime models return malformed arguments
           }
 
-          process.stdout.write(`\n[Agent Call] Executing skill "${toolName}"...\n`);
+          process.stdout.write(`\n[Agent Call] Executing skill "${toolName}" with arguments:\n${JSON.stringify(toolArgs, null, 2)}\n`);
           const result = await executeSkill(toolName, toolArgs);
 
           // Sometime a skill generates output (e.g. plan_doc) which we should print on stdout

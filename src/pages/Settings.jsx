@@ -181,8 +181,12 @@ function MyCompany({ currentUser }) {
     brandInfo: '',
     imageGuidelines: '',
     companyId: '',
-    globalReviewToken: ''
+    globalReviewToken: '',
+    targetFacebookPage: '',
+    targetInstagramPage: '',
+    targetLinkedInPage: ''
   });
+  const [userAuths, setUserAuths] = useState({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [buildingField, setBuildingField] = useState(null); // 'icp', 'brandInfo', or 'imageGuidelines'
@@ -190,6 +194,163 @@ function MyCompany({ currentUser }) {
   const [activeLocalTab, setActiveLocalTab] = useState('identity');
   const [copySuccess, setCopySuccess] = useState(false);
   const [currentExampleIndex, setCurrentExampleIndex] = useState(0);
+
+  // Parse authorized accounts for live green-tick matching
+  const getAuthorizedFacebookPages = () => {
+    const creds = userAuths['facebook']?.credentials || {};
+    if (!creds.FACEBOOK_PAGE_LIST) return [];
+    try {
+      return JSON.parse(creds.FACEBOOK_PAGE_LIST);
+    } catch (e) {
+      return [];
+    }
+  };
+
+  const getAuthorizedInstagramPages = () => {
+    const creds = userAuths['instagram']?.credentials || {};
+    if (!creds.INSTAGRAM_PAGE_LIST) return [];
+    try {
+      return JSON.parse(creds.INSTAGRAM_PAGE_LIST);
+    } catch (e) {
+      return [];
+    }
+  };
+
+  const getAuthorizedLinkedInPages = () => {
+    const creds = userAuths['linkedin_social']?.credentials || {};
+    let pages = [];
+    if (creds.LINKEDIN_PAGE_URN) {
+      try {
+        pages = JSON.parse(creds.LINKEDIN_PAGE_URN);
+      } catch (e) {}
+    }
+    if (creds.LINKEDIN_PERSONAL_INFO) {
+      try {
+        const personal = JSON.parse(creds.LINKEDIN_PERSONAL_INFO);
+        pages = [...pages, ...personal];
+      } catch (e) {}
+    }
+    return pages;
+  };
+
+  const matchFacebookPage = (input) => {
+    if (!input.trim()) return null;
+    const list = getAuthorizedFacebookPages();
+    return list.find(page => 
+      page.id === input.trim() || 
+      page.name.toLowerCase().includes(input.trim().toLowerCase())
+    ) || null;
+  };
+
+  const matchInstagramPage = (input) => {
+    if (!input.trim()) return null;
+    const list = getAuthorizedInstagramPages();
+    return list.find(ig => 
+      ig.id === input.trim() || 
+      ig.name?.toLowerCase().includes(input.trim().toLowerCase()) ||
+      ig.username?.toLowerCase().includes(input.trim().toLowerCase())
+    ) || null;
+  };
+
+  const matchLinkedInPage = (input) => {
+    if (!input.trim()) return null;
+    const list = getAuthorizedLinkedInPages();
+    return list.find(ln => 
+      ln.urn === input.trim() || 
+      ln.name.toLowerCase().includes(input.trim().toLowerCase())
+    ) || null;
+  };
+
+  const renderChannelInput = (label, fieldKey, stateKey, placeholder, matchedAccount, providerKey, desc) => {
+    const value = companyData[stateKey] || '';
+    const hasInput = !!value.trim();
+
+    return (
+      <div className="space-y-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
+          <div>
+            <h4 className="text-sm font-black text-slate-900">{label}</h4>
+            <p className="text-[11px] text-slate-400 font-medium">{desc}</p>
+          </div>
+          {hasInput && (
+            <div className="flex items-center">
+              {matchedAccount ? (
+                <div className="flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-100 rounded-full text-[10px] font-black uppercase tracking-wider shadow-sm animate-in fade-in zoom-in-95 duration-200">
+                  <CheckCircle2 size={12} className="text-emerald-500" />
+                  Verified Connection
+                </div>
+              ) : (
+                <div className="flex items-center gap-1.5 px-3 py-1 bg-rose-50 text-rose-700 border border-rose-100 rounded-full text-[10px] font-black uppercase tracking-wider shadow-sm animate-in fade-in zoom-in-95 duration-200">
+                  <AlertCircle size={12} className="text-rose-500" />
+                  Unverified Asset
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="relative flex items-center">
+          <input
+            type="text"
+            value={value}
+            onChange={(e) => setCompanyData({ ...companyData, [stateKey]: e.target.value })}
+            placeholder={placeholder}
+            className={cn(
+              "w-full px-5 py-3.5 bg-slate-50 border rounded-2xl text-sm font-bold text-slate-800 placeholder:text-slate-300 transition-all focus:outline-none focus:ring-2 focus:ring-slate-900/5 focus:bg-white",
+              hasInput && (matchedAccount ? "border-emerald-200 focus:border-emerald-500" : "border-rose-200 focus:border-rose-500"),
+              !hasInput && "border-slate-100 focus:border-slate-300"
+            )}
+          />
+        </div>
+
+        {hasInput && (
+          <div className="animate-in slide-in-from-top-1 duration-200">
+            {matchedAccount ? (
+              <div className="bg-emerald-50/30 border border-emerald-100/50 rounded-2xl p-4 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-100/50 flex items-center justify-center text-emerald-600 font-bold border border-emerald-100">
+                    {matchedAccount.name?.charAt(0) || 'P'}
+                  </div>
+                  <div>
+                    <p className="text-xs font-black text-slate-800">{matchedAccount.name}</p>
+                    <p className="text-[10px] text-slate-400 font-medium font-mono">
+                      ID/URN: {matchedAccount.id || matchedAccount.urn || 'N/A'} {matchedAccount.username ? `(@${matchedAccount.username})` : ''}
+                    </p>
+                  </div>
+                </div>
+                <div className="text-[10px] font-black text-emerald-600 uppercase tracking-widest bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-100">
+                  Ready to Publish
+                </div>
+              </div>
+            ) : (
+              <div className="bg-rose-50/30 border border-rose-100/50 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="flex items-start md:items-center gap-3">
+                  <div className="w-10 h-10 shrink-0 rounded-xl bg-rose-100/50 flex items-center justify-center text-rose-600 font-bold border border-rose-100">
+                    ?
+                  </div>
+                  <div>
+                    <p className="text-xs font-black text-slate-800">Connection details not found</p>
+                    <p className="text-[10px] text-slate-500 font-medium max-w-lg mt-0.5 leading-relaxed">
+                      We couldn't find an authorized {label.replace('Business ', '').replace(' target ', '')} matching "{value}" in your active integrations. Please make sure the name or ID is correct.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.location.hash = `#connection@${providerKey}`;
+                  }}
+                  className="shrink-0 flex items-center gap-1 text-[10px] font-black text-rose-600 uppercase tracking-wider hover:underline"
+                >
+                  Configure Connections <ArrowRight size={12} />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   const allExamples = {
     identity: [
@@ -292,14 +453,22 @@ function MyCompany({ currentUser }) {
     { id: 'icp', label: 'Target Audience', icon: Users, canGenerate: true, hint: 'A detailed breakdown of who you are selling to. Use the "Let Clawforce Generate" button to build this from your identity.' },
     { id: 'brand', label: 'Brand Voice', icon: Volume2, canGenerate: true, hint: 'Define your tone, personality, and communication style. This ensures all generated content sounds like you.' },
     { id: 'visuals', label: 'Visual Style', icon: Palette, canGenerate: true, hint: 'Guidelines for images, colors, and creative direction. Includes examples of what to aim for.' },
+    { id: 'channels', label: 'Target Channels', icon: Link2, hint: 'Specify your target Facebook, Instagram, and LinkedIn pages for campaign execution. Inputs will be verified with authorized accounts.' },
   ];
 
   const activeTab = tabs.find(t => t.id === activeLocalTab);
 
   useEffect(() => {
     // Initial fetch
-    configService.getCompanyInfo(currentUser.uid).then(data => {
-      setCompanyData(prev => ({ ...prev, ...data }));
+    Promise.all([
+      configService.getCompanyInfo(currentUser.uid),
+      catalogService.getUserAuthorizations(currentUser.uid)
+    ]).then(([configData, authsData]) => {
+      setCompanyData(prev => ({ ...prev, ...configData }));
+      setUserAuths(authsData || {});
+      setLoading(false);
+    }).catch(err => {
+      console.error(err);
       setLoading(false);
     });
 
@@ -314,7 +483,10 @@ function MyCompany({ currentUser }) {
           brandInfo: data.brandInfo || prev.brandInfo,
           imageGuidelines: data.imageGuidelines || prev.imageGuidelines,
           companyId: data.companyId || prev.companyId || currentUser.uid,
-          globalReviewToken: data.globalReviewToken || prev.globalReviewToken
+          globalReviewToken: data.globalReviewToken || prev.globalReviewToken,
+          targetFacebookPage: data.targetFacebookPage || prev.targetFacebookPage || '',
+          targetInstagramPage: data.targetInstagramPage || prev.targetInstagramPage || '',
+          targetLinkedInPage: data.targetLinkedInPage || prev.targetLinkedInPage || ''
         }));
 
         // If the field we are building has content now, stop the loading state
@@ -384,9 +556,17 @@ function MyCompany({ currentUser }) {
   const handleSaveField = async (field, value) => {
     setSaving(true);
     try {
-      const fieldMap = { 'identity': 'companyInfo', 'icp': 'icp', 'brand': 'brandInfo', 'visuals': 'imageGuidelines' };
-      const dbField = fieldMap[field];
-      await configService.updateCompanyInfo(currentUser.uid, { [dbField]: value });
+      if (field === 'channels') {
+        await configService.updateCompanyInfo(currentUser.uid, {
+          targetFacebookPage: companyData.targetFacebookPage || '',
+          targetInstagramPage: companyData.targetInstagramPage || '',
+          targetLinkedInPage: companyData.targetLinkedInPage || ''
+        });
+      } else {
+        const fieldMap = { 'identity': 'companyInfo', 'icp': 'icp', 'brand': 'brandInfo', 'visuals': 'imageGuidelines' };
+        const dbField = fieldMap[field];
+        await configService.updateCompanyInfo(currentUser.uid, { [dbField]: value });
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -535,13 +715,15 @@ function MyCompany({ currentUser }) {
               </button>
             )}
 
-            <button
-              onClick={handleCopy}
-              className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-50 rounded-lg transition-all"
-              title="Copy Content"
-            >
-              {copySuccess ? <Check size={18} className="text-emerald-500" /> : <Copy size={18} />}
-            </button>
+            {activeLocalTab !== 'channels' && (
+              <button
+                onClick={handleCopy}
+                className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-50 rounded-lg transition-all"
+                title="Copy Content"
+              >
+                {copySuccess ? <Check size={18} className="text-emerald-500" /> : <Copy size={18} />}
+              </button>
+            )}
 
             <button
               onClick={() => handleSaveField(activeLocalTab, activeContent)}
@@ -578,16 +760,61 @@ function MyCompany({ currentUser }) {
 
         {/* Editor Area */}
         <div className="flex-1 flex flex-col relative overflow-hidden">
-          <textarea
-            value={activeContent}
-            onChange={(e) => setContent(e.target.value)}
-            placeholder={buildingField === activeLocalTab ? `Clawforce is crafting your ${activeTab.label.toLowerCase()}...` : `Enter your ${activeTab.label.toLowerCase()} here...`}
-            disabled={buildingField === activeLocalTab}
-            className={cn(
-              "flex-1 w-full p-8 bg-transparent focus:outline-none resize-none text-slate-700 font-bold text-lg leading-relaxed placeholder:text-slate-300 transition-all",
-              buildingField === activeLocalTab && "animate-pulse"
-            )}
-          />
+          {activeLocalTab === 'channels' ? (
+            <div className="flex-1 p-8 overflow-y-auto space-y-6 bg-slate-50/50">
+              <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm space-y-6">
+                
+                {/* Facebook Input Area */}
+                {renderChannelInput(
+                  'Facebook Page',
+                  'targetFacebookPage',
+                  'targetFacebookPage',
+                  'Enter Facebook Page ID or Name (e.g. 104829384729 or "My Brand Page")',
+                  matchFacebookPage(companyData.targetFacebookPage),
+                  'facebook',
+                  'Verify target Facebook page where posts should be published.'
+                )}
+
+                <div className="h-px bg-slate-100" />
+
+                {/* Instagram Input Area */}
+                {renderChannelInput(
+                  'Instagram Business Account',
+                  'targetInstagramPage',
+                  'targetInstagramPage',
+                  'Enter Instagram Account ID, Name or Username (e.g. "mybrand")',
+                  matchInstagramPage(companyData.targetInstagramPage),
+                  'instagram',
+                  'Verify connected Instagram business account.'
+                )}
+
+                <div className="h-px bg-slate-100" />
+
+                {/* LinkedIn Input Area */}
+                {renderChannelInput(
+                  'LinkedIn Page or Profile',
+                  'targetLinkedInPage',
+                  'targetLinkedInPage',
+                  'Enter LinkedIn Page Name, Personal Name, or Organization URN (e.g. urn:li:organization:12345)',
+                  matchLinkedInPage(companyData.targetLinkedInPage),
+                  'linkedin_social',
+                  'Verify LinkedIn organization page or personal profile.'
+                )}
+
+              </div>
+            </div>
+          ) : (
+            <textarea
+              value={activeContent}
+              onChange={(e) => setContent(e.target.value)}
+              placeholder={buildingField === activeLocalTab ? `Clawforce is crafting your ${activeTab.label.toLowerCase()}...` : `Enter your ${activeTab.label.toLowerCase()} here...`}
+              disabled={buildingField === activeLocalTab}
+              className={cn(
+                "flex-1 w-full p-8 bg-transparent focus:outline-none resize-none text-slate-700 font-bold text-lg leading-relaxed placeholder:text-slate-300 transition-all",
+                buildingField === activeLocalTab && "animate-pulse"
+              )}
+            />
+          )}
 
           {/* Dynamic Examples Carousel */}
           {activeExamples.length > 0 && !buildingField && (
@@ -669,7 +896,7 @@ function MyCompany({ currentUser }) {
             </div>
           )}
 
-          {!activeContent && !buildingField && activeLocalTab !== 'visuals' && (
+          {!activeContent && !buildingField && activeLocalTab !== 'visuals' && activeLocalTab !== 'channels' && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 opacity-20 pointer-events-none">
               <activeTab.icon size={64} className="text-slate-200" />
               <p className="text-sm font-bold text-slate-300">Document is Empty</p>
