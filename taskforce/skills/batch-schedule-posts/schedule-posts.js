@@ -137,9 +137,53 @@ function postJson(backendUrl, path, payload) {
             else if (getEnv('INSTAGRAM_PAGE_LIST')) agentId = 'instagram-manager';
         }
 
-        const formattedPosts = posts.map(p => {
+        // Resolve reference time from CURRENT_TIME env or fallback to current host time
+        const rawCurrentTime = getEnv('CURRENT_TIME');
+        const referenceTime = rawCurrentTime ? new Date(rawCurrentTime) : new Date();
+        const refTimeMs = isNaN(referenceTime.getTime()) ? Date.now() : referenceTime.getTime();
+
+        // 1. First Pass: Parse scheduled dates and find the earliest date in milliseconds
+        let minDateMs = null;
+        const postsWithParsedDates = posts.map(p => {
+            const dateStr = p.scheduledAt || p.scheduledFor;
+            let parsedDate = dateStr ? new Date(dateStr) : null;
+            if (parsedDate && isNaN(parsedDate.getTime())) {
+                parsedDate = null;
+            }
+            if (parsedDate) {
+                const ms = parsedDate.getTime();
+                if (minDateMs === null || ms < minDateMs) {
+                    minDateMs = ms;
+                }
+            }
+            return {
+                ...p,
+                _parsedDate: parsedDate
+            };
+        });
+
+        // 2. Compute date shift offset if the earliest post scheduled date is in the past
+        let shiftMs = 0;
+        if (minDateMs !== null && minDateMs < refTimeMs) {
+            // Shift so the earliest post is scheduled 1 hour after the reference time
+            shiftMs = (refTimeMs + 3600000) - minDateMs;
+            console.error(`[schedule-posts] Shift warning: Detected past scheduled dates (earliest: ${new Date(minDateMs).toISOString()}). Shifting posts forward by ${shiftMs}ms relative to reference time ${new Date(refTimeMs).toISOString()} to preserve campaign spacing in the future.`);
+        }
+
+        // 3. Second Pass: Construct formattedPosts with resolved agentId and adjusted dates
+        const formattedPosts = postsWithParsedDates.map(p => {
             if (p.isMediaPending) {
                 console.error(`[schedule-posts] Detected isMediaPending: true for post.`);
+            }
+            
+            let finalDate = p._parsedDate;
+            if (finalDate) {
+                if (shiftMs > 0) {
+                    finalDate = new Date(finalDate.getTime() + shiftMs);
+                }
+            } else {
+                // Default fallback if no date was specified: 1 hour after reference time
+                finalDate = new Date(refTimeMs + 3600000);
             }
             
             let targetUrn = p.targetUrn || defaultTarget.urn;
@@ -155,10 +199,31 @@ function postJson(backendUrl, path, payload) {
                  }
             }
 
+            // Dynamically determine the correct agentId per-post based on the resolved targetUrn
+            let postAgentId = agentId;
+            if (targetUrn) {
+                if (targetUrn.startsWith('urn:li:')) {
+                    postAgentId = 'linkedin-manager';
+                } else {
+                    const fbList = getEnv('FACEBOOK_PAGE_LIST');
+                    const igList = getEnv('INSTAGRAM_PAGE_LIST');
+                    if (fbList && typeof fbList === 'string' && fbList.includes(targetUrn)) {
+                        postAgentId = 'facebook-manager';
+                    } else if (igList && typeof igList === 'string' && igList.includes(targetUrn)) {
+                        postAgentId = 'instagram-manager';
+                    } else {
+                        // Guess based on format if URN is not explicitly present in credentials
+                        if (targetUrn.match(/^\d+$/) || targetUrn.startsWith('fb-')) {
+                            postAgentId = 'facebook-manager';
+                        }
+                    }
+                }
+            }
+
             return {
                 ...p,
-                agentId,
-                scheduledAt: p.scheduledAt || p.scheduledFor,
+                agentId: postAgentId,
+                scheduledAt: finalDate.toISOString(),
                 targetUrn,
                 targetName,
                 targetPic
