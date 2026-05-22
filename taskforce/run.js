@@ -1,0 +1,278 @@
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { spawn } from 'child_process';
+import { callLLM } from './llm.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// Resolve CLI arguments
+const [,, agentId, sessionId, message] = process.argv;
+
+if (!agentId || !message) {
+  console.error('Usage: node run.js <agent-id> <session-id> <message>');
+  process.exit(1);
+}
+
+// Load global configuration
+const globalConfig = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
+
+// Load Agent configurations and SOUL.md
+const agentDir = path.join(__dirname, 'agents', agentId);
+if (!fs.existsSync(agentDir)) {
+  console.log(JSON.stringify({ status: "error", message: `Agent directory not found for: ${agentId}` }));
+  process.exit(1);
+}
+
+const agentConfigPath = path.join(agentDir, 'config.json');
+const agentConfig = fs.existsSync(agentConfigPath) 
+  ? JSON.parse(fs.readFileSync(agentConfigPath, 'utf8'))
+  : {};
+
+const soulPath = path.join(agentDir, 'soul.md');
+if (!fs.existsSync(soulPath)) {
+  console.log(JSON.stringify({ status: "error", message: `SOUL.md not found for agent: ${agentId}` }));
+  process.exit(1);
+}
+const soul = fs.readFileSync(soulPath, 'utf8');
+
+// Resolve model overrides and variables
+const providerId = agentConfig.provider || globalConfig.defaults.provider;
+const modelName = agentConfig.model || globalConfig.defaults.model;
+const temperature = agentConfig.temperature ?? globalConfig.defaults.temperature;
+
+// 1. Dynamic Tool Generation from skill.md definitions
+const tools = [];
+if (agentConfig.skills && Array.isArray(agentConfig.skills)) {
+  for (const skillId of agentConfig.skills) {
+    const skillMdPath = path.join(__dirname, 'skills', skillId, 'skill.md');
+    if (fs.existsSync(skillMdPath)) {
+      try {
+        const toolObj = parseSkillToTool(skillId, skillMdPath);
+        tools.push(toolObj);
+      } catch (err) {
+        console.error(`[Warning] Failed to parse skill "${skillId}": ${err.message}`);
+      }
+    }
+  }
+}
+
+// 2. Build Chat Messages Context
+const messages = [
+  { role: 'system', content: soul },
+  { role: 'user', content: message }
+];
+
+/**
+ * Parses a skill.md file to convert its frontmatter and parameters section to an OpenAI tool definition
+ */
+function parseSkillToTool(skillId, filePath) {
+  const content = fs.readFileSync(filePath, 'utf8');
+  
+  // Extract description from frontmatter
+  let description = `Execute the skill ${skillId}`;
+  const frontmatterMatch = content.match(/^---\r?\n([\s\S]+?)\r?\n---/);
+  if (frontmatterMatch) {
+    const lines = frontmatterMatch[1].split('\n');
+    for (const line of lines) {
+      if (line.trim().startsWith('description:')) {
+        description = line.replace('description:', '').trim().replace(/^['"]|['"]$/g, '');
+      }
+    }
+  }
+
+  const parameters = {
+    type: 'object',
+    properties: {},
+    required: []
+  };
+
+  const lines = content.split('\n');
+  let inParamsSection = false;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed.toLowerCase().includes('# parameters')) {
+      inParamsSection = true;
+      continue;
+    }
+    if (inParamsSection && trimmed.startsWith('#') && !trimmed.toLowerCase().includes('parameters')) {
+      break; // End parameters section at next header
+    }
+
+    if (inParamsSection) {
+      // Matches: - **plan** (string, required): The strategic plan...
+      const match = trimmed.match(/^-\s+\*\*([a-zA-Z0-9_]+)\*\*\s*\(([^,)]+)(?:,\s*(required|optional))?\):\s*(.+)/i);
+      if (match) {
+        const name = match[1];
+        const rawType = match[2].trim().toLowerCase();
+        const requiredStr = (match[3] || 'optional').trim().toLowerCase();
+        const desc = match[4].trim();
+
+        let type = 'string';
+        if (rawType === 'array') type = 'array';
+        else if (rawType === 'boolean') type = 'boolean';
+        else if (rawType === 'number' || rawType === 'integer') type = 'number';
+        else if (rawType === 'object') type = 'object';
+
+        parameters.properties[name] = {
+          type: type,
+          description: desc
+        };
+
+        if (requiredStr === 'required') {
+          parameters.required.push(name);
+        }
+      }
+    }
+  }
+
+  return {
+    type: 'function',
+    function: {
+      name: skillId,
+      description: description,
+      parameters: parameters
+    }
+  };
+}
+
+/**
+ * Spawns a skill subprocess and runs its entrypoint JS script, passing payload via stdin
+ */
+async function executeSkill(skillId, argumentsObj) {
+  return new Promise((resolve) => {
+    const skillDir = path.join(__dirname, 'skills', skillId);
+    if (!fs.existsSync(skillDir)) {
+      resolve({ status: 'error', message: `Skill directory not found for: ${skillId}` });
+      return;
+    }
+
+    const skillMdPath = path.join(skillDir, 'skill.md');
+    let entrypoint = `node ${skillId}.js`;
+
+    if (fs.existsSync(skillMdPath)) {
+      const content = fs.readFileSync(skillMdPath, 'utf8');
+      const entrypointMatch = content.match(/"entrypoint":\s*"([^"]+)"/);
+      if (entrypointMatch) {
+        entrypoint = entrypointMatch[1];
+      }
+    }
+
+    const commandParts = entrypoint.split(' ');
+    const command = commandParts[0];
+    const args = [...commandParts.slice(1)];
+
+    const payload = {
+      params: argumentsObj,
+      context: {
+        env: process.env
+      }
+    };
+
+    const child = spawn(command, args, {
+      cwd: skillDir,
+      env: process.env,
+      shell: false
+    });
+
+    let stdout = '';
+    let stderr = '';
+
+    child.stdout.on('data', (d) => {
+      stdout += d.toString();
+    });
+
+    child.stderr.on('data', (d) => {
+      stderr += d.toString();
+    });
+
+    child.on('error', (err) => {
+      resolve({ status: 'error', message: `Failed to execute skill process: ${err.message}` });
+    });
+
+    child.on('close', (code) => {
+      if (stderr) {
+        process.stderr.write(`[Skill ${skillId} System Log] ${stderr}\n`);
+      }
+      try {
+        const jsonOutput = JSON.parse(stdout.trim());
+        resolve(jsonOutput);
+      } catch (e) {
+        resolve({
+          status: code === 0 ? 'success' : 'error',
+          rawOutput: stdout.trim(),
+          message: stdout.trim() || `Skill exited with status ${code}`
+        });
+      }
+    });
+
+    child.stdin.write(JSON.stringify(payload) + '\n');
+    child.stdin.end();
+  });
+}
+
+// 3. Execution Loop Management
+async function runLoop() {
+  let keepRunning = true;
+  while (keepRunning) {
+    try {
+      const payload = {
+        model: modelName,
+        messages: messages,
+        temperature: temperature
+      };
+
+      if (tools.length > 0) {
+        payload.tools = tools;
+      }
+
+      const response = await callLLM(providerId, payload);
+      const choice = response.choices[0];
+      const assistantMessage = choice.message;
+
+      // Crucial: Push the model's message to context list to maintain chat history
+      messages.push(assistantMessage);
+
+      // Handle function calling
+      if (assistantMessage.tool_calls && assistantMessage.tool_calls.length > 0) {
+        for (const toolCall of assistantMessage.tool_calls) {
+          const toolName = toolCall.function.name;
+          let toolArgs = {};
+          try {
+            toolArgs = JSON.parse(toolCall.function.arguments);
+          } catch (e) {
+            // Sometime models return malformed arguments
+          }
+
+          process.stdout.write(`\n[Agent Call] Executing skill "${toolName}"...\n`);
+          const result = await executeSkill(toolName, toolArgs);
+
+          // Sometime a skill generates output (e.g. plan_doc) which we should print on stdout
+          // so mission_runner can intercept it directly
+          if (result && typeof result === 'object' && result.plan_doc) {
+             console.log(JSON.stringify(result));
+          }
+
+          // Push the tool output back into the message history
+          messages.push({
+            role: 'tool',
+            tool_call_id: toolCall.id,
+            name: toolName,
+            content: JSON.stringify(result)
+          });
+        }
+      } else {
+        // Output final text response and terminate loop
+        console.log(assistantMessage.content);
+        keepRunning = false;
+      }
+
+    } catch (err) {
+      console.log(JSON.stringify({ status: "error", message: `Agent loop crashed: ${err.message}` }));
+      keepRunning = false;
+      process.exit(1);
+    }
+  }
+}
+
+runLoop();
