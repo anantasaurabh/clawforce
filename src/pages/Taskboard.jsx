@@ -26,7 +26,7 @@ import {
 import { collection, query, where, onSnapshot, doc, getDoc, orderBy, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase';
 import { COLLECTIONS } from '../constants/dbPaths';
-import { taskService } from '../services/firestore';
+import { taskService, metricsService } from '../services/firestore';
 import { useAuth } from '../contexts/AuthContext';
 import { twMerge } from 'tailwind-merge';
 import { clsx } from 'clsx';
@@ -40,10 +40,12 @@ export default function Taskboard() {
   const [tasks, setTasks] = useState([]);
   const [agents, setAgents] = useState({});
   const [loading, setLoading] = useState(true);
-  const [viewMode, setViewMode] = useState('list'); // list, kanban
+  const [viewMode, setViewMode] = useState('list'); // list, kanban, analytics
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortConfig, setSortConfig] = useState({ key: 'startTime', direction: 'desc' });
+  const [dailyMetrics, setDailyMetrics] = useState([]);
+  const [chartPeriod, setChartPeriod] = useState('daily'); // daily, monthly
 
   // Detail Modal State
   const [selectedTask, setSelectedTask] = useState(null);
@@ -91,6 +93,15 @@ export default function Taskboard() {
       setLoading(false);
     });
 
+    return () => unsubscribe();
+  }, [currentUser]);
+
+  // Live Daily Token Metrics Subscription
+  useEffect(() => {
+    if (!currentUser) return;
+    const unsubscribe = metricsService.subscribeDailyMetrics(currentUser.uid, (data) => {
+      setDailyMetrics(data);
+    });
     return () => unsubscribe();
   }, [currentUser]);
 
@@ -336,6 +347,13 @@ export default function Taskboard() {
               <LayoutGrid size={16} />
               Kanban
             </button>
+            <button
+              onClick={() => setViewMode('analytics')}
+              className={cn("p-2 px-4 rounded-full flex items-center gap-2 text-xs font-black uppercase tracking-widest transition-all", viewMode === 'analytics' ? "bg-white text-slate-900 shadow-sm" : "text-slate-400 hover:text-slate-600")}
+            >
+              <Activity size={16} />
+              Analytics
+            </button>
           </div>
           <button
             onClick={handleDownloadCSV}
@@ -435,7 +453,14 @@ export default function Taskboard() {
                   </td>
                   <td className="py-5 px-8 border-y border-slate-100/50 group-hover:bg-slate-100/30">
                     <div className="flex flex-col gap-0.5">
-                      <span className="font-bold text-slate-900 text-sm tracking-tight">{task.title}</span>
+                      <div className="flex items-center gap-3">
+                        <span className="font-bold text-slate-900 text-sm tracking-tight">{task.title}</span>
+                        {task.tokenUsage && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[9px] font-bold bg-slate-900/5 text-slate-700 ring-1 ring-inset ring-slate-900/10">
+                            ⚡ {task.tokenUsage.total_tokens?.toLocaleString() || task.tokenUsage.total_tokens} tokens
+                          </span>
+                        )}
+                      </div>
                       {task.description && <span className="text-[10px] text-slate-500 font-medium truncate max-w-sm">{task.description}</span>}
                     </div>
                   </td>
@@ -469,7 +494,7 @@ export default function Taskboard() {
             </tbody>
           </table>
         </div>
-      ) : (
+      ) : viewMode === 'kanban' ? (
         /* Kanban View */
         <div className="grid grid-cols-4 gap-8">
           {columns.map(column => (
@@ -513,13 +538,142 @@ export default function Taskboard() {
                     </div>
                     <div className="pt-2 flex items-center justify-between">
                       <span className="text-[10px] text-slate-400 font-medium">{task.startTime?.toDate ? task.startTime.toDate().toLocaleDateString() : 'Pending'}</span>
-                      {task.progress > 0 && <span className="text-[10px] font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">{task.progress}%</span>}
+                      <div className="flex items-center gap-1.5">
+                        {task.tokenUsage && (
+                          <span className="text-[9px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">
+                            ⚡ {task.tokenUsage.total_tokens?.toLocaleString() || task.tokenUsage.total_tokens}
+                          </span>
+                        )}
+                        {task.progress > 0 && <span className="text-[10px] font-black text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">{task.progress}%</span>}
+                      </div>
                     </div>
                   </div>
                 ))}
               </div>
             </div>
           ))}
+        </div>
+      ) : (
+        /* Analytics View */
+        <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+          {/* Summary Stats Grid */}
+          <div className="grid grid-cols-4 gap-6">
+            <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-2 relative overflow-hidden group hover:shadow-md transition-all">
+              <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:scale-110 transition-transform">
+                <Zap size={80} className="text-slate-900" />
+              </div>
+              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Cumulative Tokens Used</span>
+              <h3 className="text-3xl font-black text-slate-900 tracking-tight">
+                {dailyMetrics.reduce((acc, curr) => acc + (curr.totalTokens || 0), 0).toLocaleString()}
+              </h3>
+              <p className="text-[10px] text-slate-500 font-medium">Across all completed tasks to date.</p>
+            </div>
+            
+            <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-2 relative overflow-hidden group hover:shadow-md transition-all">
+              <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:scale-110 transition-transform">
+                <Activity size={80} className="text-slate-900" />
+              </div>
+              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Daily Consumption Average</span>
+              <h3 className="text-3xl font-black text-slate-900 tracking-tight">
+                {(() => {
+                  const total = dailyMetrics.reduce((acc, curr) => acc + (curr.totalTokens || 0), 0);
+                  const avg = dailyMetrics.length > 0 ? Math.round(total / dailyMetrics.length) : 0;
+                  return avg.toLocaleString();
+                })()}
+              </h3>
+              <p className="text-[10px] text-slate-500 font-medium">Mean resources consumed per operational day.</p>
+            </div>
+
+            <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-2 relative overflow-hidden group hover:shadow-md transition-all">
+              <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:scale-110 transition-transform">
+                <Zap size={80} className="text-slate-900" />
+              </div>
+              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Peak Single-Day Spike</span>
+              <h3 className="text-3xl font-black text-slate-900 tracking-tight">
+                {dailyMetrics.reduce((max, curr) => Math.max(max, curr.totalTokens || 0), 0).toLocaleString()}
+              </h3>
+              <p className="text-[10px] text-slate-500 font-medium">Highest token footprint recorded in a 24h window.</p>
+            </div>
+
+            <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-2 relative overflow-hidden group hover:shadow-md transition-all">
+              <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:scale-110 transition-transform">
+                <CheckCircle2 size={80} className="text-slate-900" />
+              </div>
+              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest block">Total Tasks Executed</span>
+              <h3 className="text-3xl font-black text-slate-900 tracking-tight">
+                {dailyMetrics.reduce((acc, curr) => acc + (curr.taskCount || 0), 0).toLocaleString()}
+              </h3>
+              <p className="text-[10px] text-slate-500 font-medium">Successfully completed operational tasks.</p>
+            </div>
+          </div>
+
+          {/* Chart Card */}
+          <div className="bg-white p-8 rounded-2xl border border-slate-100 shadow-sm space-y-6">
+            <div className="flex items-center justify-between">
+              <div className="space-y-1">
+                <h3 className="text-lg font-black text-slate-900 uppercase tracking-tight">Token Consumption Trend</h3>
+                <p className="text-xs text-slate-400 font-medium">Interactive operational resource tracking timeline.</p>
+              </div>
+              
+              {/* Period Selector Toggle */}
+              <div className="flex bg-slate-100 p-1 rounded-xl">
+                <button
+                  onClick={() => setChartPeriod('daily')}
+                  className={cn("p-1.5 px-4 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all", chartPeriod === 'daily' ? "bg-white text-slate-900 shadow-sm" : "text-slate-400 hover:text-slate-600")}
+                >
+                  Daily
+                </button>
+                <button
+                  onClick={() => setChartPeriod('monthly')}
+                  className={cn("p-1.5 px-4 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all", chartPeriod === 'monthly' ? "bg-white text-slate-900 shadow-sm" : "text-slate-400 hover:text-slate-600")}
+                >
+                  Monthly
+                </button>
+              </div>
+            </div>
+
+            {/* Custom Interactive SVG Chart Component */}
+            <div className="relative border border-slate-100/50 rounded-xl p-4 bg-slate-50/20">
+              <TokenUsageChart 
+                data={(() => {
+                  if (chartPeriod === 'daily') {
+                    return dailyMetrics;
+                  } else {
+                    const monthlyMap = {};
+                    dailyMetrics.forEach(metric => {
+                      const monthStr = metric.dateStr.substring(0, 7);
+                      if (!monthlyMap[monthStr]) {
+                        monthlyMap[monthStr] = {
+                          dateStr: monthStr,
+                          promptTokens: 0,
+                          completionTokens: 0,
+                          totalTokens: 0,
+                          taskCount: 0
+                        };
+                      }
+                      monthlyMap[monthStr].promptTokens += metric.promptTokens || 0;
+                      monthlyMap[monthStr].completionTokens += metric.completionTokens || 0;
+                      monthlyMap[monthStr].totalTokens += metric.totalTokens || 0;
+                      monthlyMap[monthStr].taskCount += metric.taskCount || 0;
+                    });
+                    return Object.values(monthlyMap).sort((a, b) => a.dateStr.localeCompare(b.dateStr));
+                  }
+                })()} 
+              />
+            </div>
+
+            {/* Sub-Legend showing breakdown */}
+            <div className="flex items-center justify-center gap-8 text-[11px] font-bold text-slate-500 pt-4 border-t border-slate-100">
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded bg-slate-900" />
+                <span>Prompt Tokens ({dailyMetrics.reduce((acc, curr) => acc + (curr.promptTokens || 0), 0).toLocaleString()})</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded bg-emerald-500" />
+                <span>Completion Tokens ({dailyMetrics.reduce((acc, curr) => acc + (curr.completionTokens || 0), 0).toLocaleString()})</span>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
@@ -571,6 +725,29 @@ export default function Taskboard() {
                 <div className="space-y-1">
                   <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest block">Elapsed Time</span>
                   <span className="text-xs font-bold text-slate-700">04h 12m 45s</span>
+                </div>
+                <div className="space-y-1 col-span-2">
+                  <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest block">LLM Token Usage</span>
+                  {selectedTask.tokenUsage ? (
+                    <div className="bg-slate-50 border border-slate-100 rounded-xl p-3 flex items-center justify-between text-xs font-bold">
+                      <div className="flex flex-col">
+                        <span className="text-[9px] font-black text-slate-400 uppercase">Total Tokens</span>
+                        <span className="text-slate-800 text-sm font-black">{selectedTask.tokenUsage.total_tokens?.toLocaleString() || selectedTask.tokenUsage.total_tokens || 0}</span>
+                      </div>
+                      <div className="h-6 w-px bg-slate-200" />
+                      <div className="flex flex-col">
+                        <span className="text-[9px] font-black text-slate-400 uppercase">Prompt</span>
+                        <span className="text-slate-600">{selectedTask.tokenUsage.prompt_tokens?.toLocaleString() || selectedTask.tokenUsage.prompt_tokens || 0}</span>
+                      </div>
+                      <div className="h-6 w-px bg-slate-200" />
+                      <div className="flex flex-col">
+                        <span className="text-[9px] font-black text-slate-400 uppercase">Completion</span>
+                        <span className="text-slate-600">{selectedTask.tokenUsage.completion_tokens?.toLocaleString() || selectedTask.tokenUsage.completion_tokens || 0}</span>
+                      </div>
+                    </div>
+                  ) : (
+                    <span className="text-xs font-medium text-slate-400 italic">No LLM resources consumed yet.</span>
+                  )}
                 </div>
               </div>
 
@@ -753,6 +930,335 @@ export default function Taskboard() {
                   </form>
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TokenUsageChart({ data = [] }) {
+  const containerRef = React.useRef(null);
+  const [hoveredIndex, setHoveredIndex] = useState(null);
+  const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 });
+
+  if (!data || data.length === 0) {
+    return (
+      <div className="h-64 flex flex-col items-center justify-center text-center p-6 bg-slate-50/50 rounded-xl border border-dashed border-slate-200">
+        <Activity size={32} className="text-slate-300 animate-pulse mb-3" />
+        <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">No usage telemetry available</span>
+        <p className="text-xs text-slate-400 mt-1 max-w-[240px]">Token consumption statistics will populate as autonomous tasks execute.</p>
+      </div>
+    );
+  }
+
+  // Dimension setup
+  const width = 800;
+  const height = 350;
+  const padding = { top: 30, right: 40, bottom: 50, left: 60 };
+
+  const graphWidth = width - padding.left - padding.right;
+  const graphHeight = height - padding.top - padding.bottom;
+
+  // Max value calculation to scale Y axis
+  const maxVal = Math.max(...data.map(d => d.totalTokens || 0), 1000);
+  const roundedMax = Math.ceil(maxVal / 1000) * 1000;
+
+  // X & Y scale helpers
+  const getX = (index) => {
+    if (data.length <= 1) return padding.left + graphWidth / 2;
+    return padding.left + (index / (data.length - 1)) * graphWidth;
+  };
+
+  const getY = (val) => {
+    return padding.top + graphHeight - ((val || 0) / roundedMax) * graphHeight;
+  };
+
+  // Generate SVG paths
+  let totalAreaPath = "";
+  let totalLinePath = "";
+  let compAreaPath = "";
+  let compLinePath = "";
+
+  if (data.length > 0) {
+    // Total tokens line & area
+    totalLinePath = `M ${getX(0)} ${getY(data[0].totalTokens)}`;
+    totalAreaPath = `M ${getX(0)} ${getY(0)} L ${getX(0)} ${getY(data[0].totalTokens)}`;
+    
+    for (let i = 1; i < data.length; i++) {
+      totalLinePath += ` L ${getX(i)} ${getY(data[i].totalTokens)}`;
+      totalAreaPath += ` L ${getX(i)} ${getY(data[i].totalTokens)}`;
+    }
+    totalAreaPath += ` L ${getX(data.length - 1)} ${getY(0)} Z`;
+
+    // Completion tokens line & area
+    compLinePath = `M ${getX(0)} ${getY(data[0].completionTokens)}`;
+    compAreaPath = `M ${getX(0)} ${getY(0)} L ${getX(0)} ${getY(data[0].completionTokens)}`;
+    
+    for (let i = 1; i < data.length; i++) {
+      compLinePath += ` L ${getX(i)} ${getY(data[i].completionTokens)}`;
+      compAreaPath += ` L ${getX(i)} ${getY(data[i].completionTokens)}`;
+    }
+    compAreaPath += ` L ${getX(data.length - 1)} ${getY(0)} Z`;
+  }
+
+  // Handle pointer interactions
+  const handlePointerMove = (e) => {
+    if (!containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    // Compute pointer X coordinate relative to the SVG container
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    // Scale back SVG viewBox coordinates
+    const scaleX = width / rect.width;
+    const scaleY = height / rect.height;
+    const svgX = x * scaleX;
+    const svgY = y * scaleY;
+
+    // Find the closest index
+    let closestIndex = 0;
+    let minDistance = Infinity;
+
+    for (let i = 0; i < data.length; i++) {
+      const dist = Math.abs(getX(i) - svgX);
+      if (dist < minDistance) {
+        minDistance = dist;
+        closestIndex = i;
+      }
+    }
+
+    setHoveredIndex(closestIndex);
+    
+    // Position the tooltip based on DOM coordinates
+    const tooltipWidth = 200;
+    const tooltipHeight = 150;
+    
+    let tooltipX = e.clientX - rect.left + 15;
+    let tooltipY = e.clientY - rect.top - 80;
+
+    // Avoid overflow bounds
+    if (tooltipX + tooltipWidth > rect.width) {
+      tooltipX = e.clientX - rect.left - tooltipWidth - 15;
+    }
+    if (tooltipY < 0) {
+      tooltipY = 10;
+    }
+    if (tooltipY + tooltipHeight > rect.height) {
+      tooltipY = rect.height - tooltipHeight - 10;
+    }
+
+    setTooltipPos({ x: tooltipX, y: tooltipY });
+  };
+
+  const handlePointerLeave = () => {
+    setHoveredIndex(null);
+  };
+
+  // Helper to format date label
+  const formatLabel = (dateStr) => {
+    if (!dateStr) return "";
+    if (dateStr.length === 7) {
+      // Monthly e.g. "2026-05"
+      const [year, month] = dateStr.split('-');
+      const date = new Date(year, parseInt(month) - 1, 1);
+      return date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+    } else {
+      // Daily e.g. "2026-05-22"
+      const [year, month, day] = dateStr.split('-');
+      const date = new Date(year, parseInt(month) - 1, day);
+      return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    }
+  };
+
+  // Grid lines
+  const gridCount = 4;
+  const gridLines = Array.from({ length: gridCount + 1 }, (_, i) => {
+    const val = (roundedMax / gridCount) * i;
+    return {
+      value: val,
+      y: getY(val),
+      label: val >= 1000 ? `${(val / 1000).toFixed(0)}k` : val.toString()
+    };
+  });
+
+  const activePoint = hoveredIndex !== null ? data[hoveredIndex] : null;
+
+  return (
+    <div 
+      className="relative w-full overflow-hidden select-none animate-in fade-in duration-300" 
+      ref={containerRef}
+      onMouseMove={handlePointerMove}
+      onMouseLeave={handlePointerLeave}
+    >
+      <svg 
+        viewBox={`0 0 ${width} ${height}`} 
+        className="w-full h-auto overflow-visible"
+      >
+        <defs>
+          {/* Gradients */}
+          <linearGradient id="totalGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#0f172a" stopOpacity="0.12" />
+            <stop offset="100%" stopColor="#0f172a" stopOpacity="0.00" />
+          </linearGradient>
+          <linearGradient id="compGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#10b981" stopOpacity="0.10" />
+            <stop offset="100%" stopColor="#10b981" stopOpacity="0.00" />
+          </linearGradient>
+        </defs>
+
+        {/* Horizontal grid lines and Y axis labels */}
+        {gridLines.map((line, idx) => (
+          <g key={idx} className="opacity-40">
+            <line 
+              x1={padding.left} 
+              y1={line.y} 
+              x2={width - padding.right} 
+              y2={line.y} 
+              stroke="#e2e8f0" 
+              strokeWidth="1"
+              strokeDasharray={idx === 0 ? "none" : "4 4"}
+            />
+            <text 
+              x={padding.left - 12} 
+              y={line.y + 4} 
+              textAnchor="end" 
+              className="text-[10px] font-black fill-slate-400 tracking-tight"
+            >
+              {line.label}
+            </text>
+          </g>
+        ))}
+
+        {/* Areas under paths */}
+        {data.length > 1 && (
+          <>
+            <path d={totalAreaPath} fill="url(#totalGrad)" />
+            <path d={compAreaPath} fill="url(#compGrad)" />
+          </>
+        )}
+
+        {/* Lines */}
+        {data.length > 1 && (
+          <>
+            <path 
+              d={totalLinePath} 
+              fill="none" 
+              stroke="#0f172a" 
+              strokeWidth="2.5" 
+              strokeLinecap="round" 
+              strokeLinejoin="round" 
+            />
+            <path 
+              d={compLinePath} 
+              fill="none" 
+              stroke="#10b981" 
+              strokeWidth="2" 
+              strokeLinecap="round" 
+              strokeLinejoin="round" 
+            />
+          </>
+        )}
+
+        {/* X Axis Labels */}
+        {data.map((item, idx) => {
+          // Show at most 8 labels to prevent crowding
+          const step = Math.max(1, Math.floor(data.length / 8));
+          if (idx % step !== 0 && idx !== data.length - 1) return null;
+          
+          return (
+            <text 
+              key={idx}
+              x={getX(idx)}
+              y={height - padding.bottom + 22}
+              textAnchor="middle"
+              className="text-[10px] font-black fill-slate-400 tracking-wider uppercase"
+            >
+              {formatLabel(item.dateStr)}
+            </text>
+          );
+        })}
+
+        {/* Interactive Crosshair & Highlight circles */}
+        {activePoint && (
+          <g>
+            <line 
+              x1={getX(hoveredIndex)} 
+              y1={padding.top} 
+              x2={getX(hoveredIndex)} 
+              y2={height - padding.bottom} 
+              stroke="#0f172a" 
+              strokeWidth="1" 
+              strokeDasharray="4 4" 
+              className="opacity-40 animate-fade-in"
+            />
+            
+            {/* Total tokens point */}
+            <circle 
+              cx={getX(hoveredIndex)} 
+              cy={getY(activePoint.totalTokens)} 
+              r="6" 
+              fill="#0f172a" 
+              stroke="#ffffff" 
+              strokeWidth="2" 
+              className="shadow-sm"
+            />
+            
+            {/* Completion tokens point */}
+            <circle 
+              cx={getX(hoveredIndex)} 
+              cy={getY(activePoint.completionTokens)} 
+              r="5" 
+              fill="#10b981" 
+              stroke="#ffffff" 
+              strokeWidth="1.5" 
+              className="shadow-sm"
+            />
+          </g>
+        )}
+      </svg>
+
+      {/* Floating glassmorphic tooltip */}
+      {activePoint && (
+        <div 
+          className="absolute z-50 pointer-events-none bg-white/95 backdrop-blur-md border border-slate-200/80 rounded-xl shadow-xl p-4 flex flex-col gap-2 min-w-[190px] animate-in fade-in zoom-in-95 duration-150"
+          style={{ 
+            left: `${tooltipPos.x}px`, 
+            top: `${tooltipPos.y}px`,
+            transition: 'left 0.08s ease-out, top 0.08s ease-out'
+          }}
+        >
+          <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+            <span className="text-[9px] font-black text-slate-400 uppercase tracking-wider">
+              {formatLabel(activePoint.dateStr)}
+            </span>
+            <div className="flex items-center gap-1 bg-slate-900 text-white rounded px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider">
+              <CheckCircle2 size={8} />
+              <span>{activePoint.taskCount || 0} Tasks</span>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold text-slate-500">Total Tokens</span>
+              <span className="text-xs font-black text-slate-900">{(activePoint.totalTokens || 0).toLocaleString()}</span>
+            </div>
+            
+            <div className="flex items-center justify-between text-[10px] font-medium text-slate-400">
+              <span className="flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                Prompt
+              </span>
+              <span>{(activePoint.promptTokens || 0).toLocaleString()}</span>
+            </div>
+
+            <div className="flex items-center justify-between text-[10px] font-medium text-slate-400">
+              <span className="flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                Completion
+              </span>
+              <span className="text-emerald-600 font-bold">{(activePoint.completionTokens || 0).toLocaleString()}</span>
             </div>
           </div>
         </div>
