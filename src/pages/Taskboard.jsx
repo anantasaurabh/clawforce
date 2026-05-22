@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   Search,
   Filter,
@@ -36,11 +37,20 @@ function cn(...inputs) {
 }
 
 export default function Taskboard() {
+  const location = useLocation();
   const { currentUser } = useAuth();
   const [tasks, setTasks] = useState([]);
   const [agents, setAgents] = useState({});
   const [loading, setLoading] = useState(true);
-  const [viewMode, setViewMode] = useState('list'); // list, kanban, analytics
+  const [viewMode, setViewMode] = useState(location.pathname === '/usage' ? 'analytics' : 'list'); // list, kanban, analytics
+
+  useEffect(() => {
+    if (location.pathname === '/usage') {
+      setViewMode('analytics');
+    } else if (location.pathname === '/taskboard' && viewMode === 'analytics') {
+      setViewMode('list');
+    }
+  }, [location.pathname]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortConfig, setSortConfig] = useState({ key: 'startTime', direction: 'desc' });

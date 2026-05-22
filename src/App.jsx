@@ -36,6 +36,7 @@ function App() {
       <Route path="taskforce" element={<Taskforce />} />
       <Route path="agent/:id" element={<AgentDetails />} />
       <Route path="taskboard" element={<Taskboard />} />
+      <Route path="usage" element={<Taskboard />} />
       <Route path="users" element={<Users />} />
       <Route path="agents" element={<Agents />} />
       <Route path="command-center-config" element={<CommandCenterConfig />} />

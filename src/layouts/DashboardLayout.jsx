@@ -21,7 +21,8 @@ import {
   Globe,
   Rocket,
   Server,
-  ShieldCheck
+  ShieldCheck,
+  Activity
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -48,6 +49,7 @@ const adminItems = [
 ];
 
 const bottomItems = [
+  { icon: Activity, label: 'Usage', path: '/usage' },
   { icon: Settings, label: 'Settings', path: '/settings' },
   { icon: HelpCircle, label: 'Help', path: '/help' },
 ];
@@ -101,7 +103,8 @@ export default function DashboardLayout() {
     'packages': 'Security Packages',
     'global-vars': 'Global Protocol Variables',
     'settings': 'System Settings',
-    'help': 'Support Center'
+    'help': 'Support Center',
+    'usage': 'Operational Usage'
   };
 
   async function handleLogout() {
