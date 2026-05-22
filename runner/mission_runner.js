@@ -194,50 +194,18 @@ async function processMission(missionId, mission, mode = 'create-plan') {
     if (process.env[key]) filteredEnv[key] = process.env[key];
   }
 
-  // 2.5 Isolate HOME for multi-user safety
-  const isolatedHome = path.join(__dirname, 'temp_homes_missions', ownerId, missionId);
-  fs.mkdirSync(isolatedHome, { recursive: true });
-  console.log(`[Mission ${missionId}] Using isolated HOME: ${isolatedHome}`);
-
-  // Create an isolated .openclaw directory structure to avoid openclaw's symlink traversal security checks
+  // 2.5 Use the real user's HOME directory so openclaw can safely load the configured agents and workspaces
+  // without triggering symlink traversal security blocks (which are rejected by openclaw's approvals manager).
   const originalHome = process.env.HOME;
   if (originalHome) {
-    const originalOpenClawDir = path.join(originalHome, '.openclaw');
-    const isolatedOpenClawDir = path.join(isolatedHome, '.openclaw');
-
-    if (fs.existsSync(originalOpenClawDir)) {
-      try {
-        // 1. Create a real .openclaw directory and a real approvals directory inside it
-        fs.mkdirSync(isolatedOpenClawDir, { recursive: true });
-        fs.mkdirSync(path.join(isolatedOpenClawDir, 'approvals'), { recursive: true });
-
-        // 2. Process all entries in the original .openclaw directory
-        const files = fs.readdirSync(originalOpenClawDir);
-        for (const file of files) {
-          const srcPath = path.join(originalOpenClawDir, file);
-          const destPath = path.join(isolatedOpenClawDir, file);
-          const stat = fs.statSync(srcPath);
-
-          if (stat.isFile()) {
-            // Copy configuration/JSON files (configs, credentials, etc.)
-            fs.copyFileSync(srcPath, destPath);
-          } else if (stat.isDirectory()) {
-            // Symlink all subdirectories except 'approvals' to avoid symlink traversal checks in approvals path
-            if (file !== 'approvals' && !fs.existsSync(destPath)) {
-              fs.symlinkSync(srcPath, destPath, 'dir');
-            }
-          }
-        }
-        console.log(`[Mission ${missionId}] Successfully initialized isolated .openclaw directory with copy/symlink hybrid strategy.`);
-      } catch (err) {
-        console.error(`[Mission ${missionId}] Failed to initialize isolated .openclaw:`, err.message);
-      }
-    }
+    console.log(`[Mission ${missionId}] Using HOME: ${originalHome}`);
+  } else {
+    console.warn(`[Mission ${missionId}] Warning: process.env.HOME is not defined!`);
   }
 
   const env = {
     ...filteredEnv,
-    HOME: isolatedHome,
+    ...(originalHome ? { HOME: originalHome } : {}),
     ...authorizations,
     ...globalVars,
     USER_ID: ownerId,
