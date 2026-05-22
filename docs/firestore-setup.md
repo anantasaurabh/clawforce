@@ -106,4 +106,3 @@ Stores high-level user-specific state.
     * `credentials`: (map) OAuth tokens (access, refresh), expires_at, URNs.
     * `authMetadata`: (map) `{ provider, lastAuth }`.
     * `updatedAt`: (timestamp).
-

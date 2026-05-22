@@ -16,6 +16,7 @@ import GlobalVars from './pages/GlobalVars';
 import Settings from './pages/Settings';
 import CommandCenter from './pages/CommandCenter';
 import CommandCenterConfig from './pages/CommandCenterConfig';
+import ReviewCenter from './pages/ReviewCenter';
 
 function App() {
  return (
@@ -30,6 +31,8 @@ function App() {
      }>
       <Route index element={<Dashboard />} />
       <Route path="command-center" element={<CommandCenter />} />
+      <Route path="review" element={<ReviewCenter />} />
+      <Route path="review/:agentId" element={<ReviewCenter />} />
       <Route path="taskforce" element={<Taskforce />} />
       <Route path="agent/:id" element={<AgentDetails />} />
       <Route path="taskboard" element={<Taskboard />} />

@@ -1,8 +1,0 @@
-firstore rules
-firestore fields?
-.env backend and frontend
-Global var set Backend_URL
-fix review url in agent settings
-
-npm run build
-pm2 restart all

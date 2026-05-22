@@ -15,7 +15,7 @@ This document outlines the security structure and functional logic for role-base
 
 The system uses a dual-layer authentication strategy:
 1.  **Identity Layer (Firebase Auth)**: Manages secure login, password resets, and token persistence.
-2.  **Profile Layer (Firestore)**: Documents stored in `/artifacts/{appId}/public/data/users/{uid}` define the specific capabilities (role, package, status) associated with that identity.
+2.  **Profile Layer (Firestore)**: Documents stored in `/artifacts/clwhq-001/public/data/users/{uid}` define the specific capabilities (role, package, status) associated with that identity.
 
 ### 2.1 Default Provisioning
 Upon first login, the system automatically creates a profile in Firestore:
@@ -28,7 +28,7 @@ Upon first login, the system automatically creates a profile in Firestore:
 
 -   **Path Protection**: `ProtectedRoute.jsx` ensures only authenticated users can access the dashboard.
 -   **UIPermissions**: The `useAuth()` hook provides `isAdmin` and `isOperator` flags to conditionally render UI elements (e.g., Administration sidebar sections).
--   **Data Isolation**: Firestore security rules (see `firestore-setup.md`) enforce that Operators can only query documents where `ownerId == request.auth.uid`.
+-   **Data Isolation**: Firestore security rules (see [firestore.rules](file:///var/www/web/hq-clawforce.altovation.in/public_html/docs/firestore.rules)) enforce that Operators can only query documents where `ownerId == request.auth.uid`.
 
 ---
 

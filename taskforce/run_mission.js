@@ -2,7 +2,7 @@
 import admin from 'firebase-admin';
 import { spawn } from 'child_process';
 import dotenv from 'dotenv';
-import { COLLECTIONS, getUserAuthsPath } from '../runner/constants.js';
+import { COLLECTIONS, getUserAuthsPath } from './constants.js';
 
 import { fileURLToPath } from 'url';
 import path from 'path';
@@ -11,7 +11,7 @@ import fs from 'fs';
 dotenv.config();
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const defaultServiceAccountPath = path.join(__dirname, '..', 'runner', 'service-account.json');
+const defaultServiceAccountPath = path.join(__dirname, 'service-account.json');
 const serviceAccountPath = process.env.FIREBASE_SERVICE_ACCOUNT_PATH || defaultServiceAccountPath;
 
 // Initialize Firebase Admin (if not already initialized)

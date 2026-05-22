@@ -20,7 +20,8 @@ import {
   Package,
   Globe,
   Rocket,
-  Server
+  Server,
+  ShieldCheck
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -34,6 +35,7 @@ const navItems = [
   { icon: Rocket, label: 'Command Center', path: '/command-center' },
   { icon: Grid, label: 'Taskforce', path: '/taskforce' },
   { icon: ClipboardList, label: 'Taskboard', path: '/taskboard' },
+  { icon: ShieldCheck, label: 'Review Center', path: '/review' },
 ];
 
 const adminItems = [
@@ -119,8 +121,9 @@ export default function DashboardLayout() {
         isSidebarOpen ? "w-64" : "w-20"
       )}>
         <div className="p-6 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-brand-primary flex items-center justify-center text-white shrink-0">
-            <Bot size={24} />
+          <div className="w-20 h-20 flex items-center justify-center text-white shrink-0">
+            {/* <Bot size={24} /> */}
+            <img src="/clawforce-logo.png" alt="logo" />
           </div>
           {isSidebarOpen && (
             <div className="overflow-hidden">

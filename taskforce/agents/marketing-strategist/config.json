@@ -1,0 +1,9 @@
+{
+  "name": "Marketing Strategist",
+  "provider": "google",
+  "model": "gemini-2.5-flash",
+  "temperature": 0.2,
+  "skills": [
+    "post-marketing-strategy"
+  ]
+}
