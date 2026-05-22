@@ -199,6 +199,21 @@ async function processMission(missionId, mission, mode = 'create-plan') {
   fs.mkdirSync(isolatedHome, { recursive: true });
   console.log(`[Mission ${missionId}] Using isolated HOME: ${isolatedHome}`);
 
+  // Create a symlink to the real .openclaw folder so the isolated HOME can find agents and configurations
+  const originalHome = process.env.HOME;
+  if (originalHome) {
+    const originalOpenClawDir = path.join(originalHome, '.openclaw');
+    const isolatedOpenClawDir = path.join(isolatedHome, '.openclaw');
+    if (fs.existsSync(originalOpenClawDir) && !fs.existsSync(isolatedOpenClawDir)) {
+      try {
+        fs.symlinkSync(originalOpenClawDir, isolatedOpenClawDir, 'dir');
+        console.log(`[Mission ${missionId}] Symlinked ${originalOpenClawDir} to ${isolatedOpenClawDir}`);
+      } catch (err) {
+        console.error(`[Mission ${missionId}] Failed to symlink .openclaw:`, err.message);
+      }
+    }
+  }
+
   const env = {
     ...filteredEnv,
     HOME: isolatedHome,
