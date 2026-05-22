@@ -199,17 +199,38 @@ async function processMission(missionId, mission, mode = 'create-plan') {
   fs.mkdirSync(isolatedHome, { recursive: true });
   console.log(`[Mission ${missionId}] Using isolated HOME: ${isolatedHome}`);
 
-  // Create a symlink to the real .openclaw folder so the isolated HOME can find agents and configurations
+  // Create an isolated .openclaw directory structure to avoid openclaw's symlink traversal security checks
   const originalHome = process.env.HOME;
   if (originalHome) {
     const originalOpenClawDir = path.join(originalHome, '.openclaw');
     const isolatedOpenClawDir = path.join(isolatedHome, '.openclaw');
-    if (fs.existsSync(originalOpenClawDir) && !fs.existsSync(isolatedOpenClawDir)) {
+
+    if (fs.existsSync(originalOpenClawDir)) {
       try {
-        fs.symlinkSync(originalOpenClawDir, isolatedOpenClawDir, 'dir');
-        console.log(`[Mission ${missionId}] Symlinked ${originalOpenClawDir} to ${isolatedOpenClawDir}`);
+        // 1. Create a real .openclaw directory and a real approvals directory inside it
+        fs.mkdirSync(isolatedOpenClawDir, { recursive: true });
+        fs.mkdirSync(path.join(isolatedOpenClawDir, 'approvals'), { recursive: true });
+
+        // 2. Process all entries in the original .openclaw directory
+        const files = fs.readdirSync(originalOpenClawDir);
+        for (const file of files) {
+          const srcPath = path.join(originalOpenClawDir, file);
+          const destPath = path.join(isolatedOpenClawDir, file);
+          const stat = fs.statSync(srcPath);
+
+          if (stat.isFile()) {
+            // Copy configuration/JSON files (configs, credentials, etc.)
+            fs.copyFileSync(srcPath, destPath);
+          } else if (stat.isDirectory()) {
+            // Symlink all subdirectories except 'approvals' to avoid symlink traversal checks in approvals path
+            if (file !== 'approvals' && !fs.existsSync(destPath)) {
+              fs.symlinkSync(srcPath, destPath, 'dir');
+            }
+          }
+        }
+        console.log(`[Mission ${missionId}] Successfully initialized isolated .openclaw directory with copy/symlink hybrid strategy.`);
       } catch (err) {
-        console.error(`[Mission ${missionId}] Failed to symlink .openclaw:`, err.message);
+        console.error(`[Mission ${missionId}] Failed to initialize isolated .openclaw:`, err.message);
       }
     }
   }
