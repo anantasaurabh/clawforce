@@ -82,6 +82,7 @@ function postJson(backendUrl, path, payload) {
         const taskId = env.OPENCLAW_TASK_ID || process.env.OPENCLAW_TASK_ID;
         const collectionName = env.COLLECTION_NAME || process.env.COLLECTION_NAME;
         const userId = env.USER_ID || process.env.USER_ID || 'shared';
+        const password = env.CDN_PASSWORD || env.CDN_PASSWWORD || process.env.CDN_PASSWORD || process.env.CDN_PASSWWORD;
 
         if (!server) {
             console.log(JSON.stringify({ status: "error", message: "CDN_SERVER environment variable not set." }));
@@ -98,69 +99,104 @@ function postJson(backendUrl, path, payload) {
         // Prepare User Folder
         const userFolder = `${baseFolder.replace(/\/$/, '')}/${userId}`;
         
-        // Step 1: Create directory via SSH
-        const mkdirCmd = `ssh -p ${port} -o StrictHostKeyChecking=no ${user}@${server} "mkdir -p ${userFolder}"`;
-        console.error(`[upload-image] Creating folder: ${mkdirCmd}`);
-
-        exec(mkdirCmd, (mkdirError) => {
-            if (mkdirError) {
-                console.error(`[upload-image] Warning: mkdir -p failed (might already exist or permission issue): ${mkdirError.message}`);
-            }
-
-            // Step 2: Upload via SCP
-            const scpCmd = `scp -P ${port} -o StrictHostKeyChecking=no "${localPath}" "${user}@${server}:${userFolder}/${filename}"`;
-            console.error(`[upload-image] Executing: ${scpCmd}`);
-
-            exec(scpCmd, async (error, stdout, stderr) => {
-                if (error) {
-                    console.log(JSON.stringify({ 
-                        status: "error", 
-                        message: `SCP failed: ${error.message}`,
-                        stderr: stderr 
-                    }));
-                    process.exit(1);
-                }
-
-                const mediaUrl = `${urlPrefix.replace(/\/$/, '')}/${userId}/${filename}`;
-                console.error(`[upload-image] Success! Media URL: ${mediaUrl}`);
-
-                // Update Database
-                if (taskId) {
-                    console.error(`[upload-image] Updating Firestore via task-based endpoint...`);
-                    const result = await postJson(backendUrl, '/api/posts/update-by-task', {
-                        taskId,
-                        collectionName,
-                        postId,
-                        updateData: { 
-                            mediaUrl,
-                            isMediaPending: false,
-                            isGenerated: true,
-                            status: 'approved'
-                        }
-                    });
-
-                    if (result.statusCode === 200) {
-                        console.log(JSON.stringify({
-                            status: "success",
-                            message: "Image uploaded and post updated successfully.",
-                            mediaUrl: mediaUrl
-                        }));
-                        process.exit(0);
-                    } else {
-                        console.log(JSON.stringify({
-                            status: "error",
-                            message: `Failed to update post in DB: ${result.body}`
-                        }));
-                        process.exit(1);
+        // Helper to update DB and exit
+        const updateDbAndExit = async () => {
+            const mediaUrl = `${urlPrefix.replace(/\/$/, '')}/${userId}/${filename}`;
+            if (taskId) {
+                console.error(`[upload-image] Updating Firestore via task-based endpoint...`);
+                const result = await postJson(backendUrl, '/api/posts/update-by-task', {
+                    taskId,
+                    collectionName,
+                    postId,
+                    updateData: { 
+                        mediaUrl,
+                        isMediaPending: false,
+                        isGenerated: true,
+                        status: 'approved'
                     }
-                } else {
+                });
+
+                if (result.statusCode === 200) {
                     console.log(JSON.stringify({
                         status: "success",
-                        message: "Image uploaded successfully (DB not updated - no taskId provided).",
+                        message: "Image uploaded and post updated successfully.",
                         mediaUrl: mediaUrl
                     }));
                     process.exit(0);
+                } else {
+                    console.log(JSON.stringify({
+                        status: "error",
+                        message: `Failed to update post in DB: ${result.body}`
+                    }));
+                    process.exit(1);
                 }
+            } else {
+                console.log(JSON.stringify({
+                    status: "success",
+                    message: "Image uploaded successfully (DB not updated - no taskId provided).",
+                    mediaUrl: mediaUrl
+                }));
+                process.exit(0);
+            }
+        };
+
+        // PROGRESSIVE ENHANCEMENT: Direct Local Filesystem Optimization
+        let localUploadSuccess = false;
+        try {
+            if (fs.existsSync(baseFolder)) {
+                console.error(`[upload-image] Optimization: CDN Base Folder exists locally on the same VPS! Writing directly to local filesystem...`);
+                fs.mkdirSync(userFolder, { recursive: true });
+                fs.copyFileSync(localPath, path.join(userFolder, filename));
+                console.error(`[upload-image] Success! File written locally to ${userFolder}/${filename}`);
+                localUploadSuccess = true;
+            }
+        } catch (localErr) {
+            console.error(`[upload-image] Local optimization failed/not writable: ${localErr.message}. Falling back to SSH/SCP...`);
+        }
+
+        if (localUploadSuccess) {
+            await updateDbAndExit();
+            return;
+        }
+
+        // Standard Fallback: SSH/SCP Remote Upload
+        // Check if sshpass is available
+        exec('which sshpass', (err) => {
+            const hasSshpass = !err;
+            let mkdirCmd = `ssh -p ${port} -o StrictHostKeyChecking=no ${user}@${server} "mkdir -p ${userFolder}"`;
+            let scpCmd = `scp -P ${port} -o StrictHostKeyChecking=no "${localPath}" "${user}@${server}:${userFolder}/${filename}"`;
+
+            if (hasSshpass && password) {
+                console.error(`[upload-image] sshpass detected, using password authentication...`);
+                // Escape single quotes in password for safety
+                const escapedPassword = password.replace(/'/g, "'\\''");
+                mkdirCmd = `sshpass -p '${escapedPassword}' ssh -p ${port} -o StrictHostKeyChecking=no ${user}@${server} "mkdir -p ${userFolder}"`;
+                scpCmd = `sshpass -p '${escapedPassword}' scp -P ${port} -o StrictHostKeyChecking=no "${localPath}" "${user}@${server}:${userFolder}/${filename}"`;
+            } else if (password) {
+                console.error(`[upload-image] Password provided but sshpass is not installed. Falling back to default SSH/SCP (uses key auth)...`);
+            } else {
+                console.error(`[upload-image] No password provided. Using key-based SSH/SCP authentication...`);
+            }
+
+            console.error(`[upload-image] Creating folder: ${mkdirCmd.replace(password, '****')}`);
+            exec(mkdirCmd, (mkdirError) => {
+                if (mkdirError) {
+                    console.error(`[upload-image] Warning: mkdir -p failed (might already exist or permission issue): ${mkdirError.message}`);
+                }
+
+                console.error(`[upload-image] Executing upload: ${scpCmd.replace(password, '****')}`);
+                exec(scpCmd, async (error, stdout, stderr) => {
+                    if (error) {
+                        console.log(JSON.stringify({ 
+                            status: "error", 
+                            message: `SCP failed: ${error.message}`,
+                            stderr: stderr 
+                        }));
+                        process.exit(1);
+                    }
+
+                    await updateDbAndExit();
+                });
             });
         });
     } catch (err) {

@@ -1,7 +1,7 @@
 {
   "name": "Facebook Page Manager",
   "provider": "google",
-  "model": "gemini-2.5-flash",
+  "model": "gemini-2.5-flash-lite",
   "temperature": 0.2,
   "skills": [
     "batch-schedule-posts",
