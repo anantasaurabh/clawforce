@@ -125,9 +125,6 @@ function postJson(backendUrl, path, payload) {
             } catch (e) {}
         }
 
-        let defaultTarget = { urn: null, name: null, pic: null };
-        if (allTargets.length > 0) defaultTarget = allTargets[0];
-
         let agentId = params.agentId || env.AGENT_ID || 'linkedin-manager';
         
         // If agentId is still default 'linkedin-manager', try to guess if it's actually something else 
@@ -135,6 +132,20 @@ function postJson(backendUrl, path, payload) {
         if (!params.agentId && !env.AGENT_ID) {
             if (getEnv('FACEBOOK_PAGE_LIST')) agentId = 'facebook-manager';
             else if (getEnv('INSTAGRAM_PAGE_LIST')) agentId = 'instagram-manager';
+        }
+
+        let defaultTarget = { urn: null, name: null, pic: null };
+        if (allTargets.length > 0) {
+            let preferredDefault = null;
+            if (agentId === 'linkedin-manager') {
+                preferredDefault = allTargets.find(t => t.urn && t.urn.startsWith('urn:li:'));
+            } else if (agentId === 'facebook-manager') {
+                preferredDefault = allTargets.find(t => t.urn && (t.urn.match(/^\d+$/) || t.urn.startsWith('fb-') || !t.urn.startsWith('urn:li:')));
+            } else if (agentId === 'instagram-manager') {
+                const igList = getEnv('INSTAGRAM_PAGE_LIST');
+                preferredDefault = allTargets.find(t => t.urn && igList && typeof igList === 'string' && igList.includes(t.urn));
+            }
+            defaultTarget = preferredDefault || allTargets[0];
         }
 
         // Resolve reference time from CURRENT_TIME env or fallback to current host time
@@ -191,7 +202,21 @@ function postJson(backendUrl, path, payload) {
             let targetPic = p.targetPic || defaultTarget.pic;
 
             if (p.targetName) {
-                 const match = allTargets.find(t => t.name && t.name.toLowerCase().includes(p.targetName.toLowerCase()));
+                 const matches = allTargets.filter(t => t.name && t.name.toLowerCase().includes(p.targetName.toLowerCase()));
+                 let match = null;
+                 if (matches.length > 0) {
+                     if (agentId === 'linkedin-manager') {
+                         match = matches.find(t => t.urn && t.urn.startsWith('urn:li:'));
+                     } else if (agentId === 'facebook-manager') {
+                         match = matches.find(t => t.urn && (t.urn.match(/^\d+$/) || t.urn.startsWith('fb-') || !t.urn.startsWith('urn:li:')));
+                     } else if (agentId === 'instagram-manager') {
+                         const igList = getEnv('INSTAGRAM_PAGE_LIST');
+                         match = matches.find(t => t.urn && igList && typeof igList === 'string' && igList.includes(t.urn));
+                     }
+                     if (!match) {
+                         match = matches[0];
+                     }
+                 }
                  if (match) {
                      targetUrn = match.urn;
                      targetName = match.name;
