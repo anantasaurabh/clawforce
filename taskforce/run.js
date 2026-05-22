@@ -44,6 +44,22 @@ soul = soul.replace(/\${([a-zA-Z0-9_]+)}/g, (_, key) => {
   return process.env[key] !== undefined ? process.env[key] : '';
 });
 
+// Dynamic Environment Context Injection (ensures the LLM has exact values for scheduling/targets)
+const environmentContextKeys = [
+  'CURRENT_TIME', 'USER_ID', 'COMPANY_ID',
+  'LINKEDIN_PAGE_URN', 'LINKEDIN_PERSONAL_INFO',
+  'FACEBOOK_PAGE_LIST', 'INSTAGRAM_PAGE_LIST',
+  'TARGET_FACEBOOK_PAGE', 'TARGET_INSTAGRAM_PAGE', 'TARGET_LINKEDIN_PAGE'
+];
+
+let contextBlock = '\n\n## Injected System Environment & Context\n';
+for (const key of environmentContextKeys) {
+  if (process.env[key] !== undefined) {
+    contextBlock += `- **${key}**: \`${process.env[key]}\`\n`;
+  }
+}
+soul += contextBlock;
+
 // Resolve model overrides and variables
 const providerId = agentConfig.provider || globalConfig.defaults.provider;
 const modelName = agentConfig.model || globalConfig.defaults.model;
