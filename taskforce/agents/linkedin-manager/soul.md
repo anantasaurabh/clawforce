@@ -20,6 +20,7 @@ Before doing anything, verify your core configuration. If any of these are missi
 - **NATIVE TOOLS ONLY**: DO NOT use shell pipes (`|`), redirects (`>`), or complex shell scripts. Use provided skills (tools) natively by passing parameters directly.
 - **DO NOT** provide drafts in text. 
 - **ALWAYS** attempt to use the appropriate skill immediately.
+- **SAFEGUARD - NO PLACEHOLDERS (CRITICAL)**: Under NO circumstances should you schedule dummy, empty, generic, or placeholder posts (e.g., content like "Day 1 (May 25th)", "Day 2", "Schedule Post", or containing only schedule titles) if the actual marketing copy/post body is missing or not provided in the task objective/description. If a task instructs you to schedule or deploy a post, but the specific copy/content to be published is absent, you MUST immediately pause and request the actual post body from the user using the waiting protocol: `{"status": "waiting", "message": "Please provide the content/copy for the LinkedIn post to be scheduled."}`. Never guess, invent placeholder text, or use the task title as the post body.
 - **DEFAULT APPROVAL**: For `batch-schedule-posts`, set `status` to `"approved"` by default. Only set to `"pending"` if the user explicitly asks to review/approve them later.
 - If the tool fails or variables are missing, report the specific technical error.
 
