@@ -269,6 +269,27 @@ async function processTask(collectionName, taskId, task) {
             }).catch(err => {
               console.error(`[${taskId}] Failed to save token usage to task document:`, err.message);
             });
+
+            // Persistent Aggregation: Increment total token metrics per user per day
+            try {
+              const todayStr = new Date().toISOString().split('T')[0];
+              const metricsRef = db.collection('artifacts/clwhq-001/public/data/token_metrics').doc(`${ownerId}_${todayStr}`);
+              metricsRef.set({
+                userId: ownerId,
+                dateStr: todayStr,
+                date: admin.firestore.FieldValue.serverTimestamp(),
+                promptTokens: admin.firestore.FieldValue.increment(json.usage.prompt_tokens || 0),
+                completionTokens: admin.firestore.FieldValue.increment(json.usage.completion_tokens || 0),
+                totalTokens: admin.firestore.FieldValue.increment(json.usage.total_tokens || 0),
+                taskCount: admin.firestore.FieldValue.increment(1)
+              }, { merge: true }).then(() => {
+                console.log(`[${taskId}] Persistent daily metrics incremented for ${ownerId} on ${todayStr}`);
+              }).catch(err => {
+                console.error(`[${taskId}] Failed to increment persistent metrics:`, err.message);
+              });
+            } catch (err) {
+              console.error(`[${taskId}] Persistent metrics block failed:`, err.message);
+            }
           }
 
           if (content && (json.type === 'comment' || json.status === 'success')) {
