@@ -261,6 +261,16 @@ async function processTask(collectionName, taskId, task) {
             });
           }
 
+          // --- Token Usage Interception ---
+          if (json.type === 'token_usage' && json.usage) {
+            console.log(`[${taskId}] Token usage intercepted by runner. Saving to task document:`, JSON.stringify(json.usage));
+            updateTaskStatus(collectionName, taskId, 'completed', {
+              tokenUsage: json.usage
+            }).catch(err => {
+              console.error(`[${taskId}] Failed to save token usage to task document:`, err.message);
+            });
+          }
+
           if (content && (json.type === 'comment' || json.status === 'success')) {
             addComment(collectionName, taskId, 'agent', content, agentId);
           }

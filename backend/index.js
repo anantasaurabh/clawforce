@@ -704,6 +704,25 @@ app.post('/api/posts/batch-create-by-task', async (req, res) => {
 
     await batch.commit();
     console.log(`[BatchCreateByTask] Success: ${createdIds.length} posts created for ${ownerId} via task ${taskId}`);
+
+    // Update the task document metadata with targetName and targetUrn
+    const firstPost = posts[0];
+    if (firstPost && firstPost.targetName) {
+      try {
+        const coll = collectionName || 'artifacts/clwhq-001/public/data/tasks';
+        const taskRef = db.collection(coll).doc(taskId);
+        await taskRef.set({
+          metadata: {
+            targetName: firstPost.targetName,
+            targetUrn: firstPost.targetUrn || null
+          }
+        }, { merge: true });
+        console.log(`[BatchCreateByTask] Updated task ${taskId} metadata with targetName: ${firstPost.targetName}`);
+      } catch (err) {
+        console.error(`[BatchCreateByTask] Failed to update task metadata:`, err.message);
+      }
+    }
+
     res.json({ success: true, count: createdIds.length, ids: createdIds });
   } catch (err) {
     console.error('[BatchCreateByTask] Failure:', err.message);

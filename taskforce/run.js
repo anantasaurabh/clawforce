@@ -222,6 +222,12 @@ async function executeSkill(skillId, argumentsObj) {
 // 3. Execution Loop Management
 async function runLoop() {
   let keepRunning = true;
+  const totalUsage = {
+    prompt_tokens: 0,
+    completion_tokens: 0,
+    total_tokens: 0
+  };
+
   while (keepRunning) {
     try {
       const payload = {
@@ -235,6 +241,14 @@ async function runLoop() {
       }
 
       const response = await callLLM(providerId, payload);
+      
+      // Track LLM token usage
+      if (response.usage) {
+        totalUsage.prompt_tokens += response.usage.prompt_tokens || 0;
+        totalUsage.completion_tokens += response.usage.completion_tokens || 0;
+        totalUsage.total_tokens += response.usage.total_tokens || 0;
+      }
+
       const choice = response.choices[0];
       const assistantMessage = choice.message;
 
@@ -273,6 +287,13 @@ async function runLoop() {
         // Output final text response and terminate loop
         console.log(assistantMessage.content);
         keepRunning = false;
+        
+        // Print the accumulated token usage as a structured output
+        console.log(JSON.stringify({
+          status: "success",
+          type: "token_usage",
+          usage: totalUsage
+        }));
       }
 
     } catch (err) {

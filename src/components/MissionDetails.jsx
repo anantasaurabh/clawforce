@@ -480,15 +480,30 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
                             )}
                           </div>
 
-                          {/* Progress bar */}
-                          <div className="flex items-center gap-3 pt-1">
-                            <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                              <div className={`h-full transition-all duration-1000 ${
-                                status === 'failed' ? 'bg-red-500' :
-                                status === 'completed' ? 'bg-emerald-500' : 'bg-indigo-600'
-                              }`} style={{ width: `${task.progress || 0}%` }} />
-                            </div>
-                            <span className="text-[10px] font-black text-slate-500">{task.progress || 0}%</span>
+                          {/* Metadata / Token & Target Details */}
+                          <div className="flex flex-wrap items-center gap-3 pt-2">
+                            {task.metadata?.targetName && (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-indigo-50 border border-indigo-100 text-[10px] font-black text-indigo-700 uppercase tracking-widest">
+                                <Zap size={11} className="text-indigo-500 fill-indigo-100" />
+                                Channel: {task.metadata.targetName}
+                              </span>
+                            )}
+                            {task.tokenUsage ? (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-[10px] font-black text-slate-600 uppercase tracking-widest">
+                                <Activity size={11} className="text-slate-500" />
+                                {task.tokenUsage.total_tokens?.toLocaleString() || task.tokenUsage.total_tokens || 0} LLM Tokens
+                                <span className="text-slate-300">|</span>
+                                <span className="text-slate-400 font-bold">P: {task.tokenUsage.prompt_tokens?.toLocaleString() || 0}</span>
+                                <span className="text-slate-300">|</span>
+                                <span className="text-slate-400 font-bold">C: {task.tokenUsage.completion_tokens?.toLocaleString() || 0}</span>
+                              </span>
+                            ) : (
+                              status === 'completed' && (
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                                  No token usage recorded
+                                </span>
+                              )
+                            )}
                           </div>
                         </div>
 
