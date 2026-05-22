@@ -231,6 +231,22 @@ async function processMission(missionId, mission, mode = 'create-plan') {
     finalMessage += `\n\n[SYSTEM_SIGNAL] Mission Configuration: ${JSON.stringify(mission.metadata)}`;
   }
 
+  // 2.6 Clear stale session history on fresh plan generation retries
+  if (mode === 'create-plan' && !mission.userReply) {
+    const isPlanEmptyOrPlaceholder = !mission.plan_doc || mission.plan_doc.startsWith('# Generating Plan...');
+    if (isPlanEmptyOrPlaceholder && originalHome) {
+      const sessionDir = path.join(originalHome, '.openclaw', 'sessions', missionId);
+      if (fs.existsSync(sessionDir)) {
+        try {
+          fs.rmSync(sessionDir, { recursive: true, force: true });
+          console.log(`[Mission ${missionId}] Cleared stale session history at ${sessionDir} for a clean plan generation retry.`);
+        } catch (err) {
+          console.error(`[Mission ${missionId}] Failed to clear stale session history:`, err.message);
+        }
+      }
+    }
+  }
+
   console.log(`[Mission ${missionId}] Spawning OpenClaw in ${mode} mode for tab: ${tab_slug}`);
 
   const clawProcess = spawn('openclaw', [
