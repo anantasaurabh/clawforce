@@ -10,6 +10,7 @@ export const COLLECTIONS = {
   GLOBAL_VARS: `artifacts/${APP_ID}/public/data/globalVars`,
   MISSIONS: `artifacts/${APP_ID}/public/data/missions`,
   SILENT_TASKS: `artifacts/${APP_ID}/public/data/silent_tasks`,
+  TOKEN_METRICS: `artifacts/${APP_ID}/public/data/token_metrics`,
 };
 
 export const getUserConfigPath = (userId) => `artifacts/${APP_ID}/userConfigs/${userId}`;

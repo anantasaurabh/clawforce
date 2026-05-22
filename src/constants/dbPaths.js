@@ -13,6 +13,7 @@ export const COLLECTIONS = {
   MISSIONS: `artifacts/${APP_ID}/public/data/missions`,
   SILENT_TASKS: `artifacts/${APP_ID}/public/data/silent_tasks`,
   PENDING_POSTS: `artifacts/${APP_ID}/public/data/pending_posts`,
+  TOKEN_METRICS: `artifacts/${APP_ID}/public/data/token_metrics`,
 };
 
 export const getUserConfigPath = (userId) => `artifacts/${APP_ID}/userConfigs/${userId}/agentSettings`;

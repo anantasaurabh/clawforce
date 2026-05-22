@@ -76,6 +76,18 @@ High-level groupings of multiple tasks.
 * **`authApps`**: Registered OAuth applications.
 * **`commanders`**: Tabs/modules for the Command Center.
 
+### **1.10 `token_metrics` Collection**
+Aggregates prompt, completion, and total tokens per user per day.
+* **Document ID:** `{userId}_{YYYY-MM-DD}`
+* **Fields:**
+    * `userId`: (string) User's UID.
+    * `dateStr`: (string) Date string in `YYYY-MM-DD` format.
+    * `date`: (timestamp) Server timestamp of the latest increment.
+    * `promptTokens`: (number) Total prompt tokens used on this day.
+    * `completionTokens`: (number) Total completion tokens used on this day.
+    * `totalTokens`: (number) Combined tokens used on this day.
+    * `taskCount`: (number) Total tasks completed on this day.
+
 ---
 
 ## **2. User Configuration (`userConfigs/{userId}/`)**
