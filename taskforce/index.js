@@ -205,7 +205,43 @@ async function processTask(collectionName, taskId, task) {
 
   console.log(`[Runner] TOKEN being injected: ${env.TOKEN ? 'YES' : 'NO'}`);
 
+  // Fetch Parent Mission Context to give stateless agents the big-picture objective
+  let parentMissionDoc = null;
+  const parentMissionId = task.missionId || task.metadata?.parent_mission_id;
+  if (parentMissionId) {
+    try {
+      const parentMissionSnap = await db.collection(COLLECTIONS.MISSIONS).doc(parentMissionId).get();
+      if (parentMissionSnap.exists) {
+        parentMissionDoc = parentMissionSnap.data();
+        console.log(`[Runner] [${taskId}] Successfully fetched parent mission context: "${parentMissionDoc.title}"`);
+      }
+    } catch (e) {
+      console.error(`[Runner] [${taskId}] Failed to fetch parent mission ${parentMissionId}:`, e.message);
+    }
+  }
+
   let finalMessage = message;
+  
+  if (parentMissionDoc) {
+    finalMessage += `\n\n### 🎯 Parent Campaign Context\n- **Campaign Goal / User Objective**: ${parentMissionDoc.title || 'N/A'}\n- **Campaign Plan Summary**: ${parentMissionDoc.description || 'N/A'}`;
+  }
+
+  // Inject Brand and Target Audience Context
+  let brandContext = '';
+  if (userConfig.companyInfo) {
+    brandContext += `\n- **Company & Brand Profile**:\n${userConfig.companyInfo}\n`;
+  }
+  if (userConfig.brandInfo) {
+    brandContext += `\n- **Brand Voice & Posting Guidelines**:\n${userConfig.brandInfo}\n`;
+  }
+  if (userConfig.icp) {
+    brandContext += `\n- **Target Audience Profile (ICP)**:\n${userConfig.icp}\n`;
+  }
+
+  if (brandContext) {
+    finalMessage += `\n\n---\n## 📋 Global Brand & Strategy Context\nUse the following company strategy and guidelines to draft and schedule posts. Ensure your posts are creative, custom, highly tailored to the specific target audience, and aligned with the brand's guidelines. Never post placeholders, titles, or raw task descriptions as the copy. Write real, engaging marketing copy that directly addresses the objective:\n${brandContext}`;
+  }
+
   if (task.metadata) {
     finalMessage += `\n\n[SYSTEM_SIGNAL] Task Configuration: ${JSON.stringify(task.metadata)}`;
   }
