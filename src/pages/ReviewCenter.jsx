@@ -191,7 +191,19 @@ export default function ReviewCenter() {
     }
   };
 
-  const filteredPosts = posts.filter(p => accountFilter === 'all' || p.targetUrn === accountFilter);
+  const searchParams = new URLSearchParams(window.location.search);
+  const trackIdFilter = searchParams.get('trackId') || searchParams.get('search') || searchParams.get('postId');
+
+  const filteredPosts = posts.filter(p => {
+    const matchesAccount = accountFilter === 'all' || p.targetUrn === accountFilter;
+    const matchesTrack = !trackIdFilter || 
+      p.id === trackIdFilter || 
+      (p.taskId && p.taskId === trackIdFilter) || 
+      (p.metadata?.parent_mission_id && p.metadata?.parent_mission_id === trackIdFilter) ||
+      (p.parent_mission_id && p.parent_mission_id === trackIdFilter);
+    return matchesAccount && matchesTrack;
+  });
+
   const activeAgentRaw = AGENTS_LIST.find(a => a.id === activeAgentId) || AGENTS_LIST[0];
   const activeAgent = {
     ...activeAgentRaw,
@@ -354,8 +366,18 @@ export default function ReviewCenter() {
               </div>
             ) : (
               <div className="space-y-6">
-                <div className="flex items-center gap-2 text-[10px] font-black text-slate-400 uppercase tracking-widest px-2">
-                  <LayoutGrid size={14} /> {filteredPosts.length} matches in {activeAgent.label}
+                <div className="flex items-center justify-between text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 w-full">
+                  <div className="flex items-center gap-2">
+                    <LayoutGrid size={14} /> {filteredPosts.length} matches in {activeAgent.label}
+                  </div>
+                  {trackIdFilter && (
+                    <button 
+                      onClick={() => navigate(`/review/${activeAgentId}`)}
+                      className="text-brand-primary hover:underline cursor-pointer normal-case"
+                    >
+                      Clear Filter (ID: {trackIdFilter})
+                    </button>
+                  )}
                 </div>
                 <div className="grid gap-6">
                   {filteredPosts.map(post => (

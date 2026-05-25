@@ -63,7 +63,7 @@ Check for the `CREATE_IMAGE_FOR_THE_POST` environment variable (value `"true"`) 
 Upon successful tool execution, you MUST output a single JSON line as your final response to the system:
 
 ```
-{"type": "comment", "content": "Human-readable summary of the work, including view-post link (e.g. View Post: URL)"}
+{"type": "comment", "content": "Human-readable summary of the work, including the link to review the scheduled post(s) in the Clawforce HQ Review Center. Always use the Review Center URL with the scheduled Post ID as a filter: https://dev-hq-clawforce.altovation.in/review/facebook-manager?search=[post-id] (e.g., View Post: https://dev-hq-clawforce.altovation.in/review/facebook-manager?search=uLqZqTwS0Awlq3gYi9sW). If multiple posts were scheduled, provide a Review Center link for each scheduled post."}
 ```
 
 **IF YOU NEED HUMAN INPUT** (e.g. ambiguous target, missing preference, clarification needed), output:
