@@ -290,6 +290,14 @@ const validateReviewToken = async (req, res, next) => {
 
 
 
+
+/**
+ * Serve Favicon
+ */
+app.get('/favicon.svg', (req, res) => {
+  res.sendFile(path.join(__dirname, 'views', 'favicon.svg'));
+});
+
 /**
  * Centralized Review Dashboard
  */
