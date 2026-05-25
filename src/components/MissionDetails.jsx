@@ -368,7 +368,7 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
                   <span className="text-xs text-slate-500 font-bold uppercase tracking-wider">Strategic Plan Editor (Markdown Support)</span>
                 </div>
               ) : null}
-              <div className={`p-8 prose prose-slate max-w-none prose-headings:font-bold prose-h1:text-2xl prose-a:text-brand-primary ${isEditingPlan ? 'p-0' : ''}`}>
+              <div className={`p-8 ${isEditingPlan ? 'p-0' : ''}`}>
                 {isEditingPlan ? (
                   <textarea
                     value={planContent}
@@ -378,7 +378,24 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
                     style={{ fontFamily: "Menlo, Monaco, Consolas, 'Courier New', monospace" }}
                   />
                 ) : mission.plan_doc ? (
-                  <ReactMarkdown>{mission.plan_doc}</ReactMarkdown>
+                  <div className="text-slate-700">
+                    <ReactMarkdown
+                      components={{
+                        h1: ({node, ...props}) => <h1 className="text-2xl font-extrabold text-slate-900 mt-2 mb-6 pb-3 border-b border-slate-200/80 tracking-tight" {...props} />,
+                        h2: ({node, ...props}) => <h2 className="text-lg font-bold text-slate-900 mt-8 mb-4 tracking-tight" {...props} />,
+                        h3: ({node, ...props}) => <h3 className="text-base font-bold text-slate-800 mt-6 mb-3" {...props} />,
+                        p: ({node, ...props}) => <p className="text-slate-600 text-sm leading-relaxed mb-4" {...props} />,
+                        ul: ({node, ...props}) => <ul className="list-disc pl-5 space-y-2 mb-5 text-slate-600 text-sm" {...props} />,
+                        ol: ({node, ...props}) => <ol className="list-decimal pl-5 space-y-2 mb-5 text-slate-600 text-sm" {...props} />,
+                        li: ({node, ...props}) => <li className="leading-relaxed pl-1" {...props} />,
+                        strong: ({node, ...props}) => <strong className="font-bold text-slate-900" {...props} />,
+                        hr: ({node, ...props}) => <hr className="my-8 border-slate-200" {...props} />,
+                        blockquote: ({node, ...props}) => <blockquote className="pl-4 border-l-4 border-slate-200 italic text-slate-500 my-4" {...props} />,
+                      }}
+                    >
+                      {mission.plan_doc}
+                    </ReactMarkdown>
+                  </div>
                 ) : (
                   <p className="text-slate-400 italic">No strategic plan generated yet.</p>
                 )}
