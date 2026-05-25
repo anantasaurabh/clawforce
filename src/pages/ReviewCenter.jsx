@@ -364,19 +364,19 @@ export default function ReviewCenter() {
 
             <div className="pt-6 border-t border-slate-50">
               <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 ml-1">Status Filter</p>
-              <div className="space-y-1">
-                {STATUS_TABS.map(tab => (
-                  <button
-                    key={tab.id}
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`w-full text-left px-4 py-3 rounded-xl text-xs font-bold transition-all ${activeTab === tab.id
-                      ? 'bg-slate-100 text-black'
-                      : 'text-slate-500 hover:text-slate-600 hover:bg-slate-50 '
-                      }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
+              <div className="relative">
+                <select
+                  value={activeTab}
+                  onChange={(e) => setActiveTab(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-100 rounded-xl pl-4 pr-10 py-3 text-xs font-bold text-slate-600 focus:outline-none appearance-none cursor-pointer"
+                >
+                  {STATUS_TABS.map(tab => (
+                    <option key={tab.id} value={tab.id}>{tab.label}</option>
+                  ))}
+                </select>
+                <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                  <ChevronDown size={14} />
+                </div>
               </div>
             </div>
 
