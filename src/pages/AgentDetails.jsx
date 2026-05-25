@@ -53,6 +53,7 @@ import { catalogService, configService, taskService } from '../services/firestor
 import { useAuth } from '../contexts/AuthContext';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import TaskDetailsModal from '../components/TaskDetailsModal';
 // removed OAUTH_PROVIDERS
 
 function cn(...inputs) {
@@ -183,19 +184,8 @@ export default function AgentDetails() {
 
   // Task Detail Modal State
   const [selectedTask, setSelectedTask] = useState(null);
-  const [detailTab, setDetailTab] = useState('comments'); // comments, logs
-  const [realTimeLogs, setRealTimeLogs] = useState([]);
-  const [realTimeComments, setRealTimeComments] = useState([]);
-  const [messageInput, setMessageInput] = useState('');
-  const [isSendingMessage, setIsSendingMessage] = useState(false);
-  const [copying, setCopying] = useState(false);
   const [showHumanControls, setShowHumanControls] = useState(false);
-  const [actionLoading, setActionLoading] = useState(false);
   const humanControlsRef = useRef(null);
-
-  // Refs for auto-scroll
-  const logsEndRef = useRef(null);
-  const commentsEndRef = useRef(null);
 
   useEffect(() => {
     if (id && currentUser) {
@@ -328,55 +318,6 @@ export default function AgentDetails() {
     return () => unsubscribe();
   }, [currentUser]);
 
-  // Live Sub-collections Listener (Logs & Comments for Selected Task)
-  useEffect(() => {
-    if (!selectedTask?.id) return;
-
-    // Listen to Logs
-    const logsRef = collection(db, COLLECTIONS.TASKS, selectedTask.id, 'logs');
-    const logsQuery = query(logsRef, orderBy('timestamp', 'asc'));
-    const unsubscribeLogs = onSnapshot(logsQuery, (snapshot) => {
-      setRealTimeLogs(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-    });
-
-    // Listen to Comments
-    const commentsRef = collection(db, COLLECTIONS.TASKS, selectedTask.id, 'comments');
-    const commentsQuery = query(commentsRef, orderBy('timestamp', 'asc'));
-    const unsubscribeComments = onSnapshot(commentsQuery, (snapshot) => {
-      setRealTimeComments(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-    });
-
-    return () => {
-      unsubscribeLogs();
-      unsubscribeComments();
-    };
-  }, [selectedTask?.id]);
-
-  // Sync selectedTask with tasks list to reflect status changes in modal
-  useEffect(() => {
-    if (selectedTask) {
-      const updatedTask = tasks.find(t => t.id === selectedTask.id);
-      if (updatedTask && JSON.stringify(updatedTask) !== JSON.stringify(selectedTask)) {
-        setSelectedTask(updatedTask);
-        // Reset action loading if the status has changed as expected
-        setActionLoading(false);
-      }
-    }
-  }, [tasks, selectedTask]);
-
-  // Auto-scroll Effects
-  useEffect(() => {
-    if (detailTab === 'logs' && logsEndRef.current) {
-      logsEndRef.current.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [realTimeLogs, detailTab]);
-
-  useEffect(() => {
-    if (detailTab === 'comments' && commentsEndRef.current) {
-      commentsEndRef.current.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [realTimeComments, detailTab]);
-
   const handleSaveConfig = async (e) => {
     e.preventDefault();
     try {
@@ -410,88 +351,6 @@ export default function AgentDetails() {
       alert('Failed to deploy task.');
     } finally {
       setIsCreatingTask(false);
-    }
-  };
-
-  const handleSendMessage = async (e) => {
-    e.preventDefault();
-    if (!messageInput.trim() || isSendingMessage || !selectedTask) return;
-
-    try {
-      setIsSendingMessage(true);
-      await taskService.addComment(
-        selectedTask.id,
-        'user',
-        messageInput,
-        userProfile?.name || currentUser?.email
-      );
-
-      // Automatically transition to enqueued if the task was failed or cancelled
-      const upToDateTask = tasks.find(t => t.id === selectedTask.id) || selectedTask;
-      if (upToDateTask.status === 'failed' || upToDateTask.status === 'cancelled') {
-        await taskService.updateTask(selectedTask.id, {
-          status: 'enqueued',
-          startTime: null,
-          endTime: null,
-          progress: 0
-        });
-        setSelectedTask(prev => ({
-          ...prev,
-          status: 'enqueued',
-          startTime: null,
-          endTime: null,
-          progress: 0
-        }));
-      }
-
-      setMessageInput('');
-    } catch (err) {
-      console.error('Error sending message:', err);
-    } finally {
-      setIsSendingMessage(false);
-    }
-  };
-
-  const handleRetryTask = async () => {
-    if (!selectedTask || actionLoading) return;
-    try {
-      setActionLoading(true);
-      await taskService.updateTask(selectedTask.id, {
-        status: 'enqueued',
-        startTime: null,
-        endTime: null,
-        progress: 0
-      });
-    } catch (err) {
-      console.error('Error retrying task:', err);
-      setActionLoading(false);
-    }
-  };
-
-  const handleCancelTask = async () => {
-    if (!selectedTask || actionLoading) return;
-    try {
-      setActionLoading(true);
-      await taskService.updateTask(selectedTask.id, {
-        status: 'cancelled',
-        endTime: serverTimestamp()
-      });
-    } catch (err) {
-      console.error('Error cancelling task:', err);
-      setActionLoading(false);
-    }
-  };
-
-  const handleDeleteTask = async () => {
-    if (!selectedTask) return;
-    if (!window.confirm('Are you sure you want to delete this task? All logs and communications will be lost.')) return;
-
-    try {
-      const idToDelete = selectedTask.id;
-      setSelectedTask(null);
-      await taskService.deleteTask(idToDelete);
-    } catch (err) {
-      console.error('Error deleting task:', err);
     }
   };
 
@@ -572,20 +431,6 @@ export default function AgentDetails() {
           </span>
         );
     }
-  };
-
-  const handleCopyLogs = () => {
-    if (!realTimeLogs.length) return;
-
-    const logText = realTimeLogs.map(log => {
-      const timestamp = log.timestamp?.toDate ? `[${log.timestamp.toDate().toLocaleTimeString([], { hour12: false })}] ` : '';
-      return `${timestamp}${log.content}`;
-    }).join('\n');
-
-    navigator.clipboard.writeText(logText).then(() => {
-      setCopying(true);
-      setTimeout(() => setCopying(false), 2000);
-    });
   };
 
   const handleRefreshProtocol = () => {
@@ -1417,256 +1262,11 @@ export default function AgentDetails() {
       )}
       {/* Task Detail Modal */}
       {selectedTask && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-slate-900/60 " onClick={() => setSelectedTask(null)} />
-
-          <div className="bg-white w-[95vw] max-w-7xl h-[90vh] rounded-2xl shadow-2xl relative overflow-hidden animate-in fade-in zoom-in-95 duration-300 flex">
-            {/* Left Panel: Task Info */}
-            <div className="w-[450px] border-r border-slate-100 p-10 overflow-y-auto custom-scrollbar flex flex-col shrink-0">
-              <div className="flex items-center justify-between mb-6">
-                <span className="text-[10px] font-black text-slate-300 uppercase tracking-[0.2em]">#OP-{selectedTask.id.slice(-4).toUpperCase()}</span>
-                {getStatusBadge(selectedTask.status)}
-              </div>
-
-              <h2 className="text-3xl font-black text-slate-900 leading-tight mb-8 break-words">
-                {selectedTask.title}
-              </h2>
-
-              <div className="grid grid-cols-2 gap-6 mb-10">
-                <div className="space-y-1">
-                  <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest block">Assigned Agent</span>
-                  <div className="flex items-center gap-2">
-                    {agent.imageUrl ? (
-                      <div className="w-7 h-7 rounded-lg overflow-hidden border border-slate-200">
-                        <img src={agent.imageUrl} alt="" className="w-full h-full object-cover" />
-                      </div>
-                    ) : (
-                      <div className="w-7 h-7 rounded-lg bg-emerald-800 flex items-center justify-center text-white shrink-0">
-                        <Zap size={12} />
-                      </div>
-                    )}
-                    <span className="text-xs font-bold text-slate-700 truncate">{agent.name}</span>
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest block">Priority</span>
-                  <div>
-                    <span className="px-2 py-0.5 bg-red-50 text-red-600 rounded-full text-[9px] uppercase font-black tracking-wider">Critical</span>
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest block">Started</span>
-                  <span className="text-xs font-bold text-slate-700">
-                    {selectedTask.startTime?.toDate ? selectedTask.startTime.toDate().toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Unknown'}
-                  </span>
-                </div>
-                <div className="space-y-1">
-                  <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest block">Elapsed Time</span>
-                  <span className="text-xs font-bold text-slate-700">04h 12m 45s</span>
-                </div>
-              </div>
-
-              <div className="space-y-3 flex-1">
-                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Task Description</span>
-                <p className="text-slate-500 text-xs font-medium leading-relaxed whitespace-pre-wrap">
-                  {selectedTask.description ? renderContentWithLinks(selectedTask.description) : 'No detailed instructions provided for this task.'}
-                </p>
-              </div>
-
-              <div className="space-y-3 mt-8">
-                {selectedTask.status === 'in-progress' || selectedTask.status === 'enqueued' ? (
-                  <button
-                    onClick={handleCancelTask}
-                    disabled={actionLoading}
-                    className="w-full py-4 bg-white border-2 border-slate-900 text-slate-900 font-black text-xs uppercase tracking-widest rounded-xl hover:bg-slate-900 hover:text-white transition-all flex items-center justify-center gap-3 group disabled:opacity-50"
-                  >
-                    {actionLoading ? <Loader2 size={16} className="animate-spin" /> : <StopCircle size={16} className="group-hover:scale-110 transition-transform" />}
-                    Cancel Execution
-                  </button>
-                ) : (
-                  <button
-                    onClick={handleRetryTask}
-                    disabled={actionLoading}
-                    className="w-full py-4 bg-slate-900 text-white font-black text-xs uppercase tracking-widest rounded-xl hover:bg-slate-800 transition-all flex items-center justify-center gap-3 group shadow-xl shadow-slate-900/20 disabled:opacity-50"
-                  >
-                    {actionLoading ? <Loader2 size={16} className="animate-spin" /> : <RotateCcw size={16} className="group-hover:rotate-180 transition-transform duration-500" />}
-                    {selectedTask.status === 'completed' ? 'Restart Task' : 'Retry Task'}
-                  </button>
-                )}
-
-                {selectedTask.status === 'cancelled' ? (
-                  <button
-                    onClick={handleDeleteTask}
-                    className="w-full py-4 bg-white border-2 border-red-100 text-red-500 font-black text-xs uppercase tracking-widest rounded-xl hover:bg-red-50 hover:border-red-200 transition-all flex items-center justify-center gap-3 group"
-                  >
-                    <Trash2 size={16} className="group-hover:shake transition-transform" />
-                    Delete
-                  </button>
-                ) : (
-                  (['completed', 'failed'].includes(selectedTask.status)) && (
-                    <button
-                      onClick={handleCancelTask}
-                      className="w-full py-4 bg-white border-2 border-slate-900 text-slate-900 font-black text-xs uppercase tracking-widest rounded-xl hover:bg-slate-900 hover:text-white transition-all flex items-center justify-center gap-3 group"
-                    >
-                      <StopCircle size={16} className="group-hover:scale-110 transition-transform" />
-                      Cancel Task
-                    </button>
-                  )
-                )}
-              </div>
-            </div>
-
-            {/* Right Panel: Communications & Logs */}
-            <div className="flex-1 flex flex-col bg-slate-50/50">
-              <header className="p-8 pb-0 flex items-center justify-between">
-                <div className="flex gap-10">
-                  <button
-                    onClick={() => setDetailTab('comments')}
-                    className={cn(
-                      "pb-6 text-xs font-black uppercase tracking-widest transition-all border-b-2",
-                      detailTab === 'comments' ? "text-slate-900 border-slate-900" : "text-slate-400 border-transparent hover:text-slate-600"
-                    )}
-                  >
-                    <MessageSquare size={14} className="inline mr-2" />
-                    Comments
-                  </button>
-                  <button
-                    onClick={() => setDetailTab('logs')}
-                    className={cn(
-                      "pb-6 text-xs font-black uppercase tracking-widest transition-all border-b-2",
-                      detailTab === 'logs' ? "text-slate-900 border-slate-900" : "text-slate-400 border-transparent hover:text-slate-600"
-                    )}
-                  >
-                    <Activity size={14} className="inline mr-2" />
-                    System Logs
-                  </button>
-                </div>
-                <button onClick={() => setSelectedTask(null)} className="p-3 bg-white rounded-xl text-slate-400 hover:text-slate-900 shadow-sm transition-all mb-6">
-                  <X size={20} />
-                </button>
-              </header>
-
-              <div className="flex-1 p-8 overflow-y-auto custom-scrollbar">
-                {detailTab === 'comments' ? (
-                  <div className="space-y-8">
-                    {realTimeComments.length === 0 ? (
-                      <div className="py-20 text-center space-y-3">
-                        <MessageSquare className="mx-auto text-slate-100" size={48} />
-                        <p className="text-slate-400 text-xs font-black uppercase tracking-widest">No Protocol Messages</p>
-                      </div>
-                    ) : (
-                      realTimeComments.map((comment) => (
-                        <div key={comment.id} className={cn(
-                          "flex gap-4 max-w-[90%]",
-                          comment.role === 'user' ? "self-end flex-row-reverse ml-auto" : ""
-                        )}>
-                          <div className={cn(
-                            "w-9 h-9 rounded-xl flex items-center justify-center text-white shrink-0 mt-1",
-                            comment.role === 'user' ? "bg-slate-900" : "bg-emerald-800"
-                          )}>
-                            {comment.role === 'user' ? <Activity size={16} /> : <Zap size={16} />}
-                          </div>
-                          <div className={cn(
-                            "space-y-2 flex-1",
-                            comment.role === 'user' ? "flex flex-col items-end" : ""
-                          )}>
-                            <div className="flex items-center gap-2 mx-1">
-                              <span className="text-[9px] font-black text-slate-900 uppercase tracking-widest">
-                                {comment.role === 'user' ? (comment.authorName || 'Operator') : (agent.name)}
-                              </span>
-                              <span className="text-[9px] font-medium text-slate-400">
-                                {comment.timestamp?.toDate ? comment.timestamp.toDate().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
-                              </span>
-                            </div>
-                            <div className={cn(
-                              "p-6 rounded-xl shadow-sm border",
-                              comment.role === 'user'
-                                ? "bg-slate-900 text-slate-200 border-slate-800 rounded-tr-none"
-                                : "bg-white text-slate-600 border-slate-100 rounded-tl-none"
-                            )}>
-                              <p className="text-sm font-medium leading-relaxed whitespace-pre-wrap">
-                                {renderContentWithLinks(comment.content)}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                      ))
-                    )}
-                    <div ref={commentsEndRef} />
-                  </div>
-                ) : (
-                  <div className="bg-slate-900 rounded-xl p-8 font-mono text-[11px] leading-relaxed text-emerald-500/80 h-full overflow-y-auto custom-scrollbar border border-slate-800 relative group/logs">
-                    {realTimeLogs.length > 0 && (
-                      <button
-                        onClick={handleCopyLogs}
-                        className="absolute top-4 right-4 p-2 bg-slate-800/50 hover:bg-slate-800 text-slate-400 hover:text-white rounded-lg transition-all opacity-0 group-hover/logs:opacity-100 flex items-center gap-2 border border-slate-700/50"
-                        title="Copy Logs"
-                      >
-                        {copying ? (
-                          <>
-                            <Check size={14} className="text-emerald-400" />
-                            <span className="text-[9px] font-black uppercase tracking-widest text-emerald-400">Copied</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy size={14} />
-                            <span className="text-[9px] font-black uppercase tracking-widest">Copy Logs</span>
-                          </>
-                        )}
-                      </button>
-                    )}
-                    <div className="space-y-1">
-                      {realTimeLogs.length === 0 ? (
-                        <div className="py-20 text-center space-y-3 opacity-50">
-                          <Terminal className="mx-auto" size={48} />
-                          <p className="uppercase tracking-widest">Establishing Secure Telemetry...</p>
-                        </div>
-                      ) : (
-                        realTimeLogs.map((log) => (
-                          <div key={log.id} className="flex gap-4">
-                            <span className="text-slate-500 shrink-0">
-                              [{log.timestamp?.toDate ? log.timestamp.toDate().toLocaleTimeString([], { hour12: false }) : 'Syncing...'}]
-                            </span>
-                            <span className={cn(
-                              "break-all",
-                              log.type === 'stderr' ? "text-red-400" : "text-emerald-500/80"
-                            )}>
-                              {log.content}
-                            </span>
-                          </div>
-                        ))
-                      )}
-                      <div ref={logsEndRef} />
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Chat Input (Only show on comments tab) */}
-              {detailTab === 'comments' && (
-                <div className="p-8 pt-0">
-                  <form onSubmit={handleSendMessage} className="relative group">
-                    <input
-                      type="text"
-                      placeholder="Type a message or command..."
-                      value={messageInput}
-                      onChange={(e) => setMessageInput(e.target.value)}
-                      disabled={isSendingMessage}
-                      className="w-full bg-white border border-slate-200 rounded-full py-5 pl-8 pr-20 shadow-sm focus:outline-none focus:ring-4 focus:ring-emerald-800/5 focus:border-emerald-800 transition-all font-medium text-sm"
-                    />
-                    <button
-                      type="submit"
-                      disabled={isSendingMessage || !messageInput.trim()}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-emerald-800 text-white rounded-lg flex items-center justify-center shadow-lg shadow-emerald-800/20 hover:scale-[1.05] transition-all disabled:opacity-50 disabled:hover:scale-100"
-                    >
-                      {isSendingMessage ? <Loader2 className="animate-spin" size={18} /> : <Send size={18} />}
-                    </button>
-                  </form>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+        <TaskDetailsModal
+          task={selectedTask}
+          onClose={() => setSelectedTask(null)}
+          agents={{ [id]: agent }}
+        />
       )}
       {/* Auth Result Modal */}
       {authResult && (
