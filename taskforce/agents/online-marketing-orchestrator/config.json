@@ -1,7 +1,5 @@
 {
   "name": "Digital Marketing Orchestrator",
-  "provider": "google",
-  "model": "gemini-2.5-flash",
   "temperature": 0.1,
   "skills": [
     "post-plan",

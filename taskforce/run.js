@@ -301,7 +301,11 @@ async function runLoop() {
         }
       } else {
         // Output final text response and terminate loop
-        console.log(assistantMessage.content);
+        const finalContent = assistantMessage.content;
+        if (!finalContent || finalContent.trim() === '' || finalContent.trim() === 'null') {
+          throw new Error("Agent returned an empty or null response without executing any actions.");
+        }
+        console.log(finalContent);
         keepRunning = false;
         
         // Print the accumulated token usage as a structured output

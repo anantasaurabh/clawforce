@@ -1,8 +1,5 @@
 {
   "name": "LinkedIn Profile & Page Manager",
-  "provider": "google",
-  "model": "gemini-2.5-flash",
-  "temperature": 0.2,
   "skills": [
     "batch-schedule-posts",
     "post-tasks"
