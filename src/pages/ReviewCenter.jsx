@@ -33,6 +33,7 @@ const STATUS_TABS = [
   { id: 'all', label: 'All Posts' },
   { id: 'pending', label: 'Draft' },
   { id: 'approved', label: 'Approved' },
+  { id: 'completed', label: 'Published' },
   { id: 'rejected', label: 'Rejected' }
 ];
 
@@ -56,6 +57,9 @@ export default function ReviewCenter() {
   const [activeTab, setActiveTab] = useState('all');
   const [accountFilter, setAccountFilter] = useState('all');
   const [accounts, setAccounts] = useState(new Map());
+  const [dateRangeType, setDateRangeType] = useState('any');
+  const [customStartDate, setCustomStartDate] = useState('');
+  const [customEndDate, setCustomEndDate] = useState('');
 
   // Modals
   const [editingPost, setEditingPost] = useState(null);
@@ -194,6 +198,64 @@ export default function ReviewCenter() {
   const searchParams = new URLSearchParams(window.location.search);
   const trackIdFilter = searchParams.get('trackId') || searchParams.get('search') || searchParams.get('postId');
 
+  const checkDateMatch = useCallback((postDateStr) => {
+    if (dateRangeType === 'any') return true;
+    if (!postDateStr) return false;
+
+    const postDate = new Date(postDateStr);
+    const postTime = postDate.getTime();
+
+    const parseLocalDate = (dateStr, isEnd = false) => {
+      if (!dateStr) return null;
+      const [year, month, day] = dateStr.split('-').map(Number);
+      const date = new Date(year, month - 1, day);
+      if (isEnd) {
+        date.setHours(23, 59, 59, 999);
+      } else {
+        date.setHours(0, 0, 0, 0);
+      }
+      return date.getTime();
+    };
+
+    const now = new Date();
+    const getStartOfDay = (d) => {
+      const date = new Date(d);
+      date.setHours(0, 0, 0, 0);
+      return date.getTime();
+    };
+    const getEndOfDay = (d) => {
+      const date = new Date(d);
+      date.setHours(23, 59, 59, 999);
+      return date.getTime();
+    };
+
+    const todayStart = getStartOfDay(now);
+    const todayEnd = getEndOfDay(now);
+    const oneDayMs = 24 * 60 * 60 * 1000;
+
+    switch (dateRangeType) {
+      case 'today':
+        return postTime >= todayStart && postTime <= todayEnd;
+      case 'yesterday':
+        return postTime >= todayStart - oneDayMs && postTime <= todayEnd - oneDayMs;
+      case 'tomorrow':
+        return postTime >= todayStart + oneDayMs && postTime <= todayEnd + oneDayMs;
+      case 'last7':
+        return postTime >= todayStart - 6 * oneDayMs && postTime <= todayEnd;
+      case 'next7':
+        return postTime >= todayStart && postTime <= todayEnd + 6 * oneDayMs;
+      case 'custom': {
+        const startLimit = parseLocalDate(customStartDate);
+        const endLimit = parseLocalDate(customEndDate, true);
+        if (startLimit && postTime < startLimit) return false;
+        if (endLimit && postTime > endLimit) return false;
+        return true;
+      }
+      default:
+        return true;
+    }
+  }, [dateRangeType, customStartDate, customEndDate]);
+
   const filteredPosts = posts.filter(p => {
     const matchesAccount = accountFilter === 'all' || p.targetUrn === accountFilter;
     const matchesTrack = !trackIdFilter || 
@@ -201,7 +263,11 @@ export default function ReviewCenter() {
       (p.taskId && p.taskId === trackIdFilter) || 
       (p.metadata?.parent_mission_id && p.metadata?.parent_mission_id === trackIdFilter) ||
       (p.parent_mission_id && p.parent_mission_id === trackIdFilter);
-    return matchesAccount && matchesTrack;
+    
+    const postDateStr = p.scheduledAt || p.createdAt || p.publishedAt;
+    const matchesDate = checkDateMatch(postDateStr);
+
+    return matchesAccount && matchesTrack && matchesDate;
   });
 
   const activeAgentRaw = AGENTS_LIST.find(a => a.id === activeAgentId) || AGENTS_LIST[0];
@@ -312,6 +378,51 @@ export default function ReviewCenter() {
                   </button>
                 ))}
               </div>
+            </div>
+
+            <div className="pt-6 border-t border-slate-50">
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 ml-1">Date Range</p>
+              <div className="relative">
+                <select
+                  value={dateRangeType}
+                  onChange={(e) => setDateRangeType(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-100 rounded-xl pl-4 pr-10 py-3 text-xs font-bold text-slate-600 focus:outline-none appearance-none cursor-pointer"
+                >
+                  <option value="any">Any Date</option>
+                  <option value="today">Today</option>
+                  <option value="yesterday">Yesterday</option>
+                  <option value="tomorrow">Tomorrow</option>
+                  <option value="last7">Last 7 Days</option>
+                  <option value="next7">Next 7 Days</option>
+                  <option value="custom">Custom Range</option>
+                </select>
+                <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                  <ChevronDown size={14} />
+                </div>
+              </div>
+
+              {dateRangeType === 'custom' && (
+                <div className="space-y-3 mt-4 p-4 bg-slate-50/50 rounded-xl border border-slate-100 animate-in slide-in-from-top-2 duration-200">
+                  <div>
+                    <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider block mb-1">Start Date</label>
+                    <input
+                      type="date"
+                      value={customStartDate}
+                      onChange={(e) => setCustomStartDate(e.target.value)}
+                      className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-600 focus:outline-none focus:border-brand-primary"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider block mb-1">End Date</label>
+                    <input
+                      type="date"
+                      value={customEndDate}
+                      onChange={(e) => setCustomEndDate(e.target.value)}
+                      className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-600 focus:outline-none focus:border-brand-primary"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="pt-6 border-t border-slate-50 space-y-3">
