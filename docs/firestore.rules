@@ -51,6 +51,12 @@ service cloud.firestore {
       allow write: if (type == 'tasks' || type == 'pending_posts' || type == 'missions' || type == 'silent_tasks') && 
         isAuthenticated() && 
         (isAdmin() || request.resource.data.ownerId == request.auth.uid || resource.data.ownerId == request.auth.uid);
+
+      // 4.1 Allow operator to add comments/clarification to their own tasks or missions
+      match /comments/{commentId} {
+        allow write: if isAuthenticated() && 
+          (isAdmin() || get(/databases/$(database)/documents/artifacts/clwhq-001/public/data/$(type)/$(docId)).data.ownerId == request.auth.uid);
+      }
     }
   }
 }
