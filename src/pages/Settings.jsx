@@ -180,6 +180,7 @@ function MyCompany({ currentUser }) {
     icp: '',
     brandInfo: '',
     imageGuidelines: '',
+    logoUrl: '',
     companyId: '',
     globalReviewToken: '',
     targetFacebookPage: '',
@@ -233,40 +234,50 @@ function MyCompany({ currentUser }) {
     return pages;
   };
 
-  const matchFacebookPage = (input) => {
-    if (!input.trim()) return null;
-    const list = getAuthorizedFacebookPages();
-    return list.find(page => 
-      page.id === input.trim() || 
-      page.name.toLowerCase().includes(input.trim().toLowerCase())
-    ) || null;
-  };
-
-  const matchInstagramPage = (input) => {
-    if (!input.trim()) return null;
-    const list = getAuthorizedInstagramPages();
-    return list.find(ig => 
-      ig.id === input.trim() || 
-      ig.name?.toLowerCase().includes(input.trim().toLowerCase()) ||
-      ig.username?.toLowerCase().includes(input.trim().toLowerCase())
-    ) || null;
-  };
-
-  const matchLinkedInPage = (input) => {
-    if (!input.trim()) return null;
-    const list = getAuthorizedLinkedInPages();
-    return list.find(ln => 
-      ln.urn === input.trim() || 
-      ln.name.toLowerCase().includes(input.trim().toLowerCase())
-    ) || null;
-  };
-
-  const renderChannelInput = (label, fieldKey, stateKey, placeholder, matchedAccount, providerKey, desc) => {
+  const renderChannelInput = (label, stateKey, placeholder, providerKey, desc) => {
     const value = companyData[stateKey] || '';
-    const hasInput = !!value.trim();
+    const selectedParts = value.split(',').map(p => p.trim()).filter(Boolean);
+    const hasInput = selectedParts.length > 0;
+
+    // Get authorized list based on providerKey
+    let authorizedList = [];
+    if (providerKey === 'facebook') {
+      authorizedList = getAuthorizedFacebookPages();
+    } else if (providerKey === 'instagram') {
+      authorizedList = getAuthorizedInstagramPages();
+    } else if (providerKey === 'linkedin_social') {
+      authorizedList = getAuthorizedLinkedInPages();
+    }
+
+    // Match selected parts to authorized items
+    const matchedAccounts = [];
+    const unmatchedParts = [];
+
+    selectedParts.forEach(part => {
+      const found = authorizedList.find(item => {
+        const itemId = item.id || item.urn;
+        return (
+          itemId === part ||
+          item.name?.toLowerCase().includes(part.toLowerCase()) ||
+          item.username?.toLowerCase().includes(part.toLowerCase())
+        );
+      });
+
+      if (found) {
+        const foundId = found.id || found.urn;
+        if (!matchedAccounts.some(m => (m.id || m.urn) === foundId)) {
+          matchedAccounts.push(found);
+        }
+      } else {
+        unmatchedParts.push(part);
+      }
+    });
+
+    const isAllVerified = hasInput && unmatchedParts.length === 0;
 
     return (
-      <div className="space-y-3">
+      <div className="space-y-4">
+        {/* Label & Description & Global Verification Badge */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
           <div>
             <h4 className="text-sm font-black text-slate-900">{label}</h4>
@@ -274,7 +285,7 @@ function MyCompany({ currentUser }) {
           </div>
           {hasInput && (
             <div className="flex items-center">
-              {matchedAccount ? (
+              {isAllVerified ? (
                 <div className="flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-100 rounded-full text-[10px] font-black uppercase tracking-wider shadow-sm animate-in fade-in zoom-in-95 duration-200">
                   <CheckCircle2 size={12} className="text-emerald-500" />
                   Verified Connection
@@ -282,56 +293,139 @@ function MyCompany({ currentUser }) {
               ) : (
                 <div className="flex items-center gap-1.5 px-3 py-1 bg-rose-50 text-rose-700 border border-rose-100 rounded-full text-[10px] font-black uppercase tracking-wider shadow-sm animate-in fade-in zoom-in-95 duration-200">
                   <AlertCircle size={12} className="text-rose-500" />
-                  Unverified Asset
+                  {matchedAccounts.length > 0 ? "Partially Verified" : "Unverified Asset"}
                 </div>
               )}
             </div>
           )}
         </div>
 
-        <div className="relative flex items-center">
-          <input
-            type="text"
-            value={value}
-            onChange={(e) => setCompanyData({ ...companyData, [stateKey]: e.target.value })}
-            placeholder={placeholder}
-            className={cn(
-              "w-full px-5 py-3.5 bg-slate-50 border rounded-2xl text-sm font-bold text-slate-800 placeholder:text-slate-300 transition-all focus:outline-none focus:ring-2 focus:ring-slate-900/5 focus:bg-white",
-              hasInput && (matchedAccount ? "border-emerald-200 focus:border-emerald-500" : "border-rose-200 focus:border-rose-500"),
-              !hasInput && "border-slate-100 focus:border-slate-300"
-            )}
-          />
+        {/* 1. Connected Pages Selection Area */}
+        {authorizedList.length > 0 ? (
+          <div className="space-y-2">
+            <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+              Available Connected Accounts (Click to Toggle)
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {authorizedList.map(item => {
+                const itemId = item.id || item.urn;
+                const isSelected = selectedParts.includes(itemId) || selectedParts.some(p => p.toLowerCase() === item.name?.toLowerCase() || (item.username && p.toLowerCase() === item.username.toLowerCase()));
+                
+                return (
+                  <button
+                    key={itemId}
+                    type="button"
+                    onClick={() => {
+                      let newParts;
+                      if (isSelected) {
+                        // Remove by ID, Name or Username
+                        newParts = selectedParts.filter(p => 
+                          p !== itemId && 
+                          p.toLowerCase() !== item.name?.toLowerCase() &&
+                          (!item.username || p.toLowerCase() !== item.username.toLowerCase())
+                        );
+                      } else {
+                        // Add by ID/URN
+                        newParts = [...selectedParts, itemId];
+                      }
+                      setCompanyData({
+                        ...companyData,
+                        [stateKey]: newParts.join(', ')
+                      });
+                    }}
+                    className={cn(
+                      "flex items-center justify-between p-3.5 rounded-2xl border transition-all text-left group",
+                      isSelected
+                        ? "bg-emerald-50/40 border-emerald-200 hover:border-emerald-300 shadow-sm"
+                        : "bg-white border-slate-100 hover:border-slate-200 hover:bg-slate-50"
+                    )}
+                  >
+                    <div className="flex items-center gap-3 overflow-hidden">
+                      <div className={cn(
+                        "w-9 h-9 rounded-xl flex items-center justify-center font-bold border shrink-0 text-xs overflow-hidden",
+                        isSelected 
+                          ? "bg-emerald-100 text-emerald-700 border-emerald-200" 
+                          : "bg-slate-50 text-slate-400 border-slate-100"
+                      )}>
+                        {item.pic ? (
+                          <img src={item.pic} alt={item.name} className="w-full h-full object-cover" />
+                        ) : (
+                          item.name?.charAt(0) || 'P'
+                        )}
+                      </div>
+                      <div className="overflow-hidden">
+                        <p className="text-xs font-black text-slate-800 truncate">{item.name}</p>
+                        <p className="text-[9px] text-slate-400 font-medium font-mono truncate">
+                          {item.username ? `@${item.username} • ` : ''}ID: {itemId}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="shrink-0 ml-2">
+                      {isSelected ? (
+                        <span className="flex items-center gap-1 text-[9px] font-black text-emerald-600 uppercase tracking-widest bg-emerald-100/50 px-2 py-0.5 rounded border border-emerald-200">
+                          <Check size={8} strokeWidth={3} /> Selected
+                        </span>
+                      ) : (
+                        <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest bg-slate-50 px-2 py-0.5 rounded border border-slate-100 group-hover:bg-slate-100 transition-colors">
+                          Select
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <div className="bg-slate-50/50 border border-dashed border-slate-200 rounded-2xl p-6 text-center">
+            <p className="text-xs font-bold text-slate-400">No connected {label.replace('Business ', '').replace(' target ', '')}s found.</p>
+            <button
+              type="button"
+              onClick={() => {
+                window.location.hash = `#connection@${providerKey}`;
+                setActiveTab('my-connections');
+              }}
+              className="mt-2 text-[10px] font-black text-brand-primary uppercase tracking-widest hover:underline inline-flex items-center gap-1"
+            >
+              Configure Connections <ArrowRight size={12} />
+            </button>
+          </div>
+        )}
+
+        {/* 2. Text Input for Manual Entry / Viewing Selected IDs */}
+        <div className="space-y-1.5">
+          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+            Selected Channels ID/Name (Comma Separated)
+          </label>
+          <div className="relative flex items-center">
+            <input
+              type="text"
+              value={value}
+              onChange={(e) => setCompanyData({ ...companyData, [stateKey]: e.target.value })}
+              placeholder={placeholder}
+              className={cn(
+                "w-full px-5 py-3.5 bg-slate-50 border rounded-2xl text-sm font-bold text-slate-800 placeholder:text-slate-300 transition-all focus:outline-none focus:ring-2 focus:ring-slate-900/5 focus:bg-white",
+                hasInput && (isAllVerified ? "border-emerald-200 focus:border-emerald-500" : "border-rose-200 focus:border-rose-500"),
+                !hasInput && "border-slate-100 focus:border-slate-300"
+              )}
+            />
+          </div>
         </div>
 
+        {/* 3. Feedback / Status of entered pages */}
         {hasInput && (
-          <div className="animate-in slide-in-from-top-1 duration-200">
-            {matchedAccount ? (
-              <div className="bg-emerald-50/30 border border-emerald-100/50 rounded-2xl p-4 flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-100/50 flex items-center justify-center text-emerald-600 font-bold border border-emerald-100">
-                    {matchedAccount.name?.charAt(0) || 'P'}
-                  </div>
-                  <div>
-                    <p className="text-xs font-black text-slate-800">{matchedAccount.name}</p>
-                    <p className="text-[10px] text-slate-400 font-medium font-mono">
-                      ID/URN: {matchedAccount.id || matchedAccount.urn || 'N/A'} {matchedAccount.username ? `(@${matchedAccount.username})` : ''}
-                    </p>
-                  </div>
-                </div>
-                <div className="text-[10px] font-black text-emerald-600 uppercase tracking-widest bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-100">
-                  Ready to Publish
-                </div>
-              </div>
-            ) : (
-              <div className="bg-rose-50/30 border border-rose-100/50 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-2 animate-in slide-in-from-top-1 duration-200">
+            {/* Show details for unmatched parts if any */}
+            {unmatchedParts.map((part, index) => (
+              <div key={index} className="bg-rose-50/30 border border-rose-100/50 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div className="flex items-start md:items-center gap-3">
                   <div className="w-10 h-10 shrink-0 rounded-xl bg-rose-100/50 flex items-center justify-center text-rose-600 font-bold border border-rose-100">
                     ?
                   </div>
                   <div>
-                    <p className="text-xs font-black text-slate-800">Connection details not found</p>
+                    <p className="text-xs font-black text-slate-800">Connection details not found for "{part}"</p>
                     <p className="text-[10px] text-slate-500 font-medium max-w-lg mt-0.5 leading-relaxed">
-                      We couldn't find an authorized {label.replace('Business ', '').replace(' target ', '')} matching "{value}" in your active integrations. Please make sure the name or ID is correct.
+                      We couldn't find an authorized {label.replace('Business ', '').replace(' target ', '')} matching "{part}" in your active integrations. Please make sure the name or ID is correct.
                     </p>
                   </div>
                 </div>
@@ -339,13 +433,41 @@ function MyCompany({ currentUser }) {
                   type="button"
                   onClick={() => {
                     window.location.hash = `#connection@${providerKey}`;
+                    setActiveTab('my-connections');
                   }}
                   className="shrink-0 flex items-center gap-1 text-[10px] font-black text-rose-600 uppercase tracking-wider hover:underline"
                 >
                   Configure Connections <ArrowRight size={12} />
                 </button>
               </div>
-            )}
+            ))}
+            
+            {/* Show confirmation of matched parts if any */}
+            {matchedAccounts.map((account, index) => {
+              const accountId = account.id || account.urn;
+              return (
+                <div key={index} className="bg-emerald-50/30 border border-emerald-100/50 rounded-2xl p-4 flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-100/50 flex items-center justify-center text-emerald-600 font-bold border border-emerald-100 overflow-hidden">
+                      {account.pic ? (
+                        <img src={account.pic} alt={account.name} className="w-full h-full object-cover" />
+                      ) : (
+                        account.name?.charAt(0) || 'P'
+                      )}
+                    </div>
+                    <div>
+                      <p className="text-xs font-black text-slate-800">{account.name}</p>
+                      <p className="text-[10px] text-slate-400 font-medium font-mono">
+                        ID/URN: {accountId} {account.username ? `(@${account.username})` : ''}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-[10px] font-black text-emerald-600 uppercase tracking-widest bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-100">
+                    Ready to Publish
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
@@ -482,6 +604,7 @@ function MyCompany({ currentUser }) {
           icp: data.icp || prev.icp,
           brandInfo: data.brandInfo || prev.brandInfo,
           imageGuidelines: data.imageGuidelines || prev.imageGuidelines,
+          logoUrl: data.logoUrl || prev.logoUrl || '',
           companyId: data.companyId || prev.companyId || currentUser.uid,
           globalReviewToken: data.globalReviewToken || prev.globalReviewToken,
           targetFacebookPage: data.targetFacebookPage || prev.targetFacebookPage || '',
@@ -562,8 +685,13 @@ function MyCompany({ currentUser }) {
           targetInstagramPage: companyData.targetInstagramPage || '',
           targetLinkedInPage: companyData.targetLinkedInPage || ''
         });
+      } else if (field === 'visuals') {
+        await configService.updateCompanyInfo(currentUser.uid, {
+          imageGuidelines: value,
+          logoUrl: companyData.logoUrl || ''
+        });
       } else {
-        const fieldMap = { 'identity': 'companyInfo', 'icp': 'icp', 'brand': 'brandInfo', 'visuals': 'imageGuidelines' };
+        const fieldMap = { 'identity': 'companyInfo', 'icp': 'icp', 'brand': 'brandInfo' };
         const dbField = fieldMap[field];
         await configService.updateCompanyInfo(currentUser.uid, { [dbField]: value });
       }
@@ -768,9 +896,7 @@ function MyCompany({ currentUser }) {
                 {renderChannelInput(
                   'Facebook Page',
                   'targetFacebookPage',
-                  'targetFacebookPage',
                   'Enter Facebook Page ID or Name (e.g. 104829384729 or "My Brand Page")',
-                  matchFacebookPage(companyData.targetFacebookPage),
                   'facebook',
                   'Verify target Facebook page where posts should be published.'
                 )}
@@ -781,9 +907,7 @@ function MyCompany({ currentUser }) {
                 {renderChannelInput(
                   'Instagram Business Account',
                   'targetInstagramPage',
-                  'targetInstagramPage',
                   'Enter Instagram Account ID, Name or Username (e.g. "mybrand")',
-                  matchInstagramPage(companyData.targetInstagramPage),
                   'instagram',
                   'Verify connected Instagram business account.'
                 )}
@@ -794,9 +918,7 @@ function MyCompany({ currentUser }) {
                 {renderChannelInput(
                   'LinkedIn Page or Profile',
                   'targetLinkedInPage',
-                  'targetLinkedInPage',
                   'Enter LinkedIn Page Name, Personal Name, or Organization URN (e.g. urn:li:organization:12345)',
-                  matchLinkedInPage(companyData.targetLinkedInPage),
                   'linkedin_social',
                   'Verify LinkedIn organization page or personal profile.'
                 )}
@@ -804,16 +926,47 @@ function MyCompany({ currentUser }) {
               </div>
             </div>
           ) : (
-            <textarea
-              value={activeContent}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder={buildingField === activeLocalTab ? `Clawforce is crafting your ${activeTab.label.toLowerCase()}...` : `Enter your ${activeTab.label.toLowerCase()} here...`}
-              disabled={buildingField === activeLocalTab}
-              className={cn(
-                "flex-1 w-full p-8 bg-transparent focus:outline-none resize-none text-slate-700 font-bold text-lg leading-relaxed placeholder:text-slate-300 transition-all",
-                buildingField === activeLocalTab && "animate-pulse"
+            <div className="flex-1 flex flex-col overflow-y-auto">
+              {activeLocalTab === 'visuals' && (
+                <div className="px-8 pt-6 pb-2 border-b border-slate-50 space-y-4">
+                  <div className="bg-slate-50 rounded-2xl p-4 border border-slate-100 flex flex-col md:flex-row items-center gap-4">
+                    <div className="flex-1 w-full space-y-1">
+                      <label className="text-xs font-black text-slate-900 uppercase tracking-widest flex items-center gap-1.5">
+                        <Palette size={12} className="text-brand-primary" />
+                        Brand Logo URL
+                      </label>
+                      <input
+                        type="text"
+                        value={companyData.logoUrl || ''}
+                        onChange={(e) => setCompanyData({ ...companyData, logoUrl: e.target.value })}
+                        placeholder="Enter transparent PNG or JPEG logo URL (e.g. https://domain.com/logo.png)"
+                        className="w-full px-4 py-2.5 bg-white border border-slate-100 rounded-xl text-sm font-bold text-slate-800 placeholder:text-slate-300 focus:outline-none focus:border-slate-300"
+                      />
+                    </div>
+                    {companyData.logoUrl && (
+                      <div className="shrink-0 w-16 h-16 rounded-xl border border-slate-100 bg-white flex items-center justify-center p-2 shadow-inner overflow-hidden">
+                        <img
+                          src={companyData.logoUrl}
+                          alt="Brand Logo"
+                          className="max-w-full max-h-full object-contain"
+                          onError={(e) => { e.target.style.display = 'none'; }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
               )}
-            />
+              <textarea
+                value={activeContent}
+                onChange={(e) => setContent(e.target.value)}
+                placeholder={buildingField === activeLocalTab ? `Clawforce is crafting your ${activeTab.label.toLowerCase()}...` : `Enter your ${activeTab.label.toLowerCase()} here...`}
+                disabled={buildingField === activeLocalTab}
+                className={cn(
+                  "flex-1 w-full p-8 bg-transparent focus:outline-none resize-none text-slate-700 font-bold text-lg leading-relaxed placeholder:text-slate-300 transition-all min-h-[300px]",
+                  buildingField === activeLocalTab && "animate-pulse"
+                )}
+              />
+            </div>
           )}
 
           {/* Dynamic Examples Carousel */}
