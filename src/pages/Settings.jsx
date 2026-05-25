@@ -257,9 +257,9 @@ function MyCompany({ currentUser }) {
       const found = authorizedList.find(item => {
         const itemId = item.id || item.urn;
         return (
-          itemId === part ||
-          item.name?.toLowerCase().includes(part.toLowerCase()) ||
-          item.username?.toLowerCase().includes(part.toLowerCase())
+          part.includes(itemId) ||
+          (item.name && (part.toLowerCase().includes(item.name.toLowerCase()) || item.name.toLowerCase().includes(part.toLowerCase()))) ||
+          (item.username && (part.toLowerCase().includes(item.username.toLowerCase()) || item.username.toLowerCase().includes(part.toLowerCase())))
         );
       });
 
@@ -309,25 +309,30 @@ function MyCompany({ currentUser }) {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {authorizedList.map(item => {
                 const itemId = item.id || item.urn;
-                const isSelected = selectedParts.includes(itemId) || selectedParts.some(p => p.toLowerCase() === item.name?.toLowerCase() || (item.username && p.toLowerCase() === item.username.toLowerCase()));
+                const isSelected = matchedAccounts.some(m => (m.id || m.urn) === itemId);
                 
                 return (
                   <button
                     key={itemId}
                     type="button"
                     onClick={() => {
-                      let newParts;
+                      let newMatched;
                       if (isSelected) {
-                        // Remove by ID, Name or Username
-                        newParts = selectedParts.filter(p => 
-                          p !== itemId && 
-                          p.toLowerCase() !== item.name?.toLowerCase() &&
-                          (!item.username || p.toLowerCase() !== item.username.toLowerCase())
-                        );
+                        newMatched = matchedAccounts.filter(m => (m.id || m.urn) !== itemId);
                       } else {
-                        // Add by ID/URN
-                        newParts = [...selectedParts, itemId];
+                        newMatched = [...matchedAccounts, item];
                       }
+                      
+                      // Format all matched items as "Name (ID/URN)"
+                      const formattedMatched = newMatched.map(m => {
+                        const mId = m.id || m.urn;
+                        const mName = m.username ? `@${m.username}` : m.name;
+                        return `${mName} (${mId})`;
+                      });
+
+                      // Combine with unmatched parts
+                      const newParts = [...formattedMatched, ...unmatchedParts];
+                      
                       setCompanyData({
                         ...companyData,
                         [stateKey]: newParts.join(', ')
@@ -413,7 +418,7 @@ function MyCompany({ currentUser }) {
         </div>
 
         {/* 3. Feedback / Status of entered pages */}
-        {hasInput && (
+        {hasInput && unmatchedParts.length > 0 && (
           <div className="space-y-2 animate-in slide-in-from-top-1 duration-200">
             {/* Show details for unmatched parts if any */}
             {unmatchedParts.map((part, index) => (
@@ -441,33 +446,6 @@ function MyCompany({ currentUser }) {
                 </button>
               </div>
             ))}
-            
-            {/* Show confirmation of matched parts if any */}
-            {matchedAccounts.map((account, index) => {
-              const accountId = account.id || account.urn;
-              return (
-                <div key={index} className="bg-emerald-50/30 border border-emerald-100/50 rounded-2xl p-4 flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-100/50 flex items-center justify-center text-emerald-600 font-bold border border-emerald-100 overflow-hidden">
-                      {account.pic ? (
-                        <img src={account.pic} alt={account.name} className="w-full h-full object-cover" />
-                      ) : (
-                        account.name?.charAt(0) || 'P'
-                      )}
-                    </div>
-                    <div>
-                      <p className="text-xs font-black text-slate-800">{account.name}</p>
-                      <p className="text-[10px] text-slate-400 font-medium font-mono">
-                        ID/URN: {accountId} {account.username ? `(@${account.username})` : ''}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="text-[10px] font-black text-emerald-600 uppercase tracking-widest bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-100">
-                    Ready to Publish
-                  </div>
-                </div>
-              );
-            })}
           </div>
         )}
       </div>
