@@ -102,6 +102,22 @@ async function processTask(collectionName, taskId, task) {
     message += `\n\nContext/Description: ${description}`;
   }
 
+  // Fetch previous comments/chat history for clarification context
+  try {
+    const commentsSnap = await db.collection(collectionName).doc(taskId).collection('comments').orderBy('timestamp', 'asc').get();
+    if (commentsSnap.size > 0) {
+      let chatHistory = "\n\n### 💬 Communication & Clarification History";
+      commentsSnap.forEach(doc => {
+        const comment = doc.data();
+        const author = comment.authorName || (comment.role === 'user' ? 'Operator' : 'Agent');
+        chatHistory += `\n- **${author} (${comment.role})**: ${comment.content}`;
+      });
+      message += chatHistory;
+    }
+  } catch (err) {
+    console.error(`[${taskId}] Failed to fetch comments:`, err.message);
+  }
+
   // 1. Mark as in-progress immediately to "lock" it
   await updateTaskStatus(collectionName, taskId, 'in-progress', { startTime: admin.firestore.FieldValue.serverTimestamp() });
 
@@ -172,7 +188,7 @@ async function processTask(collectionName, taskId, task) {
     'GCLOUD_PROJECT', 'FIREBASE_SERVICE_ACCOUNT_PATH', 'CLAWFORCE_BACKEND_URL',
     'CDN_SERVER', 'CDN_USER', 'CDN_PORT', 'CDN_FOLDER', 'CDN_URL_PREFIX',
     'CDN_PASSWORD', 'CDN_PASSWWORD',
-    'GEMINI_API_KEY', 'OPENAI_API_KEY', 'OPENROUTER_API_KEY'
+    'GEMINI_API_KEY', 'OPENAI_API_KEY', 'OPENROUTER_API_KEY', 'NVIDEA_API_KEY'
   ];
 
   const filteredEnv = {};

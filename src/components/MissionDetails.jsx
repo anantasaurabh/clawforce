@@ -102,6 +102,25 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
         messageInput,
         currentUser?.displayName || currentUser?.email
       );
+
+      // Automatically transition to enqueued if the task was failed or cancelled
+      const upToDateTask = tasks.find(t => t.id === selectedTask.id) || selectedTask;
+      if (upToDateTask.status === 'failed' || upToDateTask.status === 'cancelled') {
+        await taskService.updateTask(selectedTask.id, {
+          status: 'enqueued',
+          startTime: null,
+          endTime: null,
+          progress: 0
+        });
+        setSelectedTask(prev => ({
+          ...prev,
+          status: 'enqueued',
+          startTime: null,
+          endTime: null,
+          progress: 0
+        }));
+      }
+
       setMessageInput('');
     } catch (err) {
       console.error('Error sending message:', err);

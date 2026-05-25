@@ -173,6 +173,24 @@ export default function CommandCenter() {
         commentInput,
         currentUser?.displayName || currentUser?.email
       );
+      
+      // Automatically transition to Planning if the mission was Waiting or Failed
+      const upToDateMission = missions.find(m => m.id === selectedMission.id) || selectedMission;
+      const currentStatus = upToDateMission.status;
+      if (currentStatus === 'Waiting' || currentStatus === 'Failed') {
+        await missionService.updateMission(selectedMission.id, {
+          status: 'Planning',
+          error: null,
+          progress: 0
+        });
+        setSelectedMission(prev => ({
+          ...prev,
+          status: 'Planning',
+          error: null,
+          progress: 0
+        }));
+      }
+
       setCommentInput('');
     } catch (err) {
       console.error('Error sending comment:', err);

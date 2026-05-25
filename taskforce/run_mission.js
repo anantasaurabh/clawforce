@@ -119,6 +119,22 @@ async function processMission(missionId, mission, mode = 'create-plan') {
     message = mission.userReply || title || "No objective provided";
   }
 
+  // Fetch previous comments/chat history for clarification context
+  try {
+    const commentsSnap = await db.collection(COLLECTIONS.MISSIONS).doc(missionId).collection('comments').orderBy('timestamp', 'asc').get();
+    if (commentsSnap.size > 0) {
+      let chatHistory = "\n\n### 💬 Communication & Clarification History";
+      commentsSnap.forEach(doc => {
+        const comment = doc.data();
+        const author = comment.authorName || (comment.role === 'user' ? 'Operator' : 'Agent');
+        chatHistory += `\n- **${author} (${comment.role})**: ${comment.content}`;
+      });
+      message += chatHistory;
+    }
+  } catch (err) {
+    console.error(`[Mission ${missionId}] Failed to fetch comments:`, err.message);
+  }
+
   // 1. Log start times and lock status in Firestore
   if (mode === 'create-plan') {
     await db.collection(COLLECTIONS.MISSIONS).doc(missionId).update({
@@ -182,7 +198,7 @@ async function processMission(missionId, mission, mode = 'create-plan') {
   const allowedEnvKeys = [
     'PATH', 'USER', 'SHELL', 'NODE_ENV', 'TERM',
     'GCLOUD_PROJECT', 'FIREBASE_SERVICE_ACCOUNT_PATH', 'CLAWFORCE_BACKEND_URL',
-    'GEMINI_API_KEY', 'OPENAI_API_KEY', 'OPENROUTER_API_KEY'
+    'GEMINI_API_KEY', 'OPENAI_API_KEY', 'OPENROUTER_API_KEY', 'NVIDEA_API_KEY'
   ];
 
   const env = {};
