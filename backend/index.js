@@ -843,6 +843,7 @@ app.post('/api/missions/post-tasks', validateReviewToken, async (req, res) => {
         progress: 0,
         startTime: admin.firestore.FieldValue.serverTimestamp(),
         metadata: {
+          ...(task.metadata || {}),
           ...(missionId ? { parent_mission_id: missionId } : {}),
           isSilent: !!isSilent
         }
@@ -893,13 +894,10 @@ app.post('/api/missions/post-tasks-by-task', async (req, res) => {
         createdAt: admin.firestore.FieldValue.serverTimestamp(),
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
       };
-      if (missionId) {
-        taskData.missionId = missionId;
-        taskData.metadata = {
-          ...(task.metadata || {}),
-          parent_mission_id: missionId
-        };
-      }
+      taskData.metadata = {
+        ...(task.metadata || {}),
+        ...(missionId ? { parent_mission_id: missionId } : {})
+      };
       
       batch.set(targetRef, taskData);
       createdIds.push(targetRef.id);
@@ -1274,6 +1272,7 @@ app.post('/api/missions/post-tasks', validateReviewToken, async (req, res) => {
         progress: 0,
         startTime: admin.firestore.FieldValue.serverTimestamp(),
         metadata: {
+          ...(task.metadata || {}),
           parent_mission_id: missionId,
           isSilent: !!isSilent
         }
