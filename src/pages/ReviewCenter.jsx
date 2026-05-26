@@ -21,11 +21,13 @@ import { useAuth } from '../contexts/AuthContext';
 import PostCard from '../components/PostCard';
 import EditPostModal from '../components/EditPostModal';
 import CreatePostModal from '../components/CreatePostModal';
+import MetaAdReview from '../components/MetaAdReview';
 
 const AGENTS_LIST = [
   { id: 'linkedin-manager', label: 'LinkedIn', icon: Globe, color: 'blue' },
   { id: 'facebook-manager', label: 'Facebook', icon: Users, color: 'indigo' },
   { id: 'instagram-manager', label: 'Instagram', icon: Camera, color: 'pink' },
+  { id: 'meta-ad-manager', label: 'Meta Ads', icon: ShieldCheck, color: 'indigo' },
   { id: 'email-manager', label: 'Email', icon: Mail, color: 'emerald' }
 ];
 
@@ -340,181 +342,189 @@ export default function ReviewCenter() {
       </div>
 
       <div className="flex flex-col lg:flex-row gap-8 p-8 bg-white rounded-3xl border border-slate-200 shadow-sm">
-        {/* Left Sidebar: Sub-filters */}
-        <aside className="lg:w-64 space-y-8 sticky top-8 self-start">
-          <div className="space-y-2">
-            <div>
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 ml-1">Channel Selection</p>
-              <div className="relative">
-                <select
-                  value={accountFilter}
-                  onChange={(e) => setAccountFilter(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-100 rounded-xl pl-4 pr-10 py-3 text-xs font-bold text-slate-600 focus:outline-none appearance-none cursor-pointer"
-                >
-                  <option value="all">All Channels</option>
-                  {[...accounts.entries()].map(([urn, name]) => (
-                    <option key={urn} value={urn}>{name}</option>
-                  ))}
-                </select>
-                <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                  <ChevronDown size={14} />
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-6 border-t border-slate-50">
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 ml-1">Status Filter</p>
-              <div className="relative">
-                <select
-                  value={activeTab}
-                  onChange={(e) => setActiveTab(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-100 rounded-xl pl-4 pr-10 py-3 text-xs font-bold text-slate-600 focus:outline-none appearance-none cursor-pointer"
-                >
-                  {STATUS_TABS.map(tab => (
-                    <option key={tab.id} value={tab.id}>{tab.label}</option>
-                  ))}
-                </select>
-                <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                  <ChevronDown size={14} />
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-6 border-t border-slate-50">
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 ml-1">Date Range</p>
-              <div className="relative">
-                <select
-                  value={dateRangeType}
-                  onChange={(e) => setDateRangeType(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-100 rounded-xl pl-4 pr-10 py-3 text-xs font-bold text-slate-600 focus:outline-none appearance-none cursor-pointer"
-                >
-                  <option value="any">Any Date</option>
-                  <option value="today">Today</option>
-                  <option value="yesterday">Yesterday</option>
-                  <option value="tomorrow">Tomorrow</option>
-                  <option value="last7">Last 7 Days</option>
-                  <option value="next7">Next 7 Days</option>
-                  <option value="custom">Custom Range</option>
-                </select>
-                <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                  <ChevronDown size={14} />
-                </div>
-              </div>
-
-              {dateRangeType === 'custom' && (
-                <div className="space-y-3 mt-4 p-4 bg-slate-50/50 rounded-xl border border-slate-100 animate-in slide-in-from-top-2 duration-200">
-                  <div>
-                    <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider block mb-1">Start Date</label>
-                    <input
-                      type="date"
-                      value={customStartDate}
-                      onChange={(e) => setCustomStartDate(e.target.value)}
-                      className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-600 focus:outline-none focus:border-brand-primary"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider block mb-1">End Date</label>
-                    <input
-                      type="date"
-                      value={customEndDate}
-                      onChange={(e) => setCustomEndDate(e.target.value)}
-                      className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-600 focus:outline-none focus:border-brand-primary"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="pt-6 border-t border-slate-50 space-y-3">
-              <button
-                onClick={() => setIsCreateOpen(true)}
-                className="w-full py-4 bg-brand-primary text-white font-black text-[10px] uppercase tracking-widest rounded-xl hover:bg-emerald-700 transition-all shadow-lg shadow-brand-primary/20 flex items-center justify-center gap-2"
-              >
-                <Plus size={14} /> Create Post
-              </button>
-
-              {filteredPosts.length > 0 && (
-                <button
-                  onClick={handleDeleteAllMatching}
-                  className="w-full py-3 bg-red-50 text-red-500 text-[10px] font-black uppercase tracking-widest rounded-xl hover:bg-red-100 transition-all flex items-center justify-center gap-2"
-                >
-                  <Trash2 size={14} /> Delete Posts
-                </button>
-              )}
-            </div>
+        {activeAgentId === 'meta-ad-manager' ? (
+          <div className="flex-1 flex justify-center py-4">
+            <MetaAdReview currentUser={currentUser} />
           </div>
-        </aside>
-
-        {/* Main Content Area */}
-        <main className="flex-1 flex flex-col items-center space-y-8">
-          <div className={`w-full ${activeAgentId === 'instagram-manager' ? 'max-w-[880px]' : 'max-w-[680px]'} space-y-8`}>
-            {trackIdFilter && (
-              <div className="p-4 bg-brand-primary/10 border border-brand-primary/20 rounded-2xl flex items-center justify-between text-slate-700 animate-in fade-in slide-in-from-top-2 duration-300">
-                <div className="flex items-center gap-2">
-                  <Bot className="text-brand-primary animate-pulse" size={18} />
-                  <span className="text-xs font-bold">
-                    Currently filtered to show only post <strong>{trackIdFilter}</strong>.
-                  </span>
-                </div>
-                <button
-                  onClick={() => navigate(`/review/${activeAgentId}`)}
-                  className="text-brand-primary hover:text-emerald-700 text-xs font-black uppercase tracking-widest cursor-pointer ml-4"
-                >
-                  Clear Filter
-                </button>
-              </div>
-            )}
-
-            {error && (
-              <div className="p-6 bg-red-50 border border-red-100 rounded-3xl flex items-start gap-4">
-                <AlertCircle className="text-red-500 shrink-0 mt-1" size={20} />
+        ) : (
+          <>
+            {/* Left Sidebar: Sub-filters */}
+            <aside className="lg:w-64 space-y-8 sticky top-8 self-start">
+              <div className="space-y-2">
                 <div>
-                  <h3 className="font-bold text-red-900 text-sm">Synchronization Error</h3>
-                  <p className="text-red-700 text-xs mt-1">{error}</p>
-                </div>
-              </div>
-            )}
-
-            {loading ? (
-              <div className="py-32 text-center bg-white">
-                <div className="inline-block animate-spin text-brand-primary mb-6">
-                  <Loader2 size={48} />
-                </div>
-                <p className="text-slate-400 font-bold uppercase tracking-widest text-xs">Scanning Frequencies...</p>
-              </div>
-            ) : filteredPosts.length === 0 ? (
-              <div className="py-32 bg-white  text-center space-y-6 animate-in fade-in zoom-in-95 duration-500">
-                <div className="w-20 h-20 bg-slate-50 rounded-full flex items-center justify-center mx-auto text-slate-200">
-                  <CheckCircle2 size={40} />
-                </div>
-                <div>
-                  <p className="text-slate-900 font-black uppercase tracking-widest text-base">All Clear</p>
-                  <p className="text-slate-400 text-sm font-medium"></p>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-6">
-                <div className="flex items-center justify-between text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 w-full">
-                  <div className="flex items-center gap-2">
-                    <LayoutGrid size={14} /> {filteredPosts.length} matches in {activeAgent.label}
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 ml-1">Channel Selection</p>
+                  <div className="relative">
+                    <select
+                      value={accountFilter}
+                      onChange={(e) => setAccountFilter(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-100 rounded-xl pl-4 pr-10 py-3 text-xs font-bold text-slate-600 focus:outline-none appearance-none cursor-pointer"
+                    >
+                      <option value="all">All Channels</option>
+                      {[...accounts.entries()].map(([urn, name]) => (
+                        <option key={urn} value={urn}>{name}</option>
+                      ))}
+                    </select>
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                      <ChevronDown size={14} />
+                    </div>
                   </div>
                 </div>
-                <div className="grid gap-6">
-                  {filteredPosts.map(post => (
-                    <PostCard
-                      key={post.id}
-                      post={post}
-                      onApprove={handleApprove}
-                      onDelete={handleDelete}
-                      onEdit={(p) => setEditingPost(p)}
-                      onMoveToPending={handleMoveToPending}
-                    />
-                  ))}
+
+                <div className="pt-6 border-t border-slate-50">
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 ml-1">Status Filter</p>
+                  <div className="relative">
+                    <select
+                      value={activeTab}
+                      onChange={(e) => setActiveTab(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-100 rounded-xl pl-4 pr-10 py-3 text-xs font-bold text-slate-600 focus:outline-none appearance-none cursor-pointer"
+                    >
+                      {STATUS_TABS.map(tab => (
+                        <option key={tab.id} value={tab.id}>{tab.label}</option>
+                      ))}
+                    </select>
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                      <ChevronDown size={14} />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-6 border-t border-slate-50">
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 ml-1">Date Range</p>
+                  <div className="relative">
+                    <select
+                      value={dateRangeType}
+                      onChange={(e) => setDateRangeType(e.target.value)}
+                      className="w-full bg-slate-50 border border-slate-100 rounded-xl pl-4 pr-10 py-3 text-xs font-bold text-slate-600 focus:outline-none appearance-none cursor-pointer"
+                    >
+                      <option value="any">Any Date</option>
+                      <option value="today">Today</option>
+                      <option value="yesterday">Yesterday</option>
+                      <option value="tomorrow">Tomorrow</option>
+                      <option value="last7">Last 7 Days</option>
+                      <option value="next7">Next 7 Days</option>
+                      <option value="custom">Custom Range</option>
+                    </select>
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                      <ChevronDown size={14} />
+                    </div>
+                  </div>
+
+                  {dateRangeType === 'custom' && (
+                    <div className="space-y-3 mt-4 p-4 bg-slate-50/50 rounded-xl border border-slate-100 animate-in slide-in-from-top-2 duration-200">
+                      <div>
+                        <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider block mb-1">Start Date</label>
+                        <input
+                          type="date"
+                          value={customStartDate}
+                          onChange={(e) => setCustomStartDate(e.target.value)}
+                          className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-600 focus:outline-none focus:border-brand-primary"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider block mb-1">End Date</label>
+                        <input
+                          type="date"
+                          value={customEndDate}
+                          onChange={(e) => setCustomEndDate(e.target.value)}
+                          className="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-600 focus:outline-none focus:border-brand-primary"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-6 border-t border-slate-50 space-y-3">
+                  <button
+                    onClick={() => setIsCreateOpen(true)}
+                    className="w-full py-4 bg-brand-primary text-white font-black text-[10px] uppercase tracking-widest rounded-xl hover:bg-emerald-700 transition-all shadow-lg shadow-brand-primary/20 flex items-center justify-center gap-2"
+                  >
+                    <Plus size={14} /> Create Post
+                  </button>
+
+                  {filteredPosts.length > 0 && (
+                    <button
+                      onClick={handleDeleteAllMatching}
+                      className="w-full py-3 bg-red-50 text-red-500 text-[10px] font-black uppercase tracking-widest rounded-xl hover:bg-red-100 transition-all flex items-center justify-center gap-2"
+                    >
+                      <Trash2 size={14} /> Delete Posts
+                    </button>
+                  )}
                 </div>
               </div>
-            )}
-          </div>
-        </main>
+            </aside>
+
+            {/* Main Content Area */}
+            <main className="flex-1 flex flex-col items-center space-y-8">
+              <div className={`w-full ${activeAgentId === 'instagram-manager' ? 'max-w-[880px]' : 'max-w-[680px]'} space-y-8`}>
+                {trackIdFilter && (
+                  <div className="p-4 bg-brand-primary/10 border border-brand-primary/20 rounded-2xl flex items-center justify-between text-slate-700 animate-in fade-in slide-in-from-top-2 duration-300">
+                    <div className="flex items-center gap-2">
+                      <Bot className="text-brand-primary animate-pulse" size={18} />
+                      <span className="text-xs font-bold">
+                        Currently filtered to show only post <strong>{trackIdFilter}</strong>.
+                      </span>
+                    </div>
+                    <button
+                      onClick={() => navigate(`/review/${activeAgentId}`)}
+                      className="text-brand-primary hover:text-emerald-700 text-xs font-black uppercase tracking-widest cursor-pointer ml-4"
+                    >
+                      Clear Filter
+                    </button>
+                  </div>
+                )}
+
+                {error && (
+                  <div className="p-6 bg-red-50 border border-red-100 rounded-3xl flex items-start gap-4">
+                    <AlertCircle className="text-red-500 shrink-0 mt-1" size={20} />
+                    <div>
+                      <h3 className="font-bold text-red-900 text-sm">Synchronization Error</h3>
+                      <p className="text-red-700 text-xs mt-1">{error}</p>
+                    </div>
+                  </div>
+                )}
+
+                {loading ? (
+                  <div className="py-32 text-center bg-white">
+                    <div className="inline-block animate-spin text-brand-primary mb-6">
+                      <Loader2 size={48} />
+                    </div>
+                    <p className="text-slate-400 font-bold uppercase tracking-widest text-xs">Scanning Frequencies...</p>
+                  </div>
+                ) : filteredPosts.length === 0 ? (
+                  <div className="py-32 bg-white  text-center space-y-6 animate-in fade-in zoom-in-95 duration-500">
+                    <div className="w-20 h-20 bg-slate-50 rounded-full flex items-center justify-center mx-auto text-slate-200">
+                      <CheckCircle2 size={40} />
+                    </div>
+                    <div>
+                      <p className="text-slate-900 font-black uppercase tracking-widest text-base">All Clear</p>
+                      <p className="text-slate-400 text-sm font-medium"></p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-6">
+                    <div className="flex items-center justify-between text-[10px] font-black text-slate-400 uppercase tracking-widest px-2 w-full">
+                      <div className="flex items-center gap-2">
+                        <LayoutGrid size={14} /> {filteredPosts.length} matches in {activeAgent.label}
+                      </div>
+                    </div>
+                    <div className="grid gap-6">
+                      {filteredPosts.map(post => (
+                        <PostCard
+                          key={post.id}
+                          post={post}
+                          onApprove={handleApprove}
+                          onDelete={handleDelete}
+                          onEdit={(p) => setEditingPost(p)}
+                          onMoveToPending={handleMoveToPending}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </main>
+          </>
+        )}
       </div >
 
       {/* Modals */}
