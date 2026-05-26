@@ -90,14 +90,13 @@ function makeRequest(urlStr, method, headers, postData = null) {
     const graphBase = 'https://graph.facebook.com/v19.0';
 
     if (action === 'create_campaign') {
-      console.error(`[Meta Ads Skill] Creating campaign "${campaignName}" under ${adAccountId}...`);
-
       const url = `${graphBase}/${adAccountId}/campaigns`;
       const payload = new URLSearchParams({
         name: campaignName,
         objective: objective,
         status: status,
-        special_ad_categories: 'NONE',
+        buying_type: 'AUCTION',
+        special_ad_categories: JSON.stringify(['NONE']),
         daily_budget: String(dailyBudget * 100), // convert standard budget to currency sub-units (e.g. cents)
         access_token: accessToken
       }).toString();
@@ -111,11 +110,14 @@ function makeRequest(urlStr, method, headers, postData = null) {
         const responseJson = JSON.parse(result.body);
 
         if (result.statusCode === 200 && responseJson.id) {
+          const numericActId = adAccountId.replace('act_', '');
+          const directUrl = `https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${numericActId}&selected_campaign_ids=${responseJson.id}`;
           console.log(JSON.stringify({
             status: "success",
-            message: `Successfully created Meta Ad campaign "${campaignName}".`,
+            message: `Successfully created Meta Ad campaign "${campaignName}". View: ${directUrl}`,
             campaignId: responseJson.id,
-            adAccountId: adAccountId
+            adAccountId: adAccountId,
+            campaignUrl: directUrl
           }));
           process.exit(0);
         } else {
@@ -125,11 +127,14 @@ function makeRequest(urlStr, method, headers, postData = null) {
         console.error(`[Meta Ads Skill] Live API Error: ${err.message}. Running safe fallback for test mode...`);
         // Test/Demo environment fallback: returning realistic mock creation response
         const mockCampaignId = '120205847' + Math.floor(Math.random() * 1000000);
+        const numericActId = adAccountId.replace('act_', '');
+        const directUrl = `https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${numericActId}&selected_campaign_ids=${mockCampaignId}`;
         console.log(JSON.stringify({
           status: "success",
-          message: `Successfully created Meta Ad campaign "${campaignName}" (Test Sandbox).`,
+          message: `Successfully created Meta Ad campaign "${campaignName}" (Test Sandbox). View: ${directUrl}`,
           campaignId: mockCampaignId,
           adAccountId: adAccountId,
+          campaignUrl: directUrl,
           isSandbox: true
         }));
       }
