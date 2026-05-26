@@ -46,6 +46,7 @@ const adminItems = [
   { icon: Globe, label: 'Global Variables', path: '/global-vars' },
   { icon: Grid, label: 'Categories', path: '/categories' },
   { icon: Package, label: 'Packages', path: '/packages' },
+  { icon: ShieldCheck, label: 'Auth Providers', path: '/settings#auth-providers' },
 ];
 
 const bottomItems = [
@@ -157,41 +158,51 @@ export default function DashboardLayout() {
             <div className="py-4">
               {isSidebarOpen && <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold px-3 mb-2">Administration</p>}
               <div className="h-px bg-slate-100 mx-3 mb-3" />
-              {adminItems.map((item) => (
-                <NavLink
-                  key={item.path}
-                  to={item.path}
-                  className={({ isActive }) => cn(
-                    "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors font-medium text-sm",
-                    isActive
-                      ? "bg-brand-primary/10 text-brand-primary"
-                      : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
-                  )}
-                >
-                  <item.icon size={20} />
-                  {isSidebarOpen && <span>{item.label}</span>}
-                </NavLink>
-              ))}
+              {adminItems.map((item) => {
+                const isActive = item.path.includes('#')
+                  ? location.pathname + location.hash === item.path
+                  : location.pathname === item.path && !location.hash;
+                return (
+                  <NavLink
+                    key={item.path}
+                    to={item.path}
+                    className={cn(
+                      "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors font-medium text-sm",
+                      isActive
+                        ? "bg-brand-primary/10 text-brand-primary"
+                        : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+                    )}
+                  >
+                    <item.icon size={20} />
+                    {isSidebarOpen && <span>{item.label}</span>}
+                  </NavLink>
+                );
+              })}
             </div>
           )}
         </nav>
 
         <div className="p-4 border-t border-slate-100 space-y-1">
-          {bottomItems.map((item) => (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              className={({ isActive }) => cn(
-                "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors font-medium text-sm",
-                isActive
-                  ? "bg-slate-900 text-white shadow-lg"
-                  : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
-              )}
-            >
-              <item.icon size={20} />
-              {isSidebarOpen && <span>{item.label}</span>}
-            </NavLink>
-          ))}
+          {bottomItems.map((item) => {
+            const isActive = item.path === '/settings'
+              ? location.pathname === '/settings' && location.hash !== '#auth-providers'
+              : location.pathname === item.path;
+            return (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                className={cn(
+                  "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors font-medium text-sm",
+                  isActive
+                    ? "bg-slate-900 text-white shadow-lg"
+                    : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+                )}
+              >
+                <item.icon size={20} />
+                {isSidebarOpen && <span>{item.label}</span>}
+              </NavLink>
+            );
+          })}
 
         </div>
       </aside>
