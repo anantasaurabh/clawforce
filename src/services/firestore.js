@@ -268,7 +268,8 @@ export const configService = {
       companyId: data?.companyId || userId, // Use userId as default companyId
       targetFacebookPage: data?.targetFacebookPage || '',
       targetInstagramPage: data?.targetInstagramPage || '',
-      targetLinkedInPage: data?.targetLinkedInPage || ''
+      targetLinkedInPage: data?.targetLinkedInPage || '',
+      targetMetaAdAccount: data?.targetMetaAdAccount || ''
     };
   },
 
@@ -279,6 +280,7 @@ export const configService = {
       updatedAt: serverTimestamp()
     }, { merge: true });
   }
+
 };
 
 /**

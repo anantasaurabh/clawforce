@@ -185,7 +185,8 @@ function MyCompany({ currentUser }) {
     globalReviewToken: '',
     targetFacebookPage: '',
     targetInstagramPage: '',
-    targetLinkedInPage: ''
+    targetLinkedInPage: '',
+    targetMetaAdAccount: ''
   });
   const [userAuths, setUserAuths] = useState({});
   const [loading, setLoading] = useState(true);
@@ -234,6 +235,16 @@ function MyCompany({ currentUser }) {
     return pages;
   };
 
+  const getAuthorizedMetaAdAccounts = () => {
+    const creds = userAuths['meta_ad_automation']?.credentials || {};
+    if (!creds.META_AD_AUTOMATION_ACCOUNT_LIST) return [];
+    try {
+      return JSON.parse(creds.META_AD_AUTOMATION_ACCOUNT_LIST);
+    } catch (e) {
+      return [];
+    }
+  };
+
   const renderChannelInput = (label, stateKey, placeholder, providerKey, desc) => {
     const value = companyData[stateKey] || '';
     const selectedParts = value.split(',').map(p => p.trim()).filter(Boolean);
@@ -247,6 +258,8 @@ function MyCompany({ currentUser }) {
       authorizedList = getAuthorizedInstagramPages();
     } else if (providerKey === 'linkedin_social') {
       authorizedList = getAuthorizedLinkedInPages();
+    } else if (providerKey === 'meta_ad_automation') {
+      authorizedList = getAuthorizedMetaAdAccounts();
     }
 
     // Match selected parts to authorized items
@@ -587,7 +600,8 @@ function MyCompany({ currentUser }) {
           globalReviewToken: data.globalReviewToken || prev.globalReviewToken,
           targetFacebookPage: data.targetFacebookPage || prev.targetFacebookPage || '',
           targetInstagramPage: data.targetInstagramPage || prev.targetInstagramPage || '',
-          targetLinkedInPage: data.targetLinkedInPage || prev.targetLinkedInPage || ''
+          targetLinkedInPage: data.targetLinkedInPage || prev.targetLinkedInPage || '',
+          targetMetaAdAccount: data.targetMetaAdAccount || prev.targetMetaAdAccount || ''
         }));
 
         // If the field we are building has content now, stop the loading state
@@ -661,7 +675,8 @@ function MyCompany({ currentUser }) {
         await configService.updateCompanyInfo(currentUser.uid, {
           targetFacebookPage: companyData.targetFacebookPage || '',
           targetInstagramPage: companyData.targetInstagramPage || '',
-          targetLinkedInPage: companyData.targetLinkedInPage || ''
+          targetLinkedInPage: companyData.targetLinkedInPage || '',
+          targetMetaAdAccount: companyData.targetMetaAdAccount || ''
         });
       } else if (field === 'visuals') {
         await configService.updateCompanyInfo(currentUser.uid, {
@@ -899,6 +914,17 @@ function MyCompany({ currentUser }) {
                   'Enter LinkedIn Page Name, Personal Name, or Organization URN (e.g. urn:li:organization:12345)',
                   'linkedin_social',
                   'Verify LinkedIn organization page or personal profile.'
+                )}
+
+                <div className="h-px bg-slate-100" />
+
+                {/* Meta Ad Automation Input Area */}
+                {renderChannelInput(
+                  'Meta Ad Account',
+                  'targetMetaAdAccount',
+                  'Enter Meta Ad Account ID or Name (e.g. act_12345678 or "My Ad Account")',
+                  'meta_ad_automation',
+                  'Verify target Meta Ad Account where campaigns should be managed.'
                 )}
 
               </div>
