@@ -264,6 +264,7 @@ export const configService = {
       icp: data?.icp || '',
       brandInfo: data?.brandInfo || '',
       imageGuidelines: data?.imageGuidelines || '',
+      logoUrl: data?.logoUrl || '',
       companyId: data?.companyId || userId, // Use userId as default companyId
       targetFacebookPage: data?.targetFacebookPage || '',
       targetInstagramPage: data?.targetInstagramPage || '',

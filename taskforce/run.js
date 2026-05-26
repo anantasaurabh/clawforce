@@ -29,6 +29,13 @@ const agentConfig = fs.existsSync(agentConfigPath)
   ? JSON.parse(fs.readFileSync(agentConfigPath, 'utf8'))
   : {};
 
+if (agentConfig.imageGenerationModel) {
+  process.env.IMAGE_GENERATOR_MODEL = agentConfig.imageGenerationModel;
+}
+if (agentConfig.imageGenerationProvider) {
+  process.env.IMAGE_GENERATOR_PROVIDER = agentConfig.imageGenerationProvider;
+}
+
 const soulPath = path.join(agentDir, 'soul.md');
 if (!fs.existsSync(soulPath)) {
   console.log(JSON.stringify({ status: "error", message: `SOUL.md not found for agent: ${agentId}` }));
@@ -43,6 +50,57 @@ soul = soul.replace(/\${process\.env\.([a-zA-Z0-9_]+)}/g, (_, key) => {
 soul = soul.replace(/\${([a-zA-Z0-9_]+)}/g, (_, key) => {
   return process.env[key] !== undefined ? process.env[key] : '';
 });
+
+// Fetch and inject resolved brand guidelines, visual style, and target audience (ICP)
+const backendUrl = process.env.CLAWFORCE_BACKEND_URL;
+const companyId = process.env.COMPANY_ID;
+const token = process.env.TOKEN;
+
+if (backendUrl && companyId) {
+  try {
+    const tokenParam = token ? `?token=${token}` : '';
+    console.error(`[run.js] Pre-fetching brand, visuals, and ICP context for company ${companyId}...`);
+    
+    // Fetch Visual Style
+    const visualsRes = await fetch(`${backendUrl.replace(/\/$/, '')}/visuals/${companyId}${tokenParam}`).catch(() => null);
+    let visualsText = '';
+    if (visualsRes && visualsRes.ok) {
+      const data = await visualsRes.json().catch(() => null);
+      if (data && data.imageGuidelines) visualsText = data.imageGuidelines;
+    }
+
+    // Fetch Brand Voice
+    const brandRes = await fetch(`${backendUrl.replace(/\/$/, '')}/brand/${companyId}${tokenParam}`).catch(() => null);
+    let brandText = '';
+    if (brandRes && brandRes.ok) {
+      const data = await brandRes.json().catch(() => null);
+      if (data && data.brandInfo) brandText = data.brandInfo;
+    }
+
+    // Fetch Target Audience (ICP)
+    const icpRes = await fetch(`${backendUrl.replace(/\/$/, '')}/icp/${companyId}${tokenParam}`).catch(() => null);
+    let icpText = '';
+    if (icpRes && icpRes.ok) {
+      const data = await icpRes.json().catch(() => null);
+      if (data && data.icp) icpText = data.icp;
+    }
+
+    let resolvedContext = '\n\n## Injected Brand, Visual, & Target Audience Context\n';
+    if (visualsText) {
+      resolvedContext += `### Injected Brand Visual Style Guidelines\n${visualsText}\n\n`;
+    }
+    if (brandText) {
+      resolvedContext += `### Injected Brand Voice Guidelines\n${brandText}\n\n`;
+    }
+    if (icpText) {
+      resolvedContext += `### Injected Target Audience (ICP) Guidelines\n${icpText}\n\n`;
+    }
+    soul += resolvedContext;
+    console.error(`[run.js] Context successfully injected into agent system prompt!`);
+  } catch (err) {
+    console.error(`[Warning] Failed to resolve brand context: ${err.message}`);
+  }
+}
 
 // Dynamic Environment Context Injection (ensures the LLM has exact values for scheduling/targets)
 const environmentContextKeys = [

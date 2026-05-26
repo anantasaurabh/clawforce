@@ -1097,7 +1097,10 @@ app.get('/visuals/:companyId', async (req, res) => {
   try {
     const data = await verifyConfigAccess(companyId, token);
     if (!data) return res.status(401).send('Unauthorized: Invalid companyId or token');
-    res.json({ imageGuidelines: data.imageGuidelines || 'No visual guidelines generated yet.' });
+    res.json({ 
+      imageGuidelines: data.imageGuidelines || 'No visual guidelines generated yet.',
+      logoUrl: data.logoUrl || ''
+    });
   } catch (err) {
     console.error('[GetVisuals] Failure:', err.message);
     res.status(500).json({ error: err.message });
@@ -1128,7 +1131,7 @@ app.post('/api/user/update-config-by-task', async (req, res) => {
     return res.status(400).json({ error: 'Missing taskId, field, or content' });
   }
 
-  const allowedFields = ['icp', 'brandInfo', 'imageGuidelines', 'companyInfo'];
+  const allowedFields = ['icp', 'brandInfo', 'imageGuidelines', 'companyInfo', 'logoUrl'];
   if (!allowedFields.includes(field)) {
     return res.status(400).json({ error: `Field '${field}' is not allowed for update.` });
   }

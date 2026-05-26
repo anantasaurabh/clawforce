@@ -40,10 +40,15 @@ export async function callLLM(providerId, payload) {
     headers['X-Title'] = 'Clawforce Taskforce';
   }
 
+  const finalPayload = { ...payload };
+  if (providerId === 'google' && typeof finalPayload.model === 'string' && finalPayload.model.startsWith('google/')) {
+    finalPayload.model = finalPayload.model.replace(/^google\//i, '');
+  }
+
   const response = await fetch(url, {
     method: 'POST',
     headers: headers,
-    body: JSON.stringify(payload)
+    body: JSON.stringify(finalPayload)
   });
 
   if (!response.ok) {

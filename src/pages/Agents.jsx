@@ -487,6 +487,11 @@ export default function Agents() {
                   )}>
                     {agent.tier}
                   </span>
+                  {agent.releaseStatus && (
+                    <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border bg-rose-50 text-rose-700 border-rose-100">
+                      {agent.releaseStatus}
+                    </span>
+                  )}
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{cat?.label || agent.category}</span>
                 </div>
                 <h3 className="text-2xl font-black text-slate-900 mb-3">{agent.name}</h3>
@@ -544,7 +549,8 @@ function AgentModal({ agent, categories, authApps, authGroups, onClose, onSucces
     instructions: agent?.instructions || '',
     requiredAuths: Array.isArray(agent?.requiredAuths) ? agent.requiredAuths : [],
     customActions: Array.isArray(agent?.customActions) ? agent.customActions : [],
-    configFields: Array.isArray(agent?.configFields) ? agent.configFields : []
+    configFields: Array.isArray(agent?.configFields) ? agent.configFields : [],
+    releaseStatus: agent?.releaseStatus || ''
   });
   const [imagePreview, setImagePreview] = useState(agent?.imageUrl || '');
   const fileInputRef = React.useRef(null);
@@ -817,6 +823,19 @@ function AgentModal({ agent, categories, authApps, authGroups, onClose, onSucces
                   onChange={(e) => {
                       const val = e.target.value;
                       setFormData(prev => ({ ...prev, description: val }));
+                  }}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">Release Status / Coming Soon Label (Optional)</label>
+                <input
+                  placeholder="e.g. Coming Soon, Releasing this Friday, Releasing Summer '26 (Leave empty if live)"
+                  value={formData.releaseStatus || ''}
+                  className="w-full border-b border-slate-100 py-2 focus:outline-none focus:border-emerald-600 transition-colors font-medium text-slate-700 text-sm"
+                  onChange={(e) => {
+                      const val = e.target.value;
+                      setFormData(prev => ({ ...prev, releaseStatus: val }));
                   }}
                 />
               </div>

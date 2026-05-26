@@ -207,7 +207,9 @@ export default function Taskforce() {
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-8">
         {filteredAgents.map((agent, index) => {
           const config = userConfigs[agent.id];
-          const accessible = isAgentAccessible(agent);
+          const isSuperAdmin = userProfile?.role === 'admin' || (currentUser?.email && (import.meta.env.VITE_ADMIN_EMAIL || '').toLowerCase().split(',').map(e => e.trim()).includes(currentUser.email.toLowerCase()));
+          const isComingSoon = !!agent.releaseStatus;
+          const accessible = isAgentAccessible(agent) && (!isComingSoon || isSuperAdmin);
           const stats = getAgentStats(agent.id);
           const cat = categories.find(c => c.id === agent.category);
 
@@ -220,10 +222,17 @@ export default function Taskforce() {
                 accessible ? "cursor-pointer hover:border-brand-primary/20" : "opacity-80"
               )}
             >
-              {!accessible && (
+              {!accessible && !isComingSoon && (
                 <div className="absolute top-0 right-0 w-24 h-24 overflow-hidden rounded-tr-2xl z-30">
                   <div className="absolute top-3 right-[-30px] w-32 py-2 bg-amber-700 text-white text-[10px] font-black uppercase tracking-[0.2em] text-center rotate-45 shadow-lg">
                     Upgrade
+                  </div>
+                </div>
+              )}
+              {!accessible && isComingSoon && (
+                <div className="absolute top-0 right-0 w-32 h-32 overflow-hidden rounded-tr-2xl z-30">
+                  <div className="absolute top-5 right-[-40px] w-48 py-1.5 bg-rose-600 text-white text-[9px] font-black uppercase tracking-[0.15em] text-center rotate-45 shadow-lg">
+                    {agent.releaseStatus}
                   </div>
                 </div>
               )}
@@ -234,12 +243,22 @@ export default function Taskforce() {
 
 
               <div className="p-8 pt-12 flex flex-col items-center text-center flex-1 relative">
-                {/* Restricted Overlay (Locked) */}
+                {/* Restricted Overlay (Locked / Coming Soon) */}
                 {!accessible && (
-                  <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-900/20 backdrop-blur-[2px]">
-                    <div className="w-14 h-14 bg-amber-700 rounded-full flex items-center justify-center shadow-2xl border border-white/20 animate-in fade-in zoom-in duration-300">
-                      <Lock className="text-white" size={24} />
-                    </div>
+                  <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-900/20 backdrop-blur-[2px] p-4">
+                    {isComingSoon ? (
+                      <div className="bg-white/95 border border-rose-100 rounded-2xl p-4 shadow-2xl flex flex-col items-center gap-2 max-w-[200px] animate-in fade-in zoom-in duration-300">
+                        <div className="w-10 h-10 bg-rose-50 text-rose-600 rounded-full flex items-center justify-center">
+                          <Bot size={20} />
+                        </div>
+                        <span className="text-[10px] font-black uppercase tracking-widest text-rose-700 text-center">Coming Soon</span>
+                        <span className="text-[11px] font-bold text-slate-600 text-center leading-snug">{agent.releaseStatus}</span>
+                      </div>
+                    ) : (
+                      <div className="w-14 h-14 bg-amber-700 rounded-full flex items-center justify-center shadow-2xl border border-white/20 animate-in fade-in zoom-in duration-300">
+                        <Lock className="text-white" size={24} />
+                      </div>
+                    )}
                   </div>
                 )}
 

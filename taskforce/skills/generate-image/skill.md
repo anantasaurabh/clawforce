@@ -16,6 +16,7 @@ This tool uses cutting-edge generative AI models (Google Imagen 3 or OpenAI DALL
 
 - **prompt** (string, required): Detailed text description of the image to generate, including subjects, style, colors, composition, and mood.
 - **aspectRatio** (string, optional): The aspect ratio of the image. Supported values are "1:1", "16:9", "9:16", "4:3", "3:4". Defaults to "1:1".
+- **model** (string, optional): The specific image generation model to use. Pass "google/imagen-4.0-generate-001" or "google/imagen-3.0-generate-002" to force Google's Imagen.
 
 ## Required Environment Variables (Injected from GlobalVars)
 

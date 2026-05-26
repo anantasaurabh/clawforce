@@ -1,5 +1,9 @@
 {
   "name": "Image Creator & CDN Manager",
+  "provider": "openrouter",
+  "model": "openai/gpt-oss-120b:free",
+  "imageGenerationProvider": "google",
+  "imageGenerationModel": "google/imagen-4.0-generate-001",
   "skills": [
     "generate-image",
     "upload-image-to-cdn"

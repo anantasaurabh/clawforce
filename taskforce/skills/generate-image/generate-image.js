@@ -59,14 +59,60 @@ if (!rawInput || !rawInput.trim()) {
       process.exit(1);
     }
 
+    // Retrieve visuals configuration (Logo URL & Image Guidelines)
+    let logoUrl = '';
+    let imageGuidelines = '';
+    const backendUrl = env.CLAWFORCE_BACKEND_URL || process.env.CLAWFORCE_BACKEND_URL || 'https://dev-backend-clawforce.altovation.in';
+    const companyId = env.COMPANY_ID || process.env.COMPANY_ID;
+    const token = env.TOKEN || process.env.TOKEN;
+
+    if (companyId) {
+      try {
+        console.error(`[generate-image] Fetching visuals configuration for company ${companyId}...`);
+        const tokenParam = token ? `?token=${token}` : '';
+        const url = `${backendUrl.replace(/\/$/, '')}/visuals/${companyId}${tokenParam}`;
+        const res = await fetch(url);
+        if (res.ok) {
+          const configData = await res.json();
+          if (configData) {
+            if (configData.logoUrl) {
+              logoUrl = configData.logoUrl;
+              console.error(`[generate-image] Found brand logo: ${logoUrl}`);
+            }
+            if (configData.imageGuidelines) {
+              imageGuidelines = configData.imageGuidelines;
+              console.error(`[generate-image] Found brand image guidelines: ${imageGuidelines}`);
+            }
+          }
+        } else {
+          console.error(`[generate-image] Visuals endpoint returned status ${res.status}`);
+        }
+      } catch (err) {
+        console.error(`[generate-image] Failed to fetch visuals config: ${err.message}`);
+      }
+    }
+
+    // Blend prompt with visual style guidelines
+    let finalPrompt = prompt;
+    if (imageGuidelines && imageGuidelines.trim()) {
+      console.error(`[generate-image] Merging visual style guidelines into prompt...`);
+      finalPrompt = `${prompt}\n\n[Follow these visual style and brand identity guidelines: ${imageGuidelines}]`;
+    }
+
     // Determine credentials and model endpoint
     const openaiApiKey = env.OPENAI_API_KEY || process.env.OPENAI_API_KEY;
     const geminiApiKey = env.GEMINI_API_KEY || process.env.GEMINI_API_KEY;
+    const model = (params.model || env.IMAGE_GENERATOR_MODEL || '').toLowerCase();
+    const provider = (params.provider || env.IMAGE_GENERATOR_PROVIDER || '').toLowerCase();
 
     let base64Image = '';
     let mimeType = 'image/png';
 
-    if (openaiApiKey && openaiApiKey.trim()) {
+    // Force provider based on explicit parameter or fallback to model name detection
+    const forceGoogle = provider === 'google' || (!provider && (model.includes('imagen') || model.includes('google')));
+    const forceOpenAI = provider === 'openai' || (!provider && (model.includes('dall-e') || model.includes('openai')));
+
+    if (openaiApiKey && openaiApiKey.trim() && forceOpenAI) {
       // Use DALL-E 3
       // Map standard ratios to DALL-E 3 dimensions
       let dallESize = '1024x1024';
@@ -76,6 +122,7 @@ if (!rawInput || !rawInput.trim()) {
         dallESize = '1024x1792';
       }
 
+      console.error(`[generate-image] Invoking OpenAI DALL-E 3...`);
       const response = await fetch('https://api.openai.com/v1/images/generations', {
         method: 'POST',
         headers: {
@@ -84,7 +131,7 @@ if (!rawInput || !rawInput.trim()) {
         },
         body: JSON.stringify({
           model: 'dall-e-3',
-          prompt: prompt,
+          prompt: finalPrompt,
           n: 1,
           size: dallESize,
           response_format: 'b64_json'
@@ -103,44 +150,120 @@ if (!rawInput || !rawInput.trim()) {
 
       base64Image = resJson.data[0].b64_json;
     } else if (geminiApiKey && geminiApiKey.trim()) {
-      // Use Gemini Imagen 4
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/imagen-4.0-generate-001:predict`;
-      
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'x-goog-api-key': geminiApiKey,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          instances: [
-            {
-              prompt: prompt
+      // Use Gemini Imagen or Nano Banana Series
+      let imagenModel = 'imagen-4.0-generate-001'; // Default fallback
+      if (model) {
+        imagenModel = model.replace(/^google\//i, '').trim();
+      }
+
+      const isGeminiModel = imagenModel.startsWith('gemini-');
+      if (isGeminiModel) {
+        // Use Gemini generateContent API (e.g. Nano Banana / Nano Banana Pro / Nano Banana 2)
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${imagenModel}:generateContent`;
+        console.error(`[generate-image] Invoking Gemini generateContent (${imagenModel})...`);
+        const response = await fetch(`${url}?key=${geminiApiKey}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  {
+                    text: `${finalPrompt} (Aspect Ratio: ${aspectRatio})`
+                  }
+                ]
+              }
+            ]
+          })
+        });
+
+        if (!response.ok) {
+          const errorText = await response.text();
+          throw new Error(`Gemini generateContent API error (${response.status}): ${errorText}`);
+        }
+
+        const resJson = await response.json();
+        const part = resJson.candidates?.[0]?.content?.parts?.[0];
+        if (!part || !part.inlineData || !part.inlineData.data) {
+          throw new Error('Malformed Gemini generateContent API response: missing inlineData image bytes.');
+        }
+
+        base64Image = part.inlineData.data;
+        mimeType = part.inlineData.mimeType || 'image/png';
+      } else {
+        // Standard Imagen predict API
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${imagenModel}:predict`;
+        console.error(`[generate-image] Invoking Google Imagen (${imagenModel})...`);
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'x-goog-api-key': geminiApiKey,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            instances: [
+              {
+                prompt: finalPrompt
+              }
+            ],
+            parameters: {
+              sampleCount: 1,
+              aspectRatio: aspectRatio,
+              outputMimeType: 'image/png'
             }
-          ],
-          parameters: {
-            sampleCount: 1,
-            aspectRatio: aspectRatio,
-            outputMimeType: 'image/png'
-          }
-        })
-      });
+          })
+        });
 
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`Gemini Imagen 4 API error (${response.status}): ${errorText}`);
+        if (!response.ok) {
+          const errorText = await response.text();
+          throw new Error(`Gemini Imagen API error (${response.status}): ${errorText}`);
+        }
+
+        const resJson = await response.json();
+        if (!resJson.predictions || !resJson.predictions[0] || !resJson.predictions[0].bytesBase64Encoded) {
+          throw new Error('Malformed Gemini Imagen API response: missing bytesBase64Encoded.');
+        }
+
+        base64Image = resJson.predictions[0].bytesBase64Encoded;
+        mimeType = resJson.predictions[0].mimeType || 'image/png';
       }
-
-      const resJson = await response.json();
-      if (!resJson.predictions || !resJson.predictions[0] || !resJson.predictions[0].bytesBase64Encoded) {
-        throw new Error('Malformed Gemini Imagen 4 API response: missing bytesBase64Encoded.');
-      }
-
-      base64Image = resJson.predictions[0].bytesBase64Encoded;
-      mimeType = resJson.predictions[0].mimeType || 'image/png';
     } else {
       console.log(JSON.stringify({ status: "error", message: "No active API key (GEMINI_API_KEY or OPENAI_API_KEY) found in context." }));
       process.exit(1);
+    }
+
+    let buffer = Buffer.from(base64Image, 'base64');
+
+    if (logoUrl) {
+      try {
+        console.error(`[generate-image] Applying brand logo watermark...`);
+        const { Jimp } = await import('jimp');
+
+        const mainImage = await Jimp.read(buffer);
+        const logoImage = await Jimp.read(logoUrl);
+
+        // Calculate size for the watermark (e.g. 15% of the main image width)
+        const targetWidth = Math.max(20, Math.round(mainImage.width * 0.15));
+        logoImage.resize({ w: targetWidth });
+
+        // Position at bottom-right corner with 5% padding
+        const padding = Math.max(10, Math.round(mainImage.width * 0.05));
+        const x = mainImage.width - logoImage.width - padding;
+        const y = mainImage.height - logoImage.height - padding;
+
+        // Apply watermark with subtle opacity
+        logoImage.opacity(0.6);
+        mainImage.composite(logoImage, x, y);
+
+        // Get the new buffer
+        const finalMime = mimeType === 'image/jpeg' || mimeType === 'image/jpg' ? 'image/jpeg' : 'image/png';
+        buffer = await mainImage.getBuffer(finalMime);
+        console.error(`[generate-image] Watermark successfully composited!`);
+      } catch (err) {
+        console.error(`[generate-image] Failed to apply watermark, proceeding with original generated image: ${err.message}`);
+      }
     }
 
     // Save image to sandbox
@@ -149,7 +272,6 @@ if (!rawInput || !rawInput.trim()) {
     const outputFilePath = path.join(resolvedTempDir, filename);
 
     // Write binary buffer
-    const buffer = Buffer.from(base64Image, 'base64');
     fs.writeFileSync(outputFilePath, buffer);
 
     console.log(JSON.stringify({

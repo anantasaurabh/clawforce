@@ -91,9 +91,9 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
   const handleApproveWithSave = async () => {
     setIsUpdating(true);
     try {
-      const updatedData = { 
+      const updatedData = {
         plan_doc: planContent,
-        status: 'Approved' 
+        status: 'Approved'
       };
       await missionService.updateMission(mission.id, updatedData);
       onUpdate({ ...mission, ...updatedData });
@@ -109,8 +109,8 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
     if (!logs.length) return;
 
     const logText = logs.map(log => {
-      const timestamp = log.timestamp?.seconds 
-        ? `[${new Date(log.timestamp.seconds * 1000).toLocaleTimeString([], { hour12: false })}] ` 
+      const timestamp = log.timestamp?.seconds
+        ? `[${new Date(log.timestamp.seconds * 1000).toLocaleTimeString([], { hour12: false })}] `
         : '';
       return `${timestamp}${log.content}`;
     }).join('\n');
@@ -123,7 +123,7 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
 
   useEffect(() => {
     if (!mission?.id) return;
-    
+
     const unsubscribe = missionService.subscribeMissionLogs(mission.id, (newLogs) => {
       setLogs(newLogs);
     });
@@ -153,7 +153,7 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
   const handleRestart = async () => {
     setIsUpdating(true);
     try {
-      const updatedData = { 
+      const updatedData = {
         status: 'Planning',
         plan_doc: null,
         error: null,
@@ -249,11 +249,11 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
             <h2 className="font-bold text-xl text-slate-900">{mission.title}</h2>
             <span className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider ${getStatusColor(mission.status)}`}>
               {mission.status === 'Planning' ? 'Planning (Plan Mode)' :
-               mission.status === 'Assigning' ? 'Assigning (Task Mode)' :
-               mission.status}
+                mission.status === 'Assigning' ? 'Assigning (Task Mode)' :
+                  mission.status}
             </span>
             {isFailed && (
-              <button 
+              <button
                 onClick={handleRestart}
                 disabled={isUpdating}
                 className="px-2 py-1 bg-rose-50 text-rose-600 border border-rose-200 rounded hover:bg-rose-100 text-[10px] font-bold uppercase tracking-wider transition-colors flex items-center gap-1 disabled:opacity-50"
@@ -262,7 +262,7 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
               </button>
             )}
             {isCompleted && (
-              <button 
+              <button
                 onClick={handleRestart}
                 disabled={isUpdating}
                 className="px-2 py-1 bg-emerald-50 text-emerald-600 border border-emerald-200 rounded hover:bg-emerald-100 text-[10px] font-bold uppercase tracking-wider transition-colors flex items-center gap-1 disabled:opacity-50"
@@ -277,8 +277,8 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <button 
-            onClick={() => setShowDeleteModal(true)} 
+          <button
+            onClick={() => setShowDeleteModal(true)}
             className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
             title="Delete Mission"
           >
@@ -292,25 +292,25 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
 
       {/* Tabs */}
       <div className="flex items-center px-6 border-b border-slate-100">
-        <button 
+        <button
           onClick={() => setActiveTab('analytics')}
           className={`flex items-center gap-2 py-4 px-2 border-b-2 text-sm font-medium transition-colors ${activeTab === 'analytics' ? 'border-brand-primary text-brand-primary' : 'border-transparent text-slate-500 hover:text-slate-700'}`}
         >
           <Activity size={16} /> Analytics
         </button>
-        <button 
+        <button
           onClick={() => setActiveTab('plan')}
           className={`flex items-center gap-2 py-4 px-4 border-b-2 text-sm font-medium transition-colors ${activeTab === 'plan' ? 'border-brand-primary text-brand-primary' : 'border-transparent text-slate-500 hover:text-slate-700'}`}
         >
           <FileText size={16} /> Strategic Plan
         </button>
-        <button 
+        <button
           onClick={() => setActiveTab('tasks')}
           className={`flex items-center gap-2 py-4 px-2 border-b-2 text-sm font-medium transition-colors ${activeTab === 'tasks' ? 'border-brand-primary text-brand-primary' : 'border-transparent text-slate-500 hover:text-slate-700'}`}
         >
           <List size={16} /> Task Tree
         </button>
-        <button 
+        <button
           onClick={() => setActiveTab('logs')}
           className={`flex items-center gap-2 py-4 px-4 border-b-2 text-sm font-medium transition-colors ${activeTab === 'logs' ? 'border-brand-primary text-brand-primary' : 'border-transparent text-slate-500 hover:text-slate-700'}`}
         >
@@ -381,16 +381,16 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
                   <div className="text-slate-700">
                     <ReactMarkdown
                       components={{
-                        h1: ({node, ...props}) => <h1 className="text-2xl font-extrabold text-slate-900 mt-2 mb-6 pb-3 border-b border-slate-200/80 tracking-tight" {...props} />,
-                        h2: ({node, ...props}) => <h2 className="text-lg font-bold text-slate-900 mt-8 mb-4 tracking-tight" {...props} />,
-                        h3: ({node, ...props}) => <h3 className="text-base font-bold text-slate-800 mt-6 mb-3" {...props} />,
-                        p: ({node, ...props}) => <p className="text-slate-600 text-sm leading-relaxed mb-4" {...props} />,
-                        ul: ({node, ...props}) => <ul className="list-disc pl-5 space-y-2 mb-5 text-slate-600 text-sm" {...props} />,
-                        ol: ({node, ...props}) => <ol className="list-decimal pl-5 space-y-2 mb-5 text-slate-600 text-sm" {...props} />,
-                        li: ({node, ...props}) => <li className="leading-relaxed pl-1" {...props} />,
-                        strong: ({node, ...props}) => <strong className="font-bold text-slate-900" {...props} />,
-                        hr: ({node, ...props}) => <hr className="my-8 border-slate-200" {...props} />,
-                        blockquote: ({node, ...props}) => <blockquote className="pl-4 border-l-4 border-slate-200 italic text-slate-500 my-4" {...props} />,
+                        h1: ({ node, ...props }) => <h1 className="text-2xl font-extrabold text-slate-900 mt-2 mb-6 pb-3 border-b border-slate-200/80" {...props} />,
+                        h2: ({ node, ...props }) => <h2 className="text-lg font-bold text-slate-900 mt-8 mb-4" {...props} />,
+                        h3: ({ node, ...props }) => <h3 className="text-base font-bold text-slate-800 mt-6 mb-3" {...props} />,
+                        p: ({ node, ...props }) => <p className="text-slate-600 text-sm leading-relaxed mb-4" {...props} />,
+                        ul: ({ node, ...props }) => <ul className="list-disc pl-5 space-y-2 mb-5 text-slate-600 text-sm" {...props} />,
+                        ol: ({ node, ...props }) => <ol className="list-decimal pl-5 space-y-2 mb-5 text-slate-600 text-sm" {...props} />,
+                        li: ({ node, ...props }) => <li className="leading-relaxed pl-1" {...props} />,
+                        strong: ({ node, ...props }) => <strong className="font-bold text-slate-900" {...props} />,
+                        hr: ({ node, ...props }) => <hr className="my-8 border-slate-200" {...props} />,
+                        blockquote: ({ node, ...props }) => <blockquote className="pl-4 border-l-4 border-slate-200 italic text-slate-500 my-4" {...props} />,
                       }}
                     >
                       {mission.plan_doc}
@@ -408,14 +408,14 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
                   <h4 className="font-bold text-slate-800 text-sm">Action Required</h4>
                   <p className="text-xs text-slate-500">Please review the strategic plan and approve to begin execution.</p>
                 </div>
-                <button 
+                <button
                   onClick={handleReject}
                   disabled={isUpdating}
                   className="px-4 py-2 border border-red-200 text-red-500 hover:bg-red-50 rounded-lg text-sm font-bold transition-colors disabled:opacity-50"
                 >
                   Reject Plan
                 </button>
-                <button 
+                <button
                   onClick={handleApproveWithSave}
                   disabled={isUpdating}
                   className="px-6 py-2 bg-brand-primary text-white hover:bg-brand-primary/90 rounded-lg text-sm font-bold flex items-center gap-2 transition-colors disabled:opacity-50 shadow-md"
@@ -453,7 +453,7 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
               <div className="relative pl-6 border-l-2 border-slate-200 space-y-8 py-2">
                 {tasks.map((task, idx) => {
                   const agentInfo = agents[task.agentId] || {};
-                  
+
                   // Status config
                   const statusConfigs = {
                     completed: { bg: 'bg-emerald-50 text-emerald-700 border-emerald-100', text: 'Completed', icon: CheckCircle2 },
@@ -469,18 +469,17 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
                   return (
                     <div key={task.id} className="relative group">
                       {/* Timeline Node Connector */}
-                      <span className={`absolute -left-[33px] top-4 w-4 h-4 rounded-full border-4 border-white shadow-sm transition-all duration-300 z-10 ${
-                        status === 'completed' ? 'bg-emerald-500 scale-110 shadow-emerald-500/20' : 
-                        status === 'in-progress' ? 'bg-amber-500 scale-125 shadow-amber-500/20 animate-ping' : 
-                        status === 'failed' ? 'bg-red-500 shadow-red-500/20' : 'bg-slate-300'
-                      }`} />
-                      
+                      <span className={`absolute -left-[33px] top-4 w-4 h-4 rounded-full border-4 border-white shadow-sm transition-all duration-300 z-10 ${status === 'completed' ? 'bg-emerald-500 scale-110 shadow-emerald-500/20' :
+                          status === 'in-progress' ? 'bg-amber-500 scale-125 shadow-amber-500/20 animate-ping' :
+                            status === 'failed' ? 'bg-red-500 shadow-red-500/20' : 'bg-slate-300'
+                        }`} />
+
                       {status === 'in-progress' && (
                         <span className="absolute -left-[33px] top-4 w-4 h-4 rounded-full border-4 border-white bg-amber-500 scale-110 shadow-sm z-10" />
                       )}
 
                       {/* Card Content */}
-                      <div 
+                      <div
                         onClick={() => setSelectedTask(task)}
                         className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md hover:border-indigo-500/40 cursor-pointer transition-all duration-300 flex items-start gap-4"
                       >
@@ -502,7 +501,7 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
                             <span className="w-1.5 h-1.5 rounded-full bg-slate-200" />
                             <span className="text-[10px] font-black text-indigo-600 uppercase tracking-widest">{agentInfo.name || task.agentId}</span>
                           </div>
-                          
+
                           <div className="space-y-1">
                             <h4 className="font-bold text-slate-900 text-sm leading-snug group-hover:text-indigo-600 transition-colors">{task.title}</h4>
                             {task.description && (
@@ -543,7 +542,7 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
                             <StatusIcon size={12} strokeWidth={2.5} />
                             {sConf.text}
                           </span>
-                          
+
                           {task.startTime && (
                             <span className="text-[9px] font-bold text-slate-400">
                               {new Date(task.startTime.seconds ? task.startTime.seconds * 1000 : task.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}

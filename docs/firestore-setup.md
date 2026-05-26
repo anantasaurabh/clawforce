@@ -23,6 +23,8 @@ This path contains shared data managed by the SuperAdmin and operational data fo
 * **Fields:**
     * `name`, `description`, `category`, `tier`, `icon`.
     * `configFields`: (array) Custom configuration schema `{ label, slug, type, hint }`.
+    * `releaseStatus`: (string) Optional. Custom coming soon or release status label (e.g., "Coming Soon", "Releasing this Friday").
+
 
 ### **1.3 `packages` Collection**
 * **Fields:** `name`, `allowedAgentIds` (array), `maxConcurrentTasks` (number).
