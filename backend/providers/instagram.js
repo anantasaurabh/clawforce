@@ -1,7 +1,7 @@
 export default {
   authUrl: 'https://www.facebook.com/v19.0/dialog/oauth',
   tokenUrl: 'https://graph.facebook.com/v19.0/oauth/access_token',
-  scopes: 'public_profile,instagram_basic,instagram_content_publish,pages_show_list',
+  scopes: 'public_profile,instagram_basic,instagram_content_publish,pages_show_list,pages_read_engagement',
   clientIdEnv: 'INSTAGRAM_CONTENT_AUTOMATION_APP_ID',
   clientSecretEnv: 'INSTAGRAM_CONTENT_AUTOMATION_SECRET',
   fieldMap: (data) => {
