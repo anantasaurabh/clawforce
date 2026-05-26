@@ -39,8 +39,8 @@ if (!rawInput || !rawInput.trim()) {
       process.exit(1);
     }
 
-    // Validate aspectRatio against allow-list
-    const validRatios = ['1:1', '16:9', '9:16', '4:3', '3:4'];
+    // Validate aspectRatio against allow-list (including Instagram's optimal 4:5 vertical portrait ratio)
+    const validRatios = ['1:1', '16:9', '9:16', '4:3', '3:4', '4:5'];
     if (!validRatios.includes(aspectRatio)) {
       aspectRatio = '1:1'; // Fail-safe fallback
     }
@@ -118,7 +118,7 @@ if (!rawInput || !rawInput.trim()) {
       let dallESize = '1024x1024';
       if (aspectRatio === '16:9' || aspectRatio === '4:3') {
         dallESize = '1792x1024';
-      } else if (aspectRatio === '9:16' || aspectRatio === '3:4') {
+      } else if (aspectRatio === '9:16' || aspectRatio === '3:4' || aspectRatio === '4:5') {
         dallESize = '1024x1792';
       }
 

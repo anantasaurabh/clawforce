@@ -40,7 +40,7 @@ Use this context to align image generation with the brand's aesthetic, tone, and
 - **Params**: `prompt` (string), `aspectRatio` (string, optional), `model` (string, optional)
 - **Usage**: Generates a high-quality, brand-consistent image using advanced AI generators. It writes the image to local workspace storage and returns the `localPath` of the generated asset.
 - **Model**: Do NOT pass this parameter. The system automatically uses the model configured in `imageGenerationModel` from the environment. Only pass this parameter if the user explicitly requests a specific model override in their prompt.
-- **Aspect Ratios**: Select an appropriate ratio (`1:1` for standard feeds, `16:9` for landscape/Twitter/LinkedIn, `9:16` for stories/shorts/Instagram reels).
+- **Aspect Ratios**: Select an appropriate ratio (`1:1` for standard feeds, `4:5` for high-quality portrait Instagram feed posts, `16:9` for landscape/Twitter/LinkedIn, `9:16` for stories/shorts/Instagram reels). **CRITICAL**: For standard Instagram feed posts, ALWAYS prefer and use the `4:5` aspect ratio.
 
 ### `upload-image-to-cdn`
 - **Params**: `localPath` (string), `postId` (string), `filename` (string, optional)
