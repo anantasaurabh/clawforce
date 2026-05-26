@@ -245,16 +245,8 @@ export default function Taskforce() {
               <div className="p-8 pt-12 flex flex-col items-center text-center flex-1 relative">
                 {/* Restricted Overlay (Locked / Coming Soon) */}
                 {!accessible && (
-                  <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-900/20 backdrop-blur-[2px] p-4">
-                    {isComingSoon ? (
-                      <div className="bg-white/95 border border-rose-100 rounded-2xl p-4 shadow-2xl flex flex-col items-center gap-2 max-w-[200px] animate-in fade-in zoom-in duration-300">
-                        <div className="w-10 h-10 bg-rose-50 text-rose-600 rounded-full flex items-center justify-center">
-                          <Bot size={20} />
-                        </div>
-                        <span className="text-[10px] font-black uppercase tracking-widest text-rose-700 text-center">Coming Soon</span>
-                        <span className="text-[11px] font-bold text-slate-600 text-center leading-snug">{agent.releaseStatus}</span>
-                      </div>
-                    ) : (
+                  <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-900/20 backdrop-blur-[2.5px] p-4">
+                    {!isComingSoon && (
                       <div className="w-14 h-14 bg-amber-700 rounded-full flex items-center justify-center shadow-2xl border border-white/20 animate-in fade-in zoom-in duration-300">
                         <Lock className="text-white" size={24} />
                       </div>
