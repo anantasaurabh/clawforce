@@ -223,7 +223,8 @@ async function processMission(missionId, mission, mode = 'create-plan') {
     plan_doc: mission.plan_doc || '',
     TARGET_FACEBOOK_PAGE: userConfig.targetFacebookPage || '',
     TARGET_INSTAGRAM_PAGE: userConfig.targetInstagramPage || '',
-    TARGET_LINKEDIN_PAGE: userConfig.targetLinkedInPage || ''
+    TARGET_LINKEDIN_PAGE: userConfig.targetLinkedInPage || '',
+    TARGET_META_AD_ACCOUNT: userConfig.targetMetaAdAccount || ''
   });
 
   let finalMessage = message;
