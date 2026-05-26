@@ -91,13 +91,46 @@ function makeRequest(urlStr, method, headers, postData = null) {
 
     if (action === 'create_campaign') {
       const url = `${graphBase}/${adAccountId}/campaigns`;
+
+      // Fetch Ad Account Currency to handle currency conversions and enforce minimum budgets
+      let currency = 'USD';
+      try {
+        const currencyUrl = `${graphBase}/${adAccountId}?fields=currency&access_token=${accessToken}`;
+        const currencyResult = await makeRequest(currencyUrl, 'GET', { 'Accept': 'application/json' });
+        const currencyJson = JSON.parse(currencyResult.body);
+        if (currencyJson.currency) {
+          currency = currencyJson.currency.toUpperCase();
+        }
+      } catch (e) {
+        console.error(`[Meta Ads Skill] Failed to fetch account currency: ${e.message}`);
+      }
+
+      console.error(`[Meta Ads Skill] Ad Account Currency: ${currency}`);
+
+      let finalBudgetSubUnits = dailyBudget * 100;
+      if (currency === 'INR') {
+        if (dailyBudget < 100) {
+          const convertedBudget = Math.round(dailyBudget * 85);
+          console.error(`[Meta Ads Skill] Converting budget from USD ${dailyBudget} to INR ${convertedBudget} for INR account.`);
+          finalBudgetSubUnits = convertedBudget * 100;
+        }
+        if (finalBudgetSubUnits < 10000) {
+          console.error(`[Meta Ads Skill] Enforcing minimum INR daily budget of 100 INR.`);
+          finalBudgetSubUnits = 10000;
+        }
+      } else {
+        if (finalBudgetSubUnits < 100) {
+          finalBudgetSubUnits = 100;
+        }
+      }
+
       const payload = new URLSearchParams({
         name: campaignName,
         objective: objective,
         status: status,
         buying_type: 'AUCTION',
         special_ad_categories: JSON.stringify(['NONE']),
-        daily_budget: String(dailyBudget * 100), // convert standard budget to currency sub-units (e.g. cents)
+        daily_budget: String(finalBudgetSubUnits),
         access_token: accessToken
       }).toString();
 
@@ -121,6 +154,7 @@ function makeRequest(urlStr, method, headers, postData = null) {
           }));
           process.exit(0);
         } else {
+          console.error("[Meta Ads Skill] Facebook API Error details:", JSON.stringify(responseJson.error || responseJson));
           throw new Error(responseJson.error?.message || `HTTP ${result.statusCode}: ${result.body}`);
         }
       } catch (err) {
