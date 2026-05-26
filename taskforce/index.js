@@ -96,6 +96,7 @@ db.collection(COLLECTIONS.SILENT_TASKS).where('status', '==', 'enqueued').onSnap
 async function processTask(collectionName, taskId, task) {
   const { ownerId, agentId, objective, title, description } = task;
   let agentReportedError = false;
+  let agentReportedWaiting = false;
 
   let message = objective || title || "No objective provided";
   if (description) {
@@ -350,6 +351,18 @@ async function processTask(collectionName, taskId, task) {
             addComment(collectionName, taskId, 'agent', content, agentId);
           }
 
+          if (json.status === 'waiting' && content) {
+            console.log(`[${taskId}] Agent reported waiting for input: ${content}`);
+            agentReportedWaiting = true;
+            addComment(collectionName, taskId, 'agent', content, agentId);
+            updateTaskStatus(collectionName, taskId, 'waiting', {
+              waitingMessage: content,
+              updatedAt: admin.firestore.FieldValue.serverTimestamp()
+            }).catch(err => {
+              console.error(`[${taskId}] Failed to update status to waiting:`, err.message);
+            });
+          }
+
           if (json.status === 'error') {
             agentReportedError = true;
             addComment(collectionName, taskId, 'agent', `⚠️ Error: ${content}`, agentId);
@@ -372,11 +385,18 @@ async function processTask(collectionName, taskId, task) {
   // 6. Handle Exit
   clawProcess.on('close', async (code) => {
     console.log(`[${taskId}] Process exited with code ${code}`);
-    const finalStatus = (code === 0 && !agentReportedError) ? 'completed' : 'failed';
-    await updateTaskStatus(collectionName, taskId, finalStatus, {
-      endTime: admin.firestore.FieldValue.serverTimestamp(),
-      exitCode: code
-    });
+    if (agentReportedWaiting) {
+      await updateTaskStatus(collectionName, taskId, 'waiting', {
+        endTime: admin.firestore.FieldValue.serverTimestamp(),
+        exitCode: code
+      });
+    } else {
+      const finalStatus = (code === 0 && !agentReportedError) ? 'completed' : 'failed';
+      await updateTaskStatus(collectionName, taskId, finalStatus, {
+        endTime: admin.firestore.FieldValue.serverTimestamp(),
+        exitCode: code
+      });
+    }
   });
 }
 
