@@ -102,6 +102,11 @@ Stores high-level user-specific state.
     * `icp`: (string) Ideal Customer Profile data.
     * `companyId`: (string) Defaults to `userId`.
     * `globalReviewToken`: (string) Secure token for backend-to-frontend communication.
+    * `targetFacebookPage`: (string) Selected target Facebook Page(s).
+    * `targetInstagramPage`: (string) Selected target Instagram Business Account(s).
+    * `targetLinkedInPage`: (string) Selected target LinkedIn Page(s)/Profile(s).
+    * `targetMetaAdAccount`: (string) Selected target Meta Ad Account.
+
 
 ### **2.2 `agentSettings` Sub-collection**
 * **Document ID:** Agent Slug
