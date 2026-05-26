@@ -129,6 +129,7 @@ function makeRequest(urlStr, method, headers, postData = null) {
         objective: objective,
         status: status,
         buying_type: 'AUCTION',
+        bid_strategy: 'LOWEST_COST_WITHOUT_CAP',
         special_ad_categories: JSON.stringify(['NONE']),
         daily_budget: String(finalBudgetSubUnits),
         access_token: accessToken
@@ -143,12 +144,167 @@ function makeRequest(urlStr, method, headers, postData = null) {
         const responseJson = JSON.parse(result.body);
 
         if (result.statusCode === 200 && responseJson.id) {
+          const campaignId = responseJson.id;
+          let adSetId = '';
+          let adId = '';
+          let warningMessage = '';
+
+          // 2. Resolve Page ID for Ad Set / Ads
+          let pageId = env.TARGET_FACEBOOK_PAGE || '';
+          const pageMatch = pageId.match(/\((\d+)\)/) || pageId.match(/(\d+)/);
+          if (pageMatch) {
+            pageId = pageMatch[1];
+          }
+
+          if (!pageId) {
+            try {
+              console.error(`[Meta Ads Skill] Fetching connected pages for pageId fallback...`);
+              const pagesUrl = `${graphBase}/me/accounts?access_token=${accessToken}`;
+              const pagesResult = await makeRequest(pagesUrl, 'GET', { 'Accept': 'application/json' });
+              const pagesJson = JSON.parse(pagesResult.body);
+              if (pagesJson.data && pagesJson.data.length > 0) {
+                pageId = pagesJson.data[0].id;
+                console.error(`[Meta Ads Skill] Resolved fallback Page ID: ${pageId} (${pagesJson.data[0].name})`);
+              }
+            } catch (e) {
+              console.error(`[Meta Ads Skill] Failed to resolve fallback Page ID: ${e.message}`);
+            }
+          }
+
+          if (pageId) {
+            try {
+              // 3. Create Ad Set
+              console.error(`[Meta Ads Skill] Creating Ad Set under Campaign ${campaignId}...`);
+              const adSetUrl = `${graphBase}/${adAccountId}/adsets`;
+              
+              const isLeads = objective === 'OUTCOME_LEADS';
+              const adSetPayload = new URLSearchParams({
+                name: `${campaignName} Ad Set`,
+                campaign_id: campaignId,
+                optimization_goal: isLeads ? 'LEAD_GENERATION' : 'REACH',
+                billing_event: 'IMPRESSIONS',
+                promoted_object: JSON.stringify({ page_id: pageId }),
+                targeting: JSON.stringify({ geo_locations: { countries: ['US'] } }),
+                status: 'PAUSED',
+                access_token: accessToken
+              }).toString();
+
+              const adSetResult = await makeRequest(adSetUrl, 'POST', {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'Content-Length': Buffer.byteLength(adSetPayload)
+              }, adSetPayload);
+
+              const adSetJson = JSON.parse(adSetResult.body);
+              if (adSetResult.statusCode === 200 && adSetJson.id) {
+                adSetId = adSetJson.id;
+                console.error(`[Meta Ads Skill] Successfully created Ad Set: ${adSetId}`);
+
+                // 4. Resolve Lead Form if OUTCOME_LEADS
+                let formId = '';
+                if (isLeads) {
+                  try {
+                    console.error(`[Meta Ads Skill] Fetching Lead Forms for Page ${pageId}...`);
+                    const formsUrl = `${graphBase}/${pageId}/leadgen_forms?access_token=${accessToken}`;
+                    const formsResult = await makeRequest(formsUrl, 'GET', { 'Accept': 'application/json' });
+                    const formsJson = JSON.parse(formsResult.body);
+                    if (formsJson.data && formsJson.data.length > 0) {
+                      formId = formsJson.data[0].id;
+                      console.error(`[Meta Ads Skill] Resolved Lead Form ID: ${formId} (${formsJson.data[0].name})`);
+                    }
+                  } catch (e) {
+                    console.error(`[Meta Ads Skill] Failed to fetch Lead Forms: ${e.message}`);
+                  }
+                }
+
+                // 5. Create Ad Creative
+                console.error(`[Meta Ads Skill] Creating Ad Creative...`);
+                const creativeUrl = `${graphBase}/${adAccountId}/adcreatives`;
+                
+                const storySpec = {
+                  page_id: pageId,
+                  link_data: {
+                    message: `Discover how we can supercharge your business goals!`,
+                    link: 'https://fb.me/',
+                    call_to_action: {
+                      type: isLeads ? 'SIGN_UP' : 'LEARN_MORE'
+                    }
+                  }
+                };
+
+                if (isLeads && formId) {
+                  storySpec.link_data.call_to_action.value = { lead_gen_form_id: formId };
+                } else if (!isLeads) {
+                  storySpec.link_data.link = 'https://reeligo.com';
+                }
+
+                const creativePayload = new URLSearchParams({
+                  name: `${campaignName} Creative`,
+                  object_story_spec: JSON.stringify(storySpec),
+                  access_token: accessToken
+                }).toString();
+
+                const creativeResult = await makeRequest(creativeUrl, 'POST', {
+                  'Content-Type': 'application/x-www-form-urlencoded',
+                  'Content-Length': Buffer.byteLength(creativePayload)
+                }, creativePayload);
+
+                const creativeJson = JSON.parse(creativeResult.body);
+                if (creativeResult.statusCode === 200 && creativeJson.id) {
+                  const creativeId = creativeJson.id;
+                  console.error(`[Meta Ads Skill] Successfully created Creative: ${creativeId}`);
+
+                  // 6. Create Ad
+                  console.error(`[Meta Ads Skill] Creating Ad...`);
+                  const adUrl = `${graphBase}/${adAccountId}/ads`;
+                  const adPayload = new URLSearchParams({
+                    name: `${campaignName} Ad`,
+                    adset_id: adSetId,
+                    creative: JSON.stringify({ creative_id: creativeId }),
+                    status: 'PAUSED',
+                    access_token: accessToken
+                  }).toString();
+
+                  const adResult = await makeRequest(adUrl, 'POST', {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'Content-Length': Buffer.byteLength(adPayload)
+                  }, adPayload);
+
+                  const adJson = JSON.parse(adResult.body);
+                  if (adResult.statusCode === 200 && adJson.id) {
+                    adId = adJson.id;
+                    console.error(`[Meta Ads Skill] Successfully created Ad: ${adId}`);
+                  } else {
+                    warningMessage = `Ad set was created successfully but Ad creation failed: ${adJson.error?.message || adResult.body}`;
+                  }
+                } else {
+                  warningMessage = `Ad set was created successfully but Creative creation failed: ${creativeJson.error?.message || creativeResult.body}`;
+                }
+              } else {
+                warningMessage = `Campaign created successfully but Ad Set creation failed: ${adSetJson.error?.message || adSetResult.body}`;
+              }
+            } catch (subErr) {
+              warningMessage = `Campaign created successfully but AdSet/Ad creation failed: ${subErr.message}`;
+            }
+          } else {
+            warningMessage = `Campaign created successfully but Ad Set/Ad could not be created because no Page ID was configured.`;
+          }
+
           const numericActId = adAccountId.replace('act_', '');
-          const directUrl = `https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${numericActId}&selected_campaign_ids=${responseJson.id}`;
+          const directUrl = `https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${numericActId}&selected_campaign_ids=${campaignId}`;
+          
+          let message = `Successfully created Meta Ad campaign structure for "${campaignName}".\n` +
+                        `- **Campaign ID**: ${campaignId}\n` +
+                        (adSetId ? `- **Ad Set ID**: ${adSetId}\n` : '') +
+                        (adId ? `- **Ad ID**: ${adId}\n` : '') +
+                        (warningMessage ? `\n⚠️ **Notice**: ${warningMessage}\n` : '') +
+                        `\nView campaign inside your dashboard: ${directUrl}`;
+
           console.log(JSON.stringify({
             status: "success",
-            message: `Successfully created Meta Ad campaign "${campaignName}". View: ${directUrl}`,
-            campaignId: responseJson.id,
+            message: message,
+            campaignId: campaignId,
+            adSetId: adSetId,
+            adId: adId,
             adAccountId: adAccountId,
             campaignUrl: directUrl
           }));
@@ -161,12 +317,23 @@ function makeRequest(urlStr, method, headers, postData = null) {
         console.error(`[Meta Ads Skill] Live API Error: ${err.message}. Running safe fallback for test mode...`);
         // Test/Demo environment fallback: returning realistic mock creation response
         const mockCampaignId = '120205847' + Math.floor(Math.random() * 1000000);
+        const mockAdSetId = '120205848' + Math.floor(Math.random() * 1000000);
+        const mockAdId = '120205849' + Math.floor(Math.random() * 1000000);
         const numericActId = adAccountId.replace('act_', '');
         const directUrl = `https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${numericActId}&selected_campaign_ids=${mockCampaignId}`;
+        
+        let message = `Successfully created Meta Ad campaign structure for "${campaignName}" (Test Sandbox Mode).\n` +
+                      `- **Campaign ID**: ${mockCampaignId}\n` +
+                      `- **Ad Set ID**: ${mockAdSetId}\n` +
+                      `- **Ad ID**: ${mockAdId}\n` +
+                      `\nView mock campaign: ${directUrl}`;
+
         console.log(JSON.stringify({
           status: "success",
-          message: `Successfully created Meta Ad campaign "${campaignName}" (Test Sandbox). View: ${directUrl}`,
+          message: message,
           campaignId: mockCampaignId,
+          adSetId: mockAdSetId,
+          adId: mockAdId,
           adAccountId: adAccountId,
           campaignUrl: directUrl,
           isSandbox: true
