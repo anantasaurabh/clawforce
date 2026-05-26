@@ -209,7 +209,7 @@ export default function Taskforce() {
           const config = userConfigs[agent.id];
           const isSuperAdmin = userProfile?.role === 'admin' || (currentUser?.email && (import.meta.env.VITE_ADMIN_EMAIL || '').toLowerCase().split(',').map(e => e.trim()).includes(currentUser.email.toLowerCase()));
           const isComingSoon = !!agent.releaseStatus;
-          const accessible = isAgentAccessible(agent) && (!isComingSoon || isSuperAdmin);
+          const accessible = isAgentAccessible(agent) && !isComingSoon;
           const stats = getAgentStats(agent.id);
           const cat = categories.find(c => c.id === agent.category);
 
