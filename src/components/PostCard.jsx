@@ -75,7 +75,7 @@ export default function PostCard({
           {/* Top Panel: Header and Scrollable Caption */}
           <div className="space-y-4">
             {/* Instagram Style Header */}
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
+            <div className="flex items-center border-b border-slate-100 pb-3.5">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-full bg-slate-50 text-slate-400 flex items-center justify-center shadow-sm overflow-hidden border border-slate-100 shrink-0">
                   {post.targetPic ? (
@@ -89,8 +89,6 @@ export default function PostCard({
                 <div>
                   <div className="flex items-center gap-1.5">
                     <h4 className="text-xs font-black text-slate-900 leading-none">{post.targetName || 'instagram_account'}</h4>
-                    <span className="text-[10px] text-slate-400 font-bold leading-none select-none">•</span>
-                    <span className="text-[9px] font-black text-blue-500 hover:text-blue-700 cursor-pointer transition-colors leading-none">Follow</span>
                   </div>
                   <span className={`inline-block text-[8px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full mt-1.5 border ${
                     post.status === 'pending' ? 'bg-amber-50 text-amber-600 border-amber-100' :
@@ -102,10 +100,6 @@ export default function PostCard({
                     {post.status === 'pending' ? 'Draft' : post.status}
                   </span>
                 </div>
-              </div>
-              
-              <div className="text-slate-400 hover:text-slate-600 cursor-pointer font-bold select-none text-xs pb-1">
-                •••
               </div>
             </div>
 
