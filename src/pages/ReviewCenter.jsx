@@ -448,6 +448,23 @@ export default function ReviewCenter() {
         {/* Main Content Area */}
         <main className="flex-1 flex flex-col items-center space-y-8">
           <div className="w-full max-w-[680px] space-y-8">
+            {trackIdFilter && (
+              <div className="p-4 bg-brand-primary/10 border border-brand-primary/20 rounded-2xl flex items-center justify-between text-slate-700 animate-in fade-in slide-in-from-top-2 duration-300">
+                <div className="flex items-center gap-2">
+                  <Bot className="text-brand-primary animate-pulse" size={18} />
+                  <span className="text-xs font-bold">
+                    Currently filtered to show only post <strong>{trackIdFilter}</strong>.
+                  </span>
+                </div>
+                <button
+                  onClick={() => navigate(`/review/${activeAgentId}`)}
+                  className="text-brand-primary hover:text-emerald-700 text-xs font-black uppercase tracking-widest cursor-pointer ml-4"
+                >
+                  Clear Filter
+                </button>
+              </div>
+            )}
+
             {error && (
               <div className="p-6 bg-red-50 border border-red-100 rounded-3xl flex items-start gap-4">
                 <AlertCircle className="text-red-500 shrink-0 mt-1" size={20} />
@@ -481,14 +498,6 @@ export default function ReviewCenter() {
                   <div className="flex items-center gap-2">
                     <LayoutGrid size={14} /> {filteredPosts.length} matches in {activeAgent.label}
                   </div>
-                  {trackIdFilter && (
-                    <button 
-                      onClick={() => navigate(`/review/${activeAgentId}`)}
-                      className="text-brand-primary hover:underline cursor-pointer normal-case"
-                    >
-                      Clear Filter (ID: {trackIdFilter})
-                    </button>
-                  )}
                 </div>
                 <div className="grid gap-6">
                   {filteredPosts.map(post => (
