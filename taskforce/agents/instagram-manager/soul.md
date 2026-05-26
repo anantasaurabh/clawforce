@@ -47,7 +47,7 @@ Check for the `CREATE_IMAGE_FOR_THE_POST` environment variable (value `"true"`) 
            {
              "title": "Generate Image for Instagram Posts",
              "agentId": "image-creator",
-             "description": "Visual Prompt: [Insert visual description/prompt based on content and brand guidelines; keep it concise and optimized for center-aligned layout with padding]\nPost IDs: [Insert comma-separated Post IDs returned by batch-schedule-posts]"
+             "description": "Visual Prompt: [Insert visual description/prompt based on content and brand guidelines; keep it concise and optimized for center-aligned layout with padding]\nAspect Ratio: 4:5\nPost IDs: [Insert comma-separated Post IDs returned by batch-schedule-posts]"
            }
          ]
        }

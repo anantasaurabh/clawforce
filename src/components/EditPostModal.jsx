@@ -1,6 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import { X, Send, Loader2, Calendar, Image as ImageIcon, Type } from 'lucide-react';
 
+const toLocalISOString = (dateOrStr) => {
+  if (!dateOrStr) return '';
+  const date = new Date(dateOrStr);
+  if (isNaN(date.getTime())) return '';
+  const tzOffset = date.getTimezoneOffset() * 60000;
+  return new Date(date.getTime() - tzOffset).toISOString().slice(0, 16);
+};
+
+const toUTCISOString = (localISOStr) => {
+  if (!localISOStr) return '';
+  const date = new Date(localISOStr);
+  if (isNaN(date.getTime())) return '';
+  return date.toISOString();
+};
+
 export default function EditPostModal({ isOpen, onClose, onSave, post }) {
   const [content, setContent] = useState('');
   const [mediaUrl, setMediaUrl] = useState('');
@@ -11,7 +26,7 @@ export default function EditPostModal({ isOpen, onClose, onSave, post }) {
     if (post) {
       setContent(post.content || '');
       setMediaUrl(post.mediaUrl || '');
-      setScheduledAt(post.scheduledAt ? post.scheduledAt.substring(0, 16) : '');
+      setScheduledAt(toLocalISOString(post.scheduledAt));
     }
   }, [post]);
 
@@ -19,7 +34,7 @@ export default function EditPostModal({ isOpen, onClose, onSave, post }) {
     e.preventDefault();
     setLoading(true);
     try {
-      await onSave(post.id, { content, mediaUrl, scheduledAt });
+      await onSave(post.id, { content, mediaUrl, scheduledAt: toUTCISOString(scheduledAt) });
       onClose();
     } catch (err) {
       console.error(err);

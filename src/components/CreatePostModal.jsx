@@ -1,6 +1,13 @@
 import React, { useState } from 'react';
 import { X, Plus, Loader2, Calendar, Image as ImageIcon, Type } from 'lucide-react';
 
+const toUTCISOString = (localISOStr) => {
+  if (!localISOStr) return '';
+  const date = new Date(localISOStr);
+  if (isNaN(date.getTime())) return '';
+  return date.toISOString();
+};
+
 export default function CreatePostModal({ isOpen, onClose, onCreate, agentLabel }) {
   const [content, setContent] = useState('');
   const [mediaUrl, setMediaUrl] = useState('');
@@ -11,7 +18,7 @@ export default function CreatePostModal({ isOpen, onClose, onCreate, agentLabel 
     e.preventDefault();
     setLoading(true);
     try {
-      await onCreate({ content, mediaUrl, scheduledAt });
+      await onCreate({ content, mediaUrl, scheduledAt: toUTCISOString(scheduledAt) });
       setContent('');
       setMediaUrl('');
       setScheduledAt('');

@@ -44,7 +44,7 @@ Check for the `CREATE_IMAGE_FOR_THE_POST` environment variable (value `"true"`) 
            {
              "title": "Generate Image for Facebook Posts",
              "agentId": "image-creator",
-             "description": "Visual Prompt: [Insert visual description/prompt based on content and brand guidelines]\nPost IDs: [Insert comma-separated Post IDs returned by batch-schedule-posts]"
+             "description": "Visual Prompt: [Insert visual description/prompt based on content and brand guidelines]\nAspect Ratio: 1:1\nPost IDs: [Insert comma-separated Post IDs returned by batch-schedule-posts]"
            }
          ]
        }
