@@ -79,9 +79,8 @@ export default function Settings() {
     };
 
     handleHash();
-    window.addEventListener('hashchange', handleHash);
-    return () => window.removeEventListener('hashchange', handleHash);
-  }, []);
+  }, [location]);
+
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
