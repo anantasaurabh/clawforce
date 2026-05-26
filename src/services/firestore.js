@@ -393,14 +393,26 @@ export const taskService = {
     };
   },
 
-  async addComment(taskId, authorRole, content, authorName = '') {
-    const commentsRef = collection(db, COLLECTIONS.TASKS, taskId, 'comments');
-    await addDoc(commentsRef, {
-      role: authorRole, // 'user' or 'agent'
-      authorName,
-      content,
-      timestamp: serverTimestamp()
-    });
+  async addComment(taskId, authorRole, content, authorName = '', isSilent = false) {
+    try {
+      const coll = isSilent ? COLLECTIONS.SILENT_TASKS : COLLECTIONS.TASKS;
+      const commentsRef = collection(db, coll, taskId, 'comments');
+      await addDoc(commentsRef, {
+        role: authorRole, // 'user' or 'agent'
+        authorName,
+        content,
+        timestamp: serverTimestamp()
+      });
+    } catch (err) {
+      const coll = isSilent ? COLLECTIONS.TASKS : COLLECTIONS.SILENT_TASKS;
+      const commentsRef = collection(db, coll, taskId, 'comments');
+      await addDoc(commentsRef, {
+        role: authorRole, // 'user' or 'agent'
+        authorName,
+        content,
+        timestamp: serverTimestamp()
+      });
+    }
   },
 
   async updateTask(taskId, data) {

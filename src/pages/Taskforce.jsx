@@ -245,7 +245,7 @@ export default function Taskforce() {
               <div className="p-8 pt-12 flex flex-col items-center text-center flex-1 relative">
                 {/* Restricted Overlay (Locked / Coming Soon) */}
                 {!accessible && (
-                  <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-900/20 backdrop-blur-[2.5px] p-4">
+                  <div className="absolute inset-0 z-20 flex flex-col items-center justify-center p-4">
                     {!isComingSoon && (
                       <div className="w-14 h-14 bg-amber-700 rounded-full flex items-center justify-center shadow-2xl border border-white/20 animate-in fade-in zoom-in duration-300">
                         <Lock className="text-white" size={24} />
@@ -259,7 +259,7 @@ export default function Taskforce() {
                   <div className={cn(
                     "transition-transform duration-500 group-hover:scale-105 p-1.5",
                     agent.imageUrl ? "w-32 h-44" : "w-32 h-32",
-                    accessible ? "" : "bg-slate-50 grayscale"
+                    accessible ? "" : ""
                   )}>
                     <div className={cn(
                       "w-full h-full overflow-hidden relative bg-slate-50",

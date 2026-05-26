@@ -102,21 +102,27 @@ export default function TaskDetailsModal({ task: initialTask, onClose, agents })
 
     try {
       setIsSendingMessage(true);
+      const isSilent = task.isSilent || task.metadata?.isSilent || false;
       await taskService.addComment(
         task.id,
         'user',
         messageInput,
-        userProfile?.name || currentUser?.displayName || currentUser?.email
+        userProfile?.name || currentUser?.displayName || currentUser?.email,
+        isSilent
       );
 
-      // Automatically transition to enqueued if the task was failed or cancelled
-      if (task.status === 'failed' || task.status === 'cancelled') {
-        await taskService.updateTask(task.id, {
+      // Automatically transition to enqueued if the task was failed, cancelled, or waiting
+      if (task.status === 'failed' || task.status === 'cancelled' || task.status === 'waiting') {
+        const updateData = {
           status: 'enqueued',
           startTime: null,
           endTime: null,
           progress: 0
-        });
+        };
+        if (task.status === 'waiting') {
+          updateData.userReply = messageInput;
+        }
+        await taskService.updateTask(task.id, updateData);
       }
 
       setMessageInput('');
@@ -507,19 +513,25 @@ export default function TaskDetailsModal({ task: initialTask, onClose, agents })
           {/* Chat Input */}
           {detailTab === 'comments' && (
             <div className="p-8 pt-0">
-              <form onSubmit={handleSendMessage} className="relative group">
-                <input
-                  type="text"
+              <form onSubmit={handleSendMessage} className="relative group flex items-end">
+                <textarea
                   placeholder="Type a message or command..."
                   value={messageInput}
                   onChange={(e) => setMessageInput(e.target.value)}
                   disabled={isSendingMessage}
-                  className="w-full bg-white border border-slate-200 rounded-full py-5 pl-8 pr-20 shadow-sm focus:outline-none focus:ring-4 focus:ring-emerald-800/5 focus:border-emerald-800 transition-all font-medium text-sm"
+                  rows={1}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSendMessage(e);
+                    }
+                  }}
+                  className="w-full bg-white border border-slate-200 rounded-2xl py-4 pl-6 pr-16 shadow-sm focus:outline-none focus:ring-4 focus:ring-emerald-800/5 focus:border-emerald-800 transition-all font-medium text-sm resize-none min-h-[52px] max-h-32 custom-scrollbar"
                 />
                 <button
                   type="submit"
                   disabled={isSendingMessage || !messageInput.trim()}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 bg-emerald-800 text-white rounded-full flex items-center justify-center shadow-lg shadow-emerald-800/20 hover:scale-[1.05] transition-all disabled:opacity-50 disabled:hover:scale-100"
+                  className="absolute right-3 bottom-2.5 w-10 h-10 bg-emerald-800 text-white rounded-full flex items-center justify-center shadow-lg shadow-emerald-800/20 hover:scale-[1.05] transition-all disabled:opacity-50 disabled:hover:scale-100"
                 >
                   {isSendingMessage ? <Loader2 className="animate-spin" size={18} /> : <Send size={18} />}
                 </button>
