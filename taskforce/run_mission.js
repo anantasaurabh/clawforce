@@ -209,6 +209,7 @@ async function processMission(missionId, mission, mode = 'create-plan') {
   // Merge authorizations and configs into environment
   Object.assign(env, authorizations, globalVars, {
     USER_ID: ownerId,
+    AGENT_ID: tab_slug,
     TOKEN: globalReviewToken,
     COMPANY_ID: companyId,
     CURRENT_TIME: new Date().toISOString(),

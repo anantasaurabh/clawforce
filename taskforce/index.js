@@ -208,6 +208,7 @@ async function processTask(collectionName, taskId, task) {
     ...authorizations,
     ...globalVars,
     USER_ID: ownerId,
+    AGENT_ID: agentId,
     TOKEN: globalReviewToken,
     COMPANY_ID: companyId,
     CURRENT_TIME: new Date().toISOString(),
