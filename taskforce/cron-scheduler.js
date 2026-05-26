@@ -384,77 +384,86 @@ async function publishToFacebook(post, auths) {
  * Publisher: Instagram
  */
 async function publishToInstagram(post, auths) {
-  const token = auths.INSTAGRAM_TOKEN || auths.INSTAGRAM_ACCESS_TOKEN || auths.FACEBOOK_TOKEN || auths.FACEBOOK_ACCESS_TOKEN; 
-  const igUserId = post.targetUrn || auths.INSTAGRAM_USER_ID;
-
-  if (!token) throw new Error('Missing access token for Instagram/Facebook graph.');
-  if (!igUserId) throw new Error('Missing target Instagram Business Account ID.');
-
-  if (!post.mediaUrl) {
-    throw new Error('Instagram requires an image or video media URL. Text-only posting is not supported.');
-  }
-
-  console.log(`[Instagram] Creating media container for ${igUserId}...`);
-  const isVideo = post.mediaUrl.toLowerCase().includes('mp4') || post.mediaUrl.toLowerCase().includes('video');
-
-  const containerRes = await axios.post(`https://graph.facebook.com/v19.0/${igUserId}/media`, null, {
-    params: {
-      caption: post.content,
-      access_token: token,
-      [isVideo ? 'video_url' : 'image_url']: post.mediaUrl,
-      media_type: isVideo ? 'REELS' : 'IMAGE'
-    }
-  });
-
-  const creationId = containerRes.data.id;
-  if (!creationId) throw new Error('Failed to create Instagram media container.');
-
-  console.log(`[Instagram] Container created: ${creationId}. Waiting for processing...`);
-
-  if (isVideo) {
-     let attempts = 0;
-     let status = 'IN_PROGRESS';
-     while (attempts < 10 && status !== 'FINISHED') {
-         await new Promise(resolve => setTimeout(resolve, 5000));
-         attempts++;
-         const statusRes = await axios.get(`https://graph.facebook.com/v19.0/${creationId}`, {
-             params: { fields: 'status_code', access_token: token }
-         });
-         status = statusRes.data.status_code;
-         console.log(`[Instagram] Container status: ${status}`);
-         if (status === 'ERROR') throw new Error('Instagram video processing error.');
-     }
-  }
-
-  console.log(`[Instagram] Publishing container...`);
-  const publishRes = await axios.post(`https://graph.facebook.com/v19.0/${igUserId}/media_publish`, null, {
-    params: {
-      creation_id: creationId,
-      access_token: token
-    }
-  });
-
-  const mediaId = publishRes.data.id;
-  let permalink = `https://instagram.com/p/${mediaId}`; // fallback
   try {
-    const mediaDetails = await axios.get(`https://graph.facebook.com/v19.0/${mediaId}`, {
+    const token = auths.INSTAGRAM_TOKEN || auths.INSTAGRAM_ACCESS_TOKEN || auths.FACEBOOK_TOKEN || auths.FACEBOOK_ACCESS_TOKEN; 
+    const igUserId = post.targetUrn || auths.INSTAGRAM_USER_ID;
+
+    if (!token) throw new Error('Missing access token for Instagram/Facebook graph.');
+    if (!igUserId) throw new Error('Missing target Instagram Business Account ID.');
+
+    if (!post.mediaUrl) {
+      throw new Error('Instagram requires an image or video media URL. Text-only posting is not supported.');
+    }
+
+    console.log(`[Instagram] Creating media container for ${igUserId}...`);
+    const isVideo = post.mediaUrl.toLowerCase().includes('mp4') || post.mediaUrl.toLowerCase().includes('video');
+
+    const containerRes = await axios.post(`https://graph.facebook.com/v19.0/${igUserId}/media`, null, {
       params: {
-        fields: 'permalink',
+        caption: post.content,
+        access_token: token,
+        [isVideo ? 'video_url' : 'image_url']: post.mediaUrl,
+        media_type: isVideo ? 'REELS' : 'IMAGE'
+      }
+    });
+
+    const creationId = containerRes.data.id;
+    if (!creationId) throw new Error('Failed to create Instagram media container.');
+
+    console.log(`[Instagram] Container created: ${creationId}. Waiting for processing...`);
+
+    if (isVideo) {
+       let attempts = 0;
+       let status = 'IN_PROGRESS';
+       while (attempts < 10 && status !== 'FINISHED') {
+           await new Promise(resolve => setTimeout(resolve, 5000));
+           attempts++;
+           const statusRes = await axios.get(`https://graph.facebook.com/v19.0/${creationId}`, {
+               params: { fields: 'status_code', access_token: token }
+           });
+           status = statusRes.data.status_code;
+           console.log(`[Instagram] Container status: ${status}`);
+           if (status === 'ERROR') throw new Error('Instagram video processing error.');
+       }
+    }
+
+    console.log(`[Instagram] Publishing container...`);
+    const publishRes = await axios.post(`https://graph.facebook.com/v19.0/${igUserId}/media_publish`, null, {
+      params: {
+        creation_id: creationId,
         access_token: token
       }
     });
-    if (mediaDetails.data?.permalink) {
-      permalink = mediaDetails.data.permalink;
-    }
-  } catch (err) {
-    console.warn(`[Instagram] Failed to fetch permalink for media ${mediaId}:`, err.message);
-  }
 
-  return {
-    success: true,
-    id: mediaId,
-    link: permalink
-  };
+    const mediaId = publishRes.data.id;
+    let permalink = `https://instagram.com/p/${mediaId}`; // fallback
+    try {
+      const mediaDetails = await axios.get(`https://graph.facebook.com/v19.0/${mediaId}`, {
+        params: {
+          fields: 'permalink',
+          access_token: token
+        }
+      });
+      if (mediaDetails.data?.permalink) {
+        permalink = mediaDetails.data.permalink;
+      }
+    } catch (err) {
+      console.warn(`[Instagram] Failed to fetch permalink for media ${mediaId}:`, err.message);
+    }
+
+    return {
+      success: true,
+      id: mediaId,
+      link: permalink
+    };
+  } catch (err) {
+    if (err.response?.data?.error) {
+      const metaErr = err.response.data.error;
+      console.error('[Instagram Publisher] Meta API Error:', JSON.stringify(metaErr, null, 2));
+      throw new Error(`Meta API Error: ${metaErr.message} (code: ${metaErr.code}, subcode: ${metaErr.error_subcode})`);
+    }
+    throw err;
+  }
 }
 
 // Start execution
