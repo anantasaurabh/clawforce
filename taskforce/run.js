@@ -14,6 +14,8 @@ if (!agentId || !message) {
   process.exit(1);
 }
 
+process.env.AGENT_ID = agentId;
+
 // Load global configuration
 const globalConfig = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
 
