@@ -62,5 +62,22 @@
       { "date": "2024-04-26", "reach": 9800, "engagement": 850 },
       { "date": "2024-04-27", "reach": 8500, "engagement": 670 }
     ]
+  },
+  "meta_ad_automation": {
+    "summary": {
+      "reach": 95400,
+      "engagement": 7300,
+      "conversion": 412
+    },
+    "chartData": [
+      { "date": "2024-04-21", "reach": 11500, "engagement": 850 },
+      { "date": "2024-04-22", "reach": 12800, "engagement": 920 },
+      { "date": "2024-04-23", "reach": 11900, "engagement": 890 },
+      { "date": "2024-04-24", "reach": 14200, "engagement": 1150 },
+      { "date": "2024-04-25", "reach": 15100, "engagement": 1210 },
+      { "date": "2024-04-26", "reach": 16400, "engagement": 1350 },
+      { "date": "2024-04-27", "reach": 13500, "engagement": 930 }
+    ]
   }
 }
+
