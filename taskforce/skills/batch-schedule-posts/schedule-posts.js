@@ -143,7 +143,9 @@ function postJson(backendUrl, path, payload) {
                 preferredDefault = allTargets.find(t => t.urn && (t.urn.match(/^\d+$/) || t.urn.startsWith('fb-') || !t.urn.startsWith('urn:li:')));
             } else if (agentId === 'instagram-manager') {
                 const igList = getEnv('INSTAGRAM_PAGE_LIST');
-                preferredDefault = allTargets.find(t => t.urn && igList && typeof igList === 'string' && igList.includes(t.urn));
+                let parsedIg = [];
+                try { parsedIg = JSON.parse(igList); } catch(e) {}
+                preferredDefault = allTargets.find(t => t.urn && Array.isArray(parsedIg) && parsedIg.some(ig => ig.id === t.urn));
             }
             defaultTarget = preferredDefault || allTargets[0];
         }
@@ -211,7 +213,9 @@ function postJson(backendUrl, path, payload) {
                          match = matches.find(t => t.urn && (t.urn.match(/^\d+$/) || t.urn.startsWith('fb-') || !t.urn.startsWith('urn:li:')));
                      } else if (agentId === 'instagram-manager') {
                          const igList = getEnv('INSTAGRAM_PAGE_LIST');
-                         match = matches.find(t => t.urn && igList && typeof igList === 'string' && igList.includes(t.urn));
+                         let parsedIg = [];
+                         try { parsedIg = JSON.parse(igList); } catch(e) {}
+                         match = matches.find(t => t.urn && Array.isArray(parsedIg) && parsedIg.some(ig => ig.id === t.urn));
                      }
                      if (!match) {
                          match = matches[0];
@@ -232,9 +236,13 @@ function postJson(backendUrl, path, payload) {
                 } else {
                     const fbList = getEnv('FACEBOOK_PAGE_LIST');
                     const igList = getEnv('INSTAGRAM_PAGE_LIST');
-                    if (fbList && typeof fbList === 'string' && fbList.includes(targetUrn)) {
+                    let parsedFb = [];
+                    let parsedIg = [];
+                    try { parsedFb = JSON.parse(fbList); } catch(e) {}
+                    try { parsedIg = JSON.parse(igList); } catch(e) {}
+                    if (Array.isArray(parsedFb) && parsedFb.some(fb => fb.id === targetUrn)) {
                         postAgentId = 'facebook-manager';
-                    } else if (igList && typeof igList === 'string' && igList.includes(targetUrn)) {
+                    } else if (Array.isArray(parsedIg) && parsedIg.some(ig => ig.id === targetUrn)) {
                         postAgentId = 'instagram-manager';
                     } else {
                         // Guess based on format if URN is not explicitly present in credentials
