@@ -447,7 +447,7 @@ export default function ReviewCenter() {
 
         {/* Main Content Area */}
         <main className="flex-1 flex flex-col items-center space-y-8">
-          <div className="w-full max-w-[680px] space-y-8">
+          <div className={`w-full ${activeAgentId === 'instagram-manager' ? 'max-w-[880px]' : 'max-w-[680px]'} space-y-8`}>
             {trackIdFilter && (
               <div className="p-4 bg-brand-primary/10 border border-brand-primary/20 rounded-2xl flex items-center justify-between text-slate-700 animate-in fade-in slide-in-from-top-2 duration-300">
                 <div className="flex items-center gap-2">
