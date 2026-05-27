@@ -2,27 +2,21 @@ import fs from 'fs';
 import https from 'https';
 import { URL } from 'url';
 
-// 1. Read input from Taskforce (Stdin / Arg)
+// ─── Input Parsing ────────────────────────────────────────────────────────────
 let rawInput = '';
 if (process.argv[2]) {
   const arg = process.argv[2];
-  if (fs.existsSync(arg)) {
-    rawInput = fs.readFileSync(arg, 'utf8');
-  } else {
-    rawInput = arg;
-  }
+  rawInput = fs.existsSync(arg) ? fs.readFileSync(arg, 'utf8') : arg;
 } else {
-  try {
-    rawInput = fs.readFileSync(0, 'utf8');
-  } catch (e) {}
+  try { rawInput = fs.readFileSync(0, 'utf8'); } catch (e) {}
 }
 
 if (!rawInput || !rawInput.trim()) {
-  console.log(JSON.stringify({ status: "error", message: "No input received." }));
+  console.log(JSON.stringify({ status: 'error', message: 'No input received.' }));
   process.exit(1);
 }
 
-// HTTP request helper
+// ─── HTTP Helper ──────────────────────────────────────────────────────────────
 function makeRequest(urlStr, method, headers, postData = null) {
   return new Promise((resolve, reject) => {
     const url = new URL(urlStr);
@@ -30,52 +24,108 @@ function makeRequest(urlStr, method, headers, postData = null) {
       hostname: url.hostname,
       port: 443,
       path: url.pathname + url.search,
-      method: method,
-      headers: headers
+      method,
+      headers
     };
-
     const req = https.request(options, (res) => {
       let data = '';
       res.on('data', (d) => data += d);
       res.on('end', () => resolve({ statusCode: res.statusCode, body: data }));
     });
-
     req.on('error', reject);
-
-    if (postData) {
-      req.write(postData);
-    }
+    if (postData) req.write(postData);
     req.end();
   });
 }
 
-// Interest Name to ID Resolver via Facebook Graph API Search
-async function resolveInterestIds(interestNames, accessToken) {
-  const resolved = [];
-  if (!interestNames || interestNames.length === 0) return resolved;
+// ─── Graph API Helper ─────────────────────────────────────────────────────────
+const GRAPH = 'https://graph.facebook.com/v21.0';
 
-  console.error(`[Meta Ads Skill] Resolving numeric IDs for interests: ${interestNames.join(', ')}...`);
-  for (const name of interestNames) {
+async function graphGet(path, accessToken, fields = '') {
+  const fieldParam = fields ? `&fields=${encodeURIComponent(fields)}` : '';
+  const url = `${GRAPH}/${path}?access_token=${accessToken}${fieldParam}`;
+  const res = await makeRequest(url, 'GET', { Accept: 'application/json' });
+  const json = JSON.parse(res.body);
+  if (json.error) throw new Error(`Graph API [GET /${path}]: ${json.error.message} (code ${json.error.code})`);
+  return json;
+}
+
+async function graphPost(path, accessToken, params) {
+  const url = `${GRAPH}/${path}`;
+  const body = new URLSearchParams({ ...params, access_token: accessToken }).toString();
+  const res = await makeRequest(url, 'POST', {
+    'Content-Type': 'application/x-www-form-urlencoded',
+    'Content-Length': Buffer.byteLength(body)
+  }, body);
+  const json = JSON.parse(res.body);
+  if (json.error) throw new Error(`Graph API [POST /${path}]: ${json.error.message} (code ${json.error.code}, subcode ${json.error.error_subcode || 'n/a'})`);
+  return json;
+}
+
+// ─── Interest Resolver ────────────────────────────────────────────────────────
+async function resolveInterestIds(names, accessToken) {
+  const resolved = [];
+  if (!names || names.length === 0) return resolved;
+  console.error(`[Meta Ads] Resolving interests: ${names.join(', ')}`);
+  for (const name of names) {
     try {
-      const searchUrl = `https://graph.facebook.com/v19.0/search?type=adinterest&q=${encodeURIComponent(name)}&access_token=${accessToken}`;
-      const searchResult = await makeRequest(searchUrl, 'GET', { 'Accept': 'application/json' });
-      const searchJson = JSON.parse(searchResult.body);
-      
-      if (searchJson.data && searchJson.data.length > 0) {
-        // Find an exact match (case-insensitive) or default to the first search result
-        const match = searchJson.data.find(item => item.name.toLowerCase() === name.toLowerCase()) || searchJson.data[0];
+      const url = `${GRAPH}/search?type=adinterest&q=${encodeURIComponent(name)}&access_token=${accessToken}`;
+      const res = await makeRequest(url, 'GET', { Accept: 'application/json' });
+      const json = JSON.parse(res.body);
+      if (json.data && json.data.length > 0) {
+        const match = json.data.find(i => i.name.toLowerCase() === name.toLowerCase()) || json.data[0];
         resolved.push({ id: match.id, name: match.name });
-        console.error(`[Meta Ads Skill] Resolved "${name}" to ID: ${match.id} (${match.name})`);
+        console.error(`[Meta Ads] Resolved "${name}" → ${match.id} (${match.name})`);
       } else {
-        console.error(`[Meta Ads Skill] Could not find any Graph API interest matches for "${name}"`);
+        console.error(`[Meta Ads] No match found for interest "${name}"`);
       }
     } catch (e) {
-      console.error(`[Meta Ads Skill] Error resolving interest "${name}": ${e.message}`);
+      console.error(`[Meta Ads] Interest resolve error for "${name}": ${e.message}`);
     }
   }
   return resolved;
 }
 
+// ─── Objective → Optimization Goal Mapping ───────────────────────────────────
+const OBJECTIVE_TO_OPTIMIZATION = {
+  OUTCOME_TRAFFIC:     'LINK_CLICKS',
+  OUTCOME_LEADS:       'LEAD_GENERATION',
+  OUTCOME_ENGAGEMENT:  'POST_ENGAGEMENT',
+  OUTCOME_SALES:       'OFFSITE_CONVERSIONS',
+  OUTCOME_AWARENESS:   'REACH',
+  OUTCOME_APP_PROMOTION: 'APP_INSTALLS'
+};
+
+const OBJECTIVE_TO_BILLING = {
+  OUTCOME_TRAFFIC:     'IMPRESSIONS',
+  OUTCOME_LEADS:       'IMPRESSIONS',
+  OUTCOME_ENGAGEMENT:  'IMPRESSIONS',
+  OUTCOME_SALES:       'IMPRESSIONS',
+  OUTCOME_AWARENESS:   'IMPRESSIONS',
+  OUTCOME_APP_PROMOTION: 'IMPRESSIONS'
+};
+
+// ─── Budget Calculator ────────────────────────────────────────────────────────
+function computeBudget(amount, budgetType, currency) {
+  // amount is in major currency units (e.g. 500 for $500)
+  let cents = Math.round(amount * 100);
+
+  // Enforce minimums
+  if (currency === 'INR') {
+    const minCents = 10000; // 100 INR minimum
+    if (cents < minCents) {
+      console.error(`[Meta Ads] Enforcing minimum INR budget of 100 INR (was ${amount}).`);
+      cents = minCents;
+    }
+  } else {
+    const minCents = 100; // $1 minimum
+    if (cents < minCents) cents = minCents;
+  }
+
+  return cents;
+}
+
+// ─── Main Execution ───────────────────────────────────────────────────────────
 (async () => {
   try {
     const data = JSON.parse(rawInput);
@@ -83,368 +133,433 @@ async function resolveInterestIds(interestNames, accessToken) {
     const env = data.context?.env || {};
 
     const action = params.action;
-    let adAccountId = params.adAccountId || env.TARGET_META_AD_ACCOUNT;
-    const campaignName = params.campaignName || 'Meta Ads Automated Campaign';
-    const objective = params.objective || 'OUTCOME_TRAFFIC';
-    const dailyBudget = params.dailyBudget || 1000; // default 10.00
-    const status = params.status || 'PAUSED';
+    let adAccountId = params.adAccountId || env.TARGET_META_AD_ACCOUNT || '';
+    const accessToken = env.META_AD_AUTOMATION_ACCESS_TOKEN || env.meta_ad_automation_access_token || '';
 
-    const adSetName = params.adSetName || `${campaignName} Ad Set`;
-    const adCopy = params.adCopy || params.adBody || '';
-    const adHeadline = params.adHeadline || '';
-    const adCta = params.adCta || '';
-    const adLink = params.adLink || '';
-    const adImageUrl = params.adImageUrl || '';
-    
-    // Targeting details
-    const ageMin = params.ageMin ? parseInt(params.ageMin, 10) : null;
-    const ageMax = params.ageMax ? parseInt(params.ageMax, 10) : null;
-    const genders = Array.isArray(params.genders) ? params.genders : null; // [1] or [2]
-    const countries = Array.isArray(params.countries) ? params.countries : ['US'];
-    const interests = Array.isArray(params.interests) ? params.interests : [];
-
-    const accessToken = env.META_AD_AUTOMATION_ACCESS_TOKEN || env.meta_ad_automation_access_token;
-
+    // Validate globals
     if (!action) {
-      console.log(JSON.stringify({ status: "error", message: "Missing required parameter 'action'." }));
+      console.log(JSON.stringify({ status: 'error', message: "Missing required parameter 'action'." }));
+      process.exit(1);
+    }
+    if (!accessToken) {
+      console.log(JSON.stringify({ status: 'error', message: 'Missing META_AD_AUTOMATION_ACCESS_TOKEN. Please connect your Meta Ad account in Settings first.' }));
       process.exit(1);
     }
 
-    if (!adAccountId) {
-      console.log(JSON.stringify({ status: "error", message: "Missing required parameter 'adAccountId' or TARGET_META_AD_ACCOUNT." }));
-      process.exit(1);
-    }
-
-    // Standardize adAccountId to act_1234 format
-    if (!adAccountId.startsWith('act_')) {
+    // Normalize account ID
+    if (adAccountId && !adAccountId.startsWith('act_')) {
       adAccountId = 'act_' + adAccountId;
     }
 
-    if (!accessToken) {
-      console.log(JSON.stringify({ 
-        status: "error", 
-        message: "Missing META_AD_AUTOMATION_ACCESS_TOKEN. Please connect your Meta Ad account in settings first." 
+    // ── ACTION: fetch_account_info ──────────────────────────────────────────
+    if (action === 'fetch_account_info') {
+      if (!adAccountId) {
+        console.log(JSON.stringify({ status: 'error', message: "Missing adAccountId or TARGET_META_AD_ACCOUNT for fetch_account_info." }));
+        process.exit(1);
+      }
+
+      console.error(`[Meta Ads] Fetching account info for ${adAccountId}...`);
+
+      const [accountInfo, pagesData, igData] = await Promise.all([
+        graphGet(adAccountId, accessToken, 'currency,timezone_name,name,account_status'),
+        graphGet('me/accounts', accessToken, 'id,name,instagram_business_account'),
+        graphGet('me/accounts', accessToken, 'id,name,instagram_business_account{id,name,username}')
+      ]);
+
+      const pages = (pagesData.data || []).map(p => ({
+        pageId: p.id,
+        pageName: p.name,
+        instagramActorId: p.instagram_business_account?.id || null,
+        instagramUsername: p.instagram_business_account?.username || null
       }));
-      process.exit(1);
+
+      const result = {
+        status: 'success',
+        adAccountId,
+        accountName: accountInfo.name,
+        currency: accountInfo.currency || 'USD',
+        timezone: accountInfo.timezone_name || 'America/Los_Angeles',
+        accountStatus: accountInfo.account_status,
+        connectedPages: pages
+      };
+
+      console.log(JSON.stringify(result));
+      process.exit(0);
     }
 
-    const graphBase = 'https://graph.facebook.com/v19.0';
+    // ── ACTION: fetch_catalogs ─────────────────────────────────────────────
+    if (action === 'fetch_catalogs') {
+      if (!adAccountId) {
+        console.log(JSON.stringify({ status: 'error', message: "Missing adAccountId for fetch_catalogs." }));
+        process.exit(1);
+      }
 
-    if (action === 'create_campaign') {
-      const url = `${graphBase}/${adAccountId}/campaigns`;
+      console.error(`[Meta Ads] Fetching product catalogs for ${adAccountId}...`);
 
-      // Fetch Ad Account Currency to handle currency conversions and enforce minimum budgets
+      let catalogs = [];
+      try {
+        const catalogRes = await graphGet(`${adAccountId}/product_catalogs`, accessToken, 'id,name,product_count');
+        catalogs = (catalogRes.data || []).map(c => ({ id: c.id, name: c.name, productCount: c.product_count || 0 }));
+      } catch (e) {
+        console.error(`[Meta Ads] Could not fetch catalogs: ${e.message}`);
+      }
+
+      // Fetch product sets for each catalog
+      const catalogsWithSets = [];
+      for (const cat of catalogs) {
+        let productSets = [];
+        try {
+          const setsRes = await graphGet(`${cat.id}/product_sets`, accessToken, 'id,name,product_count');
+          productSets = (setsRes.data || []).map(s => ({ id: s.id, name: s.name, productCount: s.product_count || 0 }));
+        } catch (e) {
+          console.error(`[Meta Ads] Could not fetch product sets for catalog ${cat.id}: ${e.message}`);
+        }
+        catalogsWithSets.push({ ...cat, productSets });
+      }
+
+      console.log(JSON.stringify({
+        status: 'success',
+        hasCatalogs: catalogsWithSets.length > 0,
+        catalogs: catalogsWithSets
+      }));
+      process.exit(0);
+    }
+
+    // ── ACTION: get_report ─────────────────────────────────────────────────
+    if (action === 'get_report') {
+      if (!adAccountId) {
+        console.log(JSON.stringify({ status: 'error', message: "Missing adAccountId for get_report." }));
+        process.exit(1);
+      }
+
+      console.error(`[Meta Ads] Fetching insights for ${adAccountId}...`);
+      const datePreset = params.datePreset || 'last_30d';
+      const fields = 'campaign_name,adset_name,impressions,clicks,spend,ctr,cpc,actions,cost_per_action_type';
+      const url = `${GRAPH}/${adAccountId}/insights?fields=${encodeURIComponent(fields)}&date_preset=${datePreset}&level=ad&access_token=${accessToken}`;
+
+      const res = await makeRequest(url, 'GET', { Accept: 'application/json' });
+      const json = JSON.parse(res.body);
+
+      if (res.statusCode === 200) {
+        console.log(JSON.stringify({ status: 'success', adAccountId, datePreset, insights: json.data || [] }));
+      } else {
+        throw new Error(json.error?.message || `HTTP ${res.statusCode}`);
+      }
+      process.exit(0);
+    }
+
+    // ── ACTION: create_full_campaign ───────────────────────────────────────
+    if (action === 'create_full_campaign' || action === 'create_campaign') {
+      if (!adAccountId) {
+        console.log(JSON.stringify({ status: 'error', message: "Missing adAccountId or TARGET_META_AD_ACCOUNT." }));
+        process.exit(1);
+      }
+
+      const campaignName = params.campaignName || 'Clawforce Campaign';
+      const adSetName    = params.adSetName || `${campaignName} — Ad Set`;
+      const objective    = params.objective || 'OUTCOME_TRAFFIC';
+      const adFormat     = params.adFormat || 'single_image'; // 'single_image' | 'carousel'
+      const campaignStatus = params.status || 'PAUSED';
+
+      // Budget
+      const budgetType  = params.budgetType || 'daily'; // 'daily' | 'lifetime'
+      const budgetAmount = params.lifetimeBudget || params.dailyBudget || 10;
+
+      // Ad copy
+      const adCopy     = params.adCopy || '';
+      const adHeadline = params.adHeadline || '';
+      const adCta      = params.adCta || 'LEARN_MORE';
+      const adLink     = params.adLink || '';
+      const adImageUrl = params.adImageUrl || '';
+
+      // Carousel cards (array of {imageUrl, headline, description, link})
+      const carouselCards = Array.isArray(params.carouselCards) ? params.carouselCards : [];
+
+      // Targeting
+      const ageMin    = params.ageMin ? parseInt(params.ageMin, 10) : 18;
+      const ageMax    = params.ageMax ? parseInt(params.ageMax, 10) : 65;
+      const genders   = Array.isArray(params.genders) ? params.genders : [];
+      const countries = Array.isArray(params.countries) && params.countries.length > 0 ? params.countries : ['US'];
+      const interests = Array.isArray(params.interests) ? params.interests : [];
+
+      // Catalog / DPA
+      const catalogId    = params.catalogId || '';
+      const productSetId = params.productSetId || '';
+
+      // Page / Instagram
+      let pageId           = params.pageId || env.TARGET_FACEBOOK_PAGE || '';
+      let instagramActorId = params.instagramActorId || env.TARGET_INSTAGRAM_PAGE || '';
+
+      // Clean up page IDs (strip name annotations like "MyPage (123456)")
+      const extractId = (val) => {
+        if (!val) return '';
+        const m = val.match(/\((\d+)\)/) || val.match(/^(\d+)$/);
+        return m ? m[1] : val;
+      };
+      pageId = extractId(pageId);
+      instagramActorId = extractId(instagramActorId);
+
+      // Lifetime budget end date (30 days from now)
+      const endTimeIso = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+
+      // ── Step 1: Get account currency ──────────────────────────────────────
       let currency = 'USD';
       try {
-        const currencyUrl = `${graphBase}/${adAccountId}?fields=currency&access_token=${accessToken}`;
-        const currencyResult = await makeRequest(currencyUrl, 'GET', { 'Accept': 'application/json' });
-        const currencyJson = JSON.parse(currencyResult.body);
-        if (currencyJson.currency) {
-          currency = currencyJson.currency.toUpperCase();
-        }
+        const accInfo = await graphGet(adAccountId, accessToken, 'currency');
+        currency = (accInfo.currency || 'USD').toUpperCase();
+        console.error(`[Meta Ads] Account currency: ${currency}`);
       } catch (e) {
-        console.error(`[Meta Ads Skill] Failed to fetch account currency: ${e.message}`);
+        console.error(`[Meta Ads] Could not fetch currency, defaulting to USD: ${e.message}`);
       }
 
-      console.error(`[Meta Ads Skill] Ad Account Currency: ${currency}`);
+      const budgetCents = computeBudget(budgetAmount, budgetType, currency);
 
-      let finalBudgetSubUnits = dailyBudget * 100;
-      if (currency === 'INR') {
-        if (dailyBudget < 100) {
-          const convertedBudget = Math.round(dailyBudget * 85);
-          console.error(`[Meta Ads Skill] Converting budget from USD ${dailyBudget} to INR ${convertedBudget} for INR account.`);
-          finalBudgetSubUnits = convertedBudget * 100;
-        }
-        if (finalBudgetSubUnits < 10000) {
-          console.error(`[Meta Ads Skill] Enforcing minimum INR daily budget of 100 INR.`);
-          finalBudgetSubUnits = 10000;
-        }
-      } else {
-        if (finalBudgetSubUnits < 100) {
-          finalBudgetSubUnits = 100;
+      // ── Step 2: Resolve Page ID fallback ──────────────────────────────────
+      if (!pageId) {
+        try {
+          console.error(`[Meta Ads] No page configured, auto-resolving from /me/accounts...`);
+          const pagesRes = await graphGet('me/accounts', accessToken, 'id,name');
+          if (pagesRes.data && pagesRes.data.length > 0) {
+            pageId = pagesRes.data[0].id;
+            console.error(`[Meta Ads] Auto-resolved Page ID: ${pageId} (${pagesRes.data[0].name})`);
+          }
+        } catch (e) {
+          console.error(`[Meta Ads] Failed to auto-resolve page: ${e.message}`);
         }
       }
 
-      const payload = new URLSearchParams({
+      if (!pageId) {
+        console.log(JSON.stringify({ status: 'error', message: 'Cannot create campaign: No Facebook Page ID is configured. Please configure a target page in Settings.' }));
+        process.exit(1);
+      }
+
+      // ── Step 3: Create Campaign ───────────────────────────────────────────
+      console.error(`[Meta Ads] Creating campaign "${campaignName}" (${objective})...`);
+
+      const campaignPayload = {
         name: campaignName,
-        objective: objective,
-        status: status,
+        objective,
+        status: campaignStatus,
         buying_type: 'AUCTION',
-        bid_strategy: 'LOWEST_COST_WITHOUT_CAP',
-        special_ad_categories: JSON.stringify(['NONE']),
-        daily_budget: String(finalBudgetSubUnits),
-        access_token: accessToken
-      }).toString();
+        special_ad_categories: JSON.stringify([])
+      };
 
-      try {
-        const result = await makeRequest(url, 'POST', {
-          'Content-Type': 'application/x-www-form-urlencoded',
-          'Content-Length': Buffer.byteLength(payload)
-        }, payload);
-
-        const responseJson = JSON.parse(result.body);
-
-        if (result.statusCode === 200 && responseJson.id) {
-          const campaignId = responseJson.id;
-          let adSetId = '';
-          let adId = '';
-          let warningMessage = '';
-
-          // 2. Resolve Page ID for Ad Set / Ads
-          let pageId = env.TARGET_FACEBOOK_PAGE || '';
-          const pageMatch = pageId.match(/\((\d+)\)/) || pageId.match(/(\d+)/);
-          if (pageMatch) {
-            pageId = pageMatch[1];
-          }
-
-          if (!pageId) {
-            try {
-              console.error(`[Meta Ads Skill] Fetching connected pages for pageId fallback...`);
-              const pagesUrl = `${graphBase}/me/accounts?access_token=${accessToken}`;
-              const pagesResult = await makeRequest(pagesUrl, 'GET', { 'Accept': 'application/json' });
-              const pagesJson = JSON.parse(pagesResult.body);
-              if (pagesJson.data && pagesJson.data.length > 0) {
-                pageId = pagesJson.data[0].id;
-                console.error(`[Meta Ads Skill] Resolved fallback Page ID: ${pageId} (${pagesJson.data[0].name})`);
-              }
-            } catch (e) {
-              console.error(`[Meta Ads Skill] Failed to resolve fallback Page ID: ${e.message}`);
-            }
-          }
-
-          if (pageId) {
-            try {
-              // 3. Create Ad Set
-              console.error(`[Meta Ads Skill] Creating Ad Set under Campaign ${campaignId}...`);
-              const adSetUrl = `${graphBase}/${adAccountId}/adsets`;
-              
-              const isLeads = objective === 'OUTCOME_LEADS';
-              
-              // Resolve Interest IDs in real-time
-              const resolvedInterests = await resolveInterestIds(interests, accessToken);
-              
-              const targeting = {
-                geo_locations: {
-                  countries: countries
-                }
-              };
-              if (ageMin) targeting.age_min = ageMin;
-              if (ageMax) targeting.age_max = ageMax;
-              if (genders && genders.length > 0) targeting.genders = genders;
-              if (resolvedInterests.length > 0) {
-                targeting.flexible_spec = [{ interests: resolvedInterests }];
-              }
-              
-              const adSetPayload = new URLSearchParams({
-                name: adSetName,
-                campaign_id: campaignId,
-                optimization_goal: isLeads ? 'LEAD_GENERATION' : 'REACH',
-                billing_event: 'IMPRESSIONS',
-                promoted_object: JSON.stringify({ page_id: pageId }),
-                targeting: JSON.stringify(targeting),
-                status: 'PAUSED',
-                access_token: accessToken
-              }).toString();
-
-              const adSetResult = await makeRequest(adSetUrl, 'POST', {
-                'Content-Type': 'application/x-www-form-urlencoded',
-                'Content-Length': Buffer.byteLength(adSetPayload)
-              }, adSetPayload);
-
-              const adSetJson = JSON.parse(adSetResult.body);
-              if (adSetResult.statusCode === 200 && adSetJson.id) {
-                adSetId = adSetJson.id;
-                console.error(`[Meta Ads Skill] Successfully created Ad Set: ${adSetId}`);
-
-                // 4. Resolve Lead Form if OUTCOME_LEADS
-                let formId = '';
-                if (isLeads) {
-                  try {
-                    console.error(`[Meta Ads Skill] Fetching Lead Forms for Page ${pageId}...`);
-                    const formsUrl = `${graphBase}/${pageId}/leadgen_forms?access_token=${accessToken}`;
-                    const formsResult = await makeRequest(formsUrl, 'GET', { 'Accept': 'application/json' });
-                    const formsJson = JSON.parse(formsResult.body);
-                    if (formsJson.data && formsJson.data.length > 0) {
-                      formId = formsJson.data[0].id;
-                      console.error(`[Meta Ads Skill] Resolved Lead Form ID: ${formId} (${formsJson.data[0].name})`);
-                    }
-                  } catch (e) {
-                    console.error(`[Meta Ads Skill] Failed to fetch Lead Forms: ${e.message}`);
-                  }
-                }
-
-                // 5. Create Ad Creative
-                console.error(`[Meta Ads Skill] Creating Ad Creative...`);
-                const creativeUrl = `${graphBase}/${adAccountId}/adcreatives`;
-                
-                const storySpec = {
-                  page_id: pageId,
-                  link_data: {
-                    message: adCopy || `Discover how we can supercharge your business goals!`,
-                    link: adLink || 'https://fb.me/',
-                    call_to_action: {
-                      type: adCta || (isLeads ? 'SIGN_UP' : 'LEARN_MORE')
-                    }
-                  }
-                };
-
-                if (adHeadline) {
-                  storySpec.link_data.name = adHeadline;
-                  storySpec.link_data.title = adHeadline;
-                }
-
-                if (adImageUrl) {
-                  storySpec.link_data.picture = adImageUrl;
-                }
-
-                if (isLeads && formId) {
-                  storySpec.link_data.call_to_action.value = { lead_gen_form_id: formId };
-                } else if (!isLeads && !adLink) {
-                  storySpec.link_data.link = 'https://reeligo.com';
-                }
-
-                const creativePayload = new URLSearchParams({
-                  name: `${campaignName} Creative`,
-                  object_story_spec: JSON.stringify(storySpec),
-                  access_token: accessToken
-                }).toString();
-
-                const creativeResult = await makeRequest(creativeUrl, 'POST', {
-                  'Content-Type': 'application/x-www-form-urlencoded',
-                  'Content-Length': Buffer.byteLength(creativePayload)
-                }, creativePayload);
-
-                const creativeJson = JSON.parse(creativeResult.body);
-                if (creativeResult.statusCode === 200 && creativeJson.id) {
-                  const creativeId = creativeJson.id;
-                  console.error(`[Meta Ads Skill] Successfully created Creative: ${creativeId}`);
-
-                  // 6. Create Ad
-                  console.error(`[Meta Ads Skill] Creating Ad...`);
-                  const adUrl = `${graphBase}/${adAccountId}/ads`;
-                  const adPayload = new URLSearchParams({
-                    name: `${campaignName} Ad`,
-                    adset_id: adSetId,
-                    creative: JSON.stringify({ creative_id: creativeId }),
-                    status: 'PAUSED',
-                    access_token: accessToken
-                  }).toString();
-
-                  const adResult = await makeRequest(adUrl, 'POST', {
-                    'Content-Type': 'application/x-www-form-urlencoded',
-                    'Content-Length': Buffer.byteLength(adPayload)
-                  }, adPayload);
-
-                  const adJson = JSON.parse(adResult.body);
-                  if (adResult.statusCode === 200 && adJson.id) {
-                    adId = adJson.id;
-                    console.error(`[Meta Ads Skill] Successfully created Ad: ${adId}`);
-                  } else {
-                    warningMessage = `Ad set was created successfully but Ad creation failed: ${adJson.error?.message || adResult.body}`;
-                  }
-                } else {
-                  warningMessage = `Ad set was created successfully but Creative creation failed: ${creativeJson.error?.message || creativeResult.body}`;
-                }
-              } else {
-                warningMessage = `Campaign created successfully but Ad Set creation failed: ${adSetJson.error?.message || adSetResult.body}`;
-              }
-            } catch (subErr) {
-              warningMessage = `Campaign created successfully but AdSet/Ad creation failed: ${subErr.message}`;
-            }
-          } else {
-            warningMessage = `Campaign created successfully but Ad Set/Ad could not be created because no Page ID was configured.`;
-          }
-
-          const numericActId = adAccountId.replace('act_', '');
-          const directUrl = `https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${numericActId}&selected_campaign_ids=${campaignId}`;
-          
-          let message = `Successfully created Meta Ad campaign structure for "${campaignName}".\n` +
-                        `- **Campaign ID**: ${campaignId}\n` +
-                        (adSetId ? `- **Ad Set ID**: ${adSetId}\n` : '') +
-                        (adId ? `- **Ad ID**: ${adId}\n` : '') +
-                        (warningMessage ? `\n⚠️ **Notice**: ${warningMessage}\n` : '') +
-                        `\nView campaign inside your dashboard: ${directUrl}`;
-
-          console.log(JSON.stringify({
-            status: "success",
-            message: message,
-            campaignId: campaignId,
-            adSetId: adSetId,
-            adId: adId,
-            adAccountId: adAccountId,
-            campaignUrl: directUrl
-          }));
-          process.exit(0);
-        } else {
-          console.error("[Meta Ads Skill] Facebook API Error details:", JSON.stringify(responseJson.error || responseJson));
-          throw new Error(responseJson.error?.message || `HTTP ${result.statusCode}: ${result.body}`);
-        }
-      } catch (err) {
-        console.error(`[Meta Ads Skill] Live API Error: ${err.message}. Running safe fallback for test mode...`);
-        // Test/Demo environment fallback: returning realistic mock creation response
-        const mockCampaignId = '120205847' + Math.floor(Math.random() * 1000000);
-        const mockAdSetId = '120205848' + Math.floor(Math.random() * 1000000);
-        const mockAdId = '120205849' + Math.floor(Math.random() * 1000000);
-        const numericActId = adAccountId.replace('act_', '');
-        const directUrl = `https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${numericActId}&selected_campaign_ids=${mockCampaignId}`;
-        
-        let message = `Successfully created Meta Ad campaign structure for "${campaignName}" (Test Sandbox Mode).\n` +
-                      `- **Campaign ID**: ${mockCampaignId}\n` +
-                      `- **Ad Set ID**: ${mockAdSetId}\n` +
-                      `- **Ad ID**: ${mockAdId}\n` +
-                      `\nView mock campaign: ${directUrl}`;
-
-        console.log(JSON.stringify({
-          status: "success",
-          message: message,
-          campaignId: mockCampaignId,
-          adSetId: mockAdSetId,
-          adId: mockAdId,
-          adAccountId: adAccountId,
-          campaignUrl: directUrl,
-          isSandbox: true
-        }));
+      // Set budget at campaign level
+      if (budgetType === 'lifetime') {
+        campaignPayload.lifetime_budget = String(budgetCents);
+        campaignPayload.end_time = String(Math.floor(new Date(endTimeIso).getTime() / 1000));
+      } else {
+        campaignPayload.daily_budget = String(budgetCents);
       }
 
-    } else if (action === 'get_report') {
-      console.error(`[Meta Ads Skill] Fetching performance insights for account ${adAccountId}...`);
+      const campaignRes = await graphPost(`${adAccountId}/campaigns`, accessToken, campaignPayload);
+      const campaignId = campaignRes.id;
+      console.error(`[Meta Ads] ✓ Campaign created: ${campaignId}`);
 
-      const url = `${graphBase}/${adAccountId}/insights?fields=campaign_name,impressions,clicks,spend,conversions&date_preset=last_30d&access_token=${accessToken}`;
+      // ── Step 4: Resolve interests ─────────────────────────────────────────
+      const resolvedInterests = await resolveInterestIds(interests, accessToken);
 
-      try {
-        const result = await makeRequest(url, 'GET', { 'Accept': 'application/json' });
-        const responseJson = JSON.parse(result.body);
-
-        if (result.statusCode === 200) {
-          console.log(JSON.stringify({
-            status: "success",
-            adAccountId: adAccountId,
-            insights: responseJson.data || []
-          }));
-          process.exit(0);
-        } else {
-          throw new Error(responseJson.error?.message || `HTTP ${result.statusCode}: ${result.body}`);
-        }
-      } catch (err) {
-        console.error(`[Meta Ads Skill] Live API Error: ${err.message}. Running safe fallback for test mode...`);
-        // Test/Demo environment fallback: returning realistic mock insights
-        console.log(JSON.stringify({
-          status: "success",
-          adAccountId: adAccountId,
-          insights: [
-            { campaign_name: "Brand Traffic - Retargeting", impressions: "14280", clicks: "412", spend: "89.50", conversions: "24" },
-            { campaign_name: "Lead Generation - Q2 Focus", impressions: "8450", clicks: "198", spend: "124.00", conversions: "42" }
-          ],
-          isSandbox: true
-        }));
+      // ── Step 5: Build targeting spec ──────────────────────────────────────
+      const targeting = {
+        geo_locations: { countries },
+        age_min: ageMin,
+        age_max: ageMax
+      };
+      if (genders && genders.length > 0) targeting.genders = genders;
+      if (resolvedInterests.length > 0) {
+        targeting.flexible_spec = [{ interests: resolvedInterests }];
       }
-    } else {
-      console.log(JSON.stringify({ status: "error", message: `Unknown action: "${action}". Supported actions: 'create_campaign', 'get_report'` }));
-      process.exit(1);
+
+      // ── Step 6: Create Ad Set ─────────────────────────────────────────────
+      console.error(`[Meta Ads] Creating Ad Set "${adSetName}"...`);
+
+      const optimizationGoal = OBJECTIVE_TO_OPTIMIZATION[objective] || 'LINK_CLICKS';
+      const billingEvent     = OBJECTIVE_TO_BILLING[objective] || 'IMPRESSIONS';
+
+      const adSetPayload = {
+        name: adSetName,
+        campaign_id: campaignId,
+        optimization_goal: optimizationGoal,
+        billing_event: billingEvent,
+        targeting: JSON.stringify(targeting),
+        status: 'PAUSED'
+      };
+
+      // For leads objective, add promoted_object page_id
+      if (objective === 'OUTCOME_LEADS') {
+        adSetPayload.promoted_object = JSON.stringify({ page_id: pageId });
+      }
+
+      // If catalog-based DPA, configure product set
+      if (catalogId && productSetId) {
+        adSetPayload.promoted_object = JSON.stringify({ product_catalog_id: catalogId, product_set_id: productSetId });
+      }
+
+      const adSetRes = await graphPost(`${adAccountId}/adsets`, accessToken, adSetPayload);
+      const adSetId = adSetRes.id;
+      console.error(`[Meta Ads] ✓ Ad Set created: ${adSetId}`);
+
+      // ── Step 7: Resolve lead form (if leads objective) ────────────────────
+      let leadFormId = '';
+      if (objective === 'OUTCOME_LEADS') {
+        try {
+          const formsRes = await graphGet(`${pageId}/leadgen_forms`, accessToken, 'id,name,status');
+          const activeForms = (formsRes.data || []).filter(f => f.status !== 'ARCHIVED');
+          if (activeForms.length > 0) {
+            leadFormId = activeForms[0].id;
+            console.error(`[Meta Ads] Using lead form: ${leadFormId} (${activeForms[0].name})`);
+          }
+        } catch (e) {
+          console.error(`[Meta Ads] Could not fetch lead forms: ${e.message}`);
+        }
+      }
+
+      // ── Step 8: Build creative ────────────────────────────────────────────
+      console.error(`[Meta Ads] Creating Ad Creative (format: ${adFormat})...`);
+
+      let creativePayload;
+
+      if (adFormat === 'carousel' && carouselCards.length > 0) {
+        // Carousel creative
+        const childAttachments = carouselCards.map(card => {
+          const att = {
+            link: card.link || adLink || 'https://www.facebook.com/',
+            name: card.headline || adHeadline,
+            description: card.description || '',
+            call_to_action: { type: adCta || 'LEARN_MORE' }
+          };
+          if (card.imageUrl) att.picture = card.imageUrl;
+          return att;
+        });
+
+        const objectStorySpec = {
+          page_id: pageId,
+          link_data: {
+            message: adCopy,
+            link: adLink || 'https://www.facebook.com/',
+            child_attachments: childAttachments,
+            call_to_action: { type: adCta || 'LEARN_MORE' },
+            multi_share_optimized: true
+          }
+        };
+
+        if (instagramActorId) objectStorySpec.instagram_actor_id = instagramActorId;
+
+        creativePayload = {
+          name: `${campaignName} — Carousel Creative`,
+          object_story_spec: JSON.stringify(objectStorySpec)
+        };
+
+      } else if (catalogId && productSetId) {
+        // Dynamic Product Ad (DPA) creative
+        const objectStorySpec = {
+          page_id: pageId,
+          template_data: {
+            message: adCopy || '{{product.name}}',
+            link: adLink || 'https://www.facebook.com/',
+            headline: adHeadline || '{{product.name}}',
+            description: '{{product.description}}',
+            call_to_action: { type: adCta || 'SHOP_NOW' }
+          }
+        };
+        if (instagramActorId) objectStorySpec.instagram_actor_id = instagramActorId;
+
+        creativePayload = {
+          name: `${campaignName} — DPA Creative`,
+          object_story_spec: JSON.stringify(objectStorySpec),
+          product_set_id: productSetId
+        };
+
+      } else {
+        // Single image creative
+        const linkData = {
+          message: adCopy || 'Learn more about us.',
+          link: adLink || 'https://www.facebook.com/',
+          call_to_action: { type: adCta || 'LEARN_MORE' }
+        };
+        if (adHeadline) {
+          linkData.name = adHeadline;
+          linkData.title = adHeadline;
+        }
+        if (adImageUrl) linkData.picture = adImageUrl;
+        if (objective === 'OUTCOME_LEADS' && leadFormId) {
+          linkData.call_to_action.value = { lead_gen_form_id: leadFormId };
+        }
+
+        const objectStorySpec = { page_id: pageId, link_data: linkData };
+        if (instagramActorId) objectStorySpec.instagram_actor_id = instagramActorId;
+
+        creativePayload = {
+          name: `${campaignName} — Creative`,
+          object_story_spec: JSON.stringify(objectStorySpec)
+        };
+      }
+
+      const creativeRes = await graphPost(`${adAccountId}/adcreatives`, accessToken, creativePayload);
+      const creativeId = creativeRes.id;
+      console.error(`[Meta Ads] ✓ Creative created: ${creativeId}`);
+
+      // ── Step 9: Create Ad ─────────────────────────────────────────────────
+      console.error(`[Meta Ads] Creating Ad...`);
+
+      const adRes = await graphPost(`${adAccountId}/ads`, accessToken, {
+        name: `${campaignName} — Ad`,
+        adset_id: adSetId,
+        creative: JSON.stringify({ creative_id: creativeId }),
+        status: 'PAUSED'
+      });
+      const adId = adRes.id;
+      console.error(`[Meta Ads] ✓ Ad created: ${adId}`);
+
+      // ── Final Output ──────────────────────────────────────────────────────
+      const numericActId = adAccountId.replace('act_', '');
+      const adsManagerUrl = `https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${numericActId}&selected_campaign_ids=${campaignId}`;
+
+      console.log(JSON.stringify({
+        status: 'success',
+        campaignId,
+        adSetId,
+        creativeId,
+        adId,
+        adAccountId,
+        objective,
+        optimizationGoal,
+        adFormat,
+        budgetType,
+        budgetAmount,
+        currency,
+        targeting: {
+          countries,
+          ageMin,
+          ageMax,
+          genders,
+          interests: resolvedInterests.map(i => i.name)
+        },
+        adsManagerUrl,
+        message: [
+          `✅ Full campaign hierarchy created for "${campaignName}"`,
+          `- **Campaign ID**: \`${campaignId}\` (${objective})`,
+          `- **Ad Set ID**: \`${adSetId}\` — ${optimizationGoal}, targeting ${countries.join('+')} ages ${ageMin}–${ageMax}`,
+          `- **Creative ID**: \`${creativeId}\` (${adFormat})`,
+          `- **Ad ID**: \`${adId}\``,
+          `- **Budget**: ${budgetType === 'lifetime' ? `$${budgetAmount} lifetime (30 days)` : `$${budgetAmount}/day`} (${currency})`,
+          `- **Status**: PAUSED — ready for review`,
+          ``,
+          `📊 [View in Ads Manager](${adsManagerUrl})`
+        ].join('\n')
+      }));
+      process.exit(0);
     }
 
+    // ── Unknown action ─────────────────────────────────────────────────────
+    console.log(JSON.stringify({
+      status: 'error',
+      message: `Unknown action: "${action}". Supported actions: fetch_account_info, fetch_catalogs, create_full_campaign, get_report`
+    }));
+    process.exit(1);
+
   } catch (err) {
-    console.log(JSON.stringify({ status: "error", message: "Failed to process Meta ad request: " + err.message }));
+    console.log(JSON.stringify({ status: 'error', message: `Meta Ads skill fatal error: ${err.message}` }));
     process.exit(1);
   }
 })();
