@@ -43,7 +43,7 @@ export default function MetaAdReview({ currentUser }) {
     const unsubscribe = onSnapshot(authsRef, (snapshot) => {
       snapshot.forEach(doc => {
         const data = doc.data();
-        if (doc.id === 'facebook' && data.credentials) {
+        if ((doc.id === 'facebook' || doc.id === 'meta_ad_automation') && data.credentials) {
           const token = data.credentials.meta_ad_automation_access_token || data.credentials.META_AD_AUTOMATION_ACCESS_TOKEN;
           if (token) setAccessToken(token);
         }
