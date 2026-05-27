@@ -752,11 +752,26 @@ app.post('/api/posts/update-by-task', async (req, res) => {
   try {
     const ownerId = await verifyTaskAndGetOwner(taskId, collectionName);
     
-    const postRef = db.collection(`artifacts/clwhq-001/public/data/pending_posts`).doc(postId);
-    const postSnap = await postRef.get();
+    let docRef = db.collection(`artifacts/clwhq-001/public/data/pending_posts`).doc(postId);
+    let docSnap = await docRef.get();
 
-    if (!postSnap.exists || postSnap.data().ownerId !== ownerId) {
-      return res.status(403).json({ error: 'Forbidden: Post does not belong to the task owner' });
+    if (!docSnap.exists) {
+      docRef = db.collection(`artifacts/clwhq-001/public/data/tasks`).doc(postId);
+      docSnap = await docRef.get();
+    }
+
+    if (!docSnap.exists) {
+      docRef = db.collection(`artifacts/clwhq-001/public/data/missions`).doc(postId);
+      docSnap = await docRef.get();
+    }
+
+    if (!docSnap.exists) {
+      return res.status(404).json({ error: `Forbidden: Document ${postId} not found in pending_posts, tasks, or missions` });
+    }
+
+    const docData = docSnap.data();
+    if (docData.ownerId !== ownerId) {
+      return res.status(403).json({ error: 'Forbidden: Document does not belong to the task owner' });
     }
 
     const sanitizedUpdate = {
@@ -772,8 +787,8 @@ app.post('/api/posts/update-by-task', async (req, res) => {
       sanitizedUpdate.scheduledAt = admin.firestore.Timestamp.fromDate(new Date(updateData.scheduledAt));
     }
 
-    await postRef.update(sanitizedUpdate);
-    console.log(`[UpdateByTask] Success: Post ${postId} updated by owner ${ownerId} via task ${taskId}`);
+    await docRef.update(sanitizedUpdate);
+    console.log(`[UpdateByTask] Success: Document ${postId} updated by owner ${ownerId} via task ${taskId}`);
     res.json({ success: true });
   } catch (err) {
     console.error('[UpdateByTask] Failure:', err.message);
