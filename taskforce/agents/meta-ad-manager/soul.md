@@ -38,7 +38,7 @@ When tasked with creating a Meta Ads campaign:
              {
                "title": "Generate Ad Creative Image",
                "agentId": "image-creator",
-               "description": "Visual Prompt: [Insert highly detailed visual prompt describing a professional scene, layout, and style aligned with the brand guidelines]\nAspect Ratio: 1.91:1\nPost IDs: meta-ad-campaign-[taskId]"
+               "description": "Visual Prompt: [Insert highly detailed visual prompt describing a professional scene, layout, and style aligned with the brand guidelines]\nAspect Ratio: 1.91:1\nPost IDs: ${OPENCLAW_TASK_ID}"
              }
            ]
          }
