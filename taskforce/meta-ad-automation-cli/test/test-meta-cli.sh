@@ -47,7 +47,7 @@ echo "🏗️ Creating a test campaign..."
 meta --output json ads campaign create \
   --name "Clawforce_CLI_Test_01" \
   --objective outcome_traffic \
-  --daily-budget 5000 \
+  --daily-budget 50000 \
   > clawforce_draft_result.json
 
 echo "✅ Draft campaign created successfully! Details saved to clawforce_draft_result.json."

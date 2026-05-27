@@ -1,0 +1,11 @@
+{
+    "name": "Image Creator & CDN Manager",
+    "provider": "google",
+    "model": "google/gemini-2.5-flash:free",
+    "imageGenerationProvider": "google",
+    "imageGenerationModel": "google/gemini-3-pro-image-preview",
+    "skills": [
+        "generate-image",
+        "upload-image-to-cdn"
+    ]
+}

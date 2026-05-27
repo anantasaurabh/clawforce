@@ -49,6 +49,33 @@ function makeRequest(urlStr, method, headers, postData = null) {
   });
 }
 
+// Interest Name to ID Resolver via Facebook Graph API Search
+async function resolveInterestIds(interestNames, accessToken) {
+  const resolved = [];
+  if (!interestNames || interestNames.length === 0) return resolved;
+
+  console.error(`[Meta Ads Skill] Resolving numeric IDs for interests: ${interestNames.join(', ')}...`);
+  for (const name of interestNames) {
+    try {
+      const searchUrl = `https://graph.facebook.com/v19.0/search?type=adinterest&q=${encodeURIComponent(name)}&access_token=${accessToken}`;
+      const searchResult = await makeRequest(searchUrl, 'GET', { 'Accept': 'application/json' });
+      const searchJson = JSON.parse(searchResult.body);
+      
+      if (searchJson.data && searchJson.data.length > 0) {
+        // Find an exact match (case-insensitive) or default to the first search result
+        const match = searchJson.data.find(item => item.name.toLowerCase() === name.toLowerCase()) || searchJson.data[0];
+        resolved.push({ id: match.id, name: match.name });
+        console.error(`[Meta Ads Skill] Resolved "${name}" to ID: ${match.id} (${match.name})`);
+      } else {
+        console.error(`[Meta Ads Skill] Could not find any Graph API interest matches for "${name}"`);
+      }
+    } catch (e) {
+      console.error(`[Meta Ads Skill] Error resolving interest "${name}": ${e.message}`);
+    }
+  }
+  return resolved;
+}
+
 (async () => {
   try {
     const data = JSON.parse(rawInput);
@@ -61,6 +88,20 @@ function makeRequest(urlStr, method, headers, postData = null) {
     const objective = params.objective || 'OUTCOME_TRAFFIC';
     const dailyBudget = params.dailyBudget || 1000; // default 10.00
     const status = params.status || 'PAUSED';
+
+    const adSetName = params.adSetName || `${campaignName} Ad Set`;
+    const adCopy = params.adCopy || params.adBody || '';
+    const adHeadline = params.adHeadline || '';
+    const adCta = params.adCta || '';
+    const adLink = params.adLink || '';
+    const adImageUrl = params.adImageUrl || '';
+    
+    // Targeting details
+    const ageMin = params.ageMin ? parseInt(params.ageMin, 10) : null;
+    const ageMax = params.ageMax ? parseInt(params.ageMax, 10) : null;
+    const genders = Array.isArray(params.genders) ? params.genders : null; // [1] or [2]
+    const countries = Array.isArray(params.countries) ? params.countries : ['US'];
+    const interests = Array.isArray(params.interests) ? params.interests : [];
 
     const accessToken = env.META_AD_AUTOMATION_ACCESS_TOKEN || env.meta_ad_automation_access_token;
 
@@ -178,13 +219,29 @@ function makeRequest(urlStr, method, headers, postData = null) {
               const adSetUrl = `${graphBase}/${adAccountId}/adsets`;
               
               const isLeads = objective === 'OUTCOME_LEADS';
+              
+              // Resolve Interest IDs in real-time
+              const resolvedInterests = await resolveInterestIds(interests, accessToken);
+              
+              const targeting = {
+                geo_locations: {
+                  countries: countries
+                }
+              };
+              if (ageMin) targeting.age_min = ageMin;
+              if (ageMax) targeting.age_max = ageMax;
+              if (genders && genders.length > 0) targeting.genders = genders;
+              if (resolvedInterests.length > 0) {
+                targeting.flexible_spec = [{ interests: resolvedInterests }];
+              }
+              
               const adSetPayload = new URLSearchParams({
-                name: `${campaignName} Ad Set`,
+                name: adSetName,
                 campaign_id: campaignId,
                 optimization_goal: isLeads ? 'LEAD_GENERATION' : 'REACH',
                 billing_event: 'IMPRESSIONS',
                 promoted_object: JSON.stringify({ page_id: pageId }),
-                targeting: JSON.stringify({ geo_locations: { countries: ['US'] } }),
+                targeting: JSON.stringify(targeting),
                 status: 'PAUSED',
                 access_token: accessToken
               }).toString();
@@ -223,17 +280,26 @@ function makeRequest(urlStr, method, headers, postData = null) {
                 const storySpec = {
                   page_id: pageId,
                   link_data: {
-                    message: `Discover how we can supercharge your business goals!`,
-                    link: 'https://fb.me/',
+                    message: adCopy || `Discover how we can supercharge your business goals!`,
+                    link: adLink || 'https://fb.me/',
                     call_to_action: {
-                      type: isLeads ? 'SIGN_UP' : 'LEARN_MORE'
+                      type: adCta || (isLeads ? 'SIGN_UP' : 'LEARN_MORE')
                     }
                   }
                 };
 
+                if (adHeadline) {
+                  storySpec.link_data.name = adHeadline;
+                  storySpec.link_data.title = adHeadline;
+                }
+
+                if (adImageUrl) {
+                  storySpec.link_data.picture = adImageUrl;
+                }
+
                 if (isLeads && formId) {
                   storySpec.link_data.call_to_action.value = { lead_gen_form_id: formId };
-                } else if (!isLeads) {
+                } else if (!isLeads && !adLink) {
                   storySpec.link_data.link = 'https://reeligo.com';
                 }
 
