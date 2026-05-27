@@ -1,0 +1,5 @@
+venv/
+__pycache__/
+*.pyc
+clawforce_campaigns.json
+clawforce_draft_result.json
