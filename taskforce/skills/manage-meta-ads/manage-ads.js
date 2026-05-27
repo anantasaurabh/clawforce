@@ -198,8 +198,18 @@ function computeBudget(amount, budgetType, currency) {
 
       let catalogs = [];
       try {
-        const catalogRes = await graphGet(`${adAccountId}/product_catalogs`, accessToken, 'id,name,product_count');
-        catalogs = (catalogRes.data || []).map(c => ({ id: c.id, name: c.name, productCount: c.product_count || 0 }));
+        // Fetch catalogs via the Business Manager (the correct endpoint for owned catalogs)
+        const meRes = await graphGet('me', accessToken, 'businesses{id,name}');
+        const businesses = meRes.businesses?.data || [];
+        for (const biz of businesses) {
+          try {
+            const catRes = await graphGet(`${biz.id}/owned_product_catalogs`, accessToken, 'id,name,product_count');
+            const bizCats = (catRes.data || []).map(c => ({ id: c.id, name: c.name, productCount: c.product_count || 0 }));
+            catalogs.push(...bizCats);
+          } catch (bizErr) {
+            console.error(`[Meta Ads] Catalog fetch for business ${biz.id} failed: ${bizErr.message}`);
+          }
+        }
       } catch (e) {
         console.error(`[Meta Ads] Could not fetch catalogs: ${e.message}`);
       }

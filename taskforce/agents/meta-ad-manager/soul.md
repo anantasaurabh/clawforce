@@ -115,11 +115,12 @@ Call `upload-image-to-cdn` with:
 ```json
 {
   "localPath": "[localPath from step 3b]",
-  "postId": "[OPENCLAW_TASK_ID]"
+  "skipDbUpdate": true
 }
 ```
 
-Extract the public CDN URL from the result (field: `mediaUrl` or `cdnUrl`).
+Extract the public CDN URL from the result (`mediaUrl` or `cdnUrl` field).
+
 
 ---
 

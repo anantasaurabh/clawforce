@@ -59,11 +59,12 @@ function postJson(backendUrl, path, payload) {
         const env = data.context?.env || {};
 
         const localPath = params.localPath;
-        const postId = params.postId;
+        const postId = params.postId || '';
+        const skipDbUpdate = params.skipDbUpdate === true || !postId;
         let filename = params.filename;
 
-        if (!localPath || !postId) {
-            console.log(JSON.stringify({ status: "error", message: "Missing localPath or postId." }));
+        if (!localPath) {
+            console.log(JSON.stringify({ status: "error", message: "Missing required parameter: localPath." }));
             process.exit(1);
         }
 
@@ -102,6 +103,19 @@ function postJson(backendUrl, path, payload) {
         // Helper to update DB and exit
         const updateDbAndExit = async () => {
             const mediaUrl = `${urlPrefix.replace(/\/$/, '')}/${userId}/${filename}`;
+
+            // Skip Firestore update if skipDbUpdate is set or no postId provided (e.g. ad campaigns)
+            if (skipDbUpdate) {
+                console.log(JSON.stringify({
+                    status: "success",
+                    message: "Image uploaded to CDN successfully.",
+                    mediaUrl: mediaUrl,
+                    cdnUrl: mediaUrl
+                }));
+                process.exit(0);
+                return;
+            }
+
             if (taskId) {
                 console.error(`[upload-image] Updating Firestore via task-based endpoint...`);
                 const result = await postJson(backendUrl, '/api/posts/update-by-task', {
