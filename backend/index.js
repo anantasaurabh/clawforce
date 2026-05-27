@@ -754,15 +754,18 @@ app.post('/api/posts/update-by-task', async (req, res) => {
     
     let docRef = db.collection(`artifacts/clwhq-001/public/data/pending_posts`).doc(postId);
     let docSnap = await docRef.get();
+    let isTaskOrMission = false;
 
     if (!docSnap.exists) {
       docRef = db.collection(`artifacts/clwhq-001/public/data/tasks`).doc(postId);
       docSnap = await docRef.get();
+      isTaskOrMission = true;
     }
 
     if (!docSnap.exists) {
       docRef = db.collection(`artifacts/clwhq-001/public/data/missions`).doc(postId);
       docSnap = await docRef.get();
+      isTaskOrMission = true;
     }
 
     if (!docSnap.exists) {
@@ -780,7 +783,9 @@ app.post('/api/posts/update-by-task', async (req, res) => {
 
     if (updateData.content !== undefined) sanitizedUpdate.content = updateData.content;
     if (updateData.mediaUrl !== undefined) sanitizedUpdate.mediaUrl = updateData.mediaUrl;
-    if (updateData.status !== undefined) sanitizedUpdate.status = updateData.status;
+    if (updateData.status !== undefined) {
+      sanitizedUpdate.status = isTaskOrMission ? 'enqueued' : updateData.status;
+    }
     if (updateData.isMediaPending !== undefined) sanitizedUpdate.isMediaPending = updateData.isMediaPending;
     if (updateData.isGenerated !== undefined) sanitizedUpdate.isGenerated = updateData.isGenerated;
     if (updateData.scheduledAt !== undefined) {
