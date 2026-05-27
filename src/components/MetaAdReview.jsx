@@ -36,6 +36,11 @@ export default function MetaAdReview({ currentUser }) {
   const [expandedTasks, setExpandedTasks] = useState({});
   const [error, setError] = useState(null);
 
+  // Reusable skeletal loading placeholder helper
+  const renderSkeleton = (widthClass = 'w-full', heightClass = 'h-4', roundedClass = 'rounded-md') => (
+    <div className={`bg-slate-200 animate-pulse ${roundedClass} ${widthClass} ${heightClass}`} />
+  );
+
   // 1. Fetch Meta Access Token directly from Firestore
   useEffect(() => {
     if (!currentUser?.uid) return;
@@ -207,7 +212,8 @@ export default function MetaAdReview({ currentUser }) {
               adId: resolvedAdId,
               campaignUrl: resolvedUrl || `https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=411964404509558&selected_campaign_ids=${resolvedId}`,
               resolved: true,
-              isSandbox: !isRealId
+              isSandbox: !isRealId,
+              loadingLiveDetails: isRealId // Set true if it is a real ID that we need to fetch!
             }
           }));
 
@@ -222,7 +228,8 @@ export default function MetaAdReview({ currentUser }) {
             [task.id]: {
               ...sandboxDetails,
               resolved: true,
-              isSandbox: true
+              isSandbox: true,
+              loadingLiveDetails: false
             }
           }));
         }
@@ -356,12 +363,20 @@ export default function MetaAdReview({ currentUser }) {
           adCta,
           adLink,
           imageUrl,
-          isSandbox: false
+          isSandbox: false,
+          loadingLiveDetails: false // Finish loading!
         }
       }));
 
     } catch (err) {
       console.warn(`Failed to fetch deep campaign info for ${campaignId}:`, err.message);
+      setCampaignStates(prev => ({
+        ...prev,
+        [taskId]: {
+          ...prev[taskId],
+          loadingLiveDetails: false // Finish loading on error!
+        }
+      }));
     }
   };
 
@@ -554,25 +569,31 @@ export default function MetaAdReview({ currentUser }) {
                               <Layers size={14} className="text-brand-primary" /> 📦 Campaign Parameters
                             </h4>
                             <div className="space-y-3.5">
-                              <div className="space-y-0.5">
+                              <div className="space-y-1">
                                 <span className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Objective</span>
-                                <p className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-brand-primary" />
-                                  {state.objective || 'Lead Generation'}
-                                </p>
+                                {state.loadingLiveDetails ? renderSkeleton('w-28', 'h-4') : (
+                                  <p className="text-xs font-bold text-slate-800 flex items-center gap-1.5 animate-in fade-in duration-300">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-brand-primary" />
+                                    {state.objective || 'Lead Generation'}
+                                  </p>
+                                )}
                               </div>
-                              <div className="space-y-0.5">
+                              <div className="space-y-1">
                                 <span className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Daily/Total Budget</span>
-                                <p className="text-sm font-black text-slate-900 font-mono">
-                                  {state.budget || '$10.00 / Day'}
-                                </p>
+                                {state.loadingLiveDetails ? renderSkeleton('w-20', 'h-5') : (
+                                  <p className="text-sm font-black text-slate-900 font-mono animate-in fade-in duration-300">
+                                    {state.budget || '$10.00 / Day'}
+                                  </p>
+                                )}
                               </div>
-                              <div className="space-y-0.5">
+                              <div className="space-y-1">
                                 <span className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Budget Strategy</span>
-                                <p className="text-xs font-medium text-slate-600 flex items-center gap-1">
-                                  <Compass size={12} className="text-slate-400 shrink-0" />
-                                  {state.budgetStrategy || 'Advantage+ Campaign Budget (CBO)'}
-                                </p>
+                                {state.loadingLiveDetails ? renderSkeleton('w-44', 'h-4') : (
+                                  <p className="text-xs font-medium text-slate-600 flex items-center gap-1 animate-in fade-in duration-300">
+                                    <Compass size={12} className="text-slate-400 shrink-0" />
+                                    {state.budgetStrategy || 'Advantage+ Campaign Budget (CBO)'}
+                                  </p>
+                                )}
                               </div>
                             </div>
                           </div>
@@ -583,17 +604,21 @@ export default function MetaAdReview({ currentUser }) {
                               <Calendar size={14} className="text-brand-primary" /> 🗓️ Delivery Timeline
                             </h4>
                             <div className="space-y-3.5">
-                              <div className="space-y-0.5">
+                              <div className="space-y-1">
                                 <span className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Start Date</span>
-                                <p className="text-xs font-bold text-slate-800">
-                                  {state.startDate || 'Tomorrow'}
-                                </p>
+                                {state.loadingLiveDetails ? renderSkeleton('w-24', 'h-4') : (
+                                  <p className="text-xs font-bold text-slate-800 animate-in fade-in duration-300">
+                                    {state.startDate || 'Tomorrow'}
+                                  </p>
+                                )}
                               </div>
-                              <div className="space-y-0.5">
+                              <div className="space-y-1">
                                 <span className="text-[9px] font-black uppercase text-slate-400 tracking-wider">End Date</span>
-                                <p className="text-xs font-bold text-slate-800">
-                                  {state.endDate || 'Continuous delivery'}
-                                </p>
+                                {state.loadingLiveDetails ? renderSkeleton('w-32', 'h-4') : (
+                                  <p className="text-xs font-bold text-slate-800 animate-in fade-in duration-300">
+                                    {state.endDate || 'Continuous delivery'}
+                                  </p>
+                                )}
                               </div>
                               <div className="pt-2 border-t border-slate-50 text-[10px] text-slate-400 font-medium flex items-center gap-1.5">
                                 <Info size={12} className="text-slate-300" />
@@ -610,49 +635,63 @@ export default function MetaAdReview({ currentUser }) {
                           </h4>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div className="space-y-3">
-                              <div className="space-y-0.5">
+                              <div className="space-y-1">
                                 <span className="text-[9px] font-black uppercase text-slate-400 tracking-wider flex items-center gap-1">
                                   <MapPin size={10} className="text-slate-400" /> Location
                                 </span>
-                                <p className="text-xs font-bold text-slate-800">
-                                  {state.locations || 'United States'}
-                                </p>
+                                {state.loadingLiveDetails ? renderSkeleton('w-28', 'h-4') : (
+                                  <p className="text-xs font-bold text-slate-800 animate-in fade-in duration-300">
+                                    {state.locations || 'United States'}
+                                  </p>
+                                )}
                               </div>
-                              <div className="space-y-0.5">
+                              <div className="space-y-1">
                                 <span className="text-[9px] font-black uppercase text-slate-400 tracking-wider flex items-center gap-1">
                                   <Users size={10} className="text-slate-400" /> Age & Gender
                                 </span>
-                                <p className="text-xs font-bold text-slate-800">
-                                  {state.ageGender || '18 - 65+ • Both Genders'}
-                                </p>
+                                {state.loadingLiveDetails ? renderSkeleton('w-32', 'h-4') : (
+                                  <p className="text-xs font-bold text-slate-800 animate-in fade-in duration-300">
+                                    {state.ageGender || '18 - 65+ • Both Genders'}
+                                  </p>
+                                )}
                               </div>
                             </div>
 
                             <div className="space-y-3">
                               <div className="space-y-1">
                                 <span className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Placement Targeting</span>
-                                <p className="text-xs font-bold text-slate-800 truncate">
-                                  {state.placements || 'Advantage+ Placements (Recommended)'}
-                                </p>
+                                {state.loadingLiveDetails ? renderSkeleton('w-48', 'h-4') : (
+                                  <p className="text-xs font-bold text-slate-800 truncate animate-in fade-in duration-300">
+                                    {state.placements || 'Advantage+ Placements (Recommended)'}
+                                  </p>
+                                )}
                               </div>
                               <div className="space-y-1">
                                 <span className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Key Targeting Interests</span>
-                                <div className="flex flex-wrap gap-1">
-                                  {state.interests && state.interests.map((interest, idx) => (
-                                    <span 
-                                      key={idx} 
-                                      className="px-2 py-0.5 bg-slate-50 text-slate-600 text-[10px] font-semibold rounded-md border border-slate-150"
-                                    >
-                                      {interest}
-                                    </span>
-                                  ))}
-                                </div>
+                                {state.loadingLiveDetails ? (
+                                  <div className="flex gap-1">
+                                    {renderSkeleton('w-16', 'h-5')}
+                                    {renderSkeleton('w-20', 'h-5')}
+                                    {renderSkeleton('w-14', 'h-5')}
+                                  </div>
+                                ) : (
+                                  <div className="flex flex-wrap gap-1 animate-in fade-in duration-300">
+                                    {state.interests && state.interests.map((interest, idx) => (
+                                      <span 
+                                        key={idx} 
+                                        className="px-2 py-0.5 bg-slate-50 text-slate-600 text-[10px] font-semibold rounded-md border border-slate-150"
+                                      >
+                                        {interest}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
                               </div>
                             </div>
                           </div>
                         </div>
                       </div>
-
+                      
                       {/* Right: Ad Creative Mobile Mock Feed Bubble */}
                       <div className="lg:col-span-5 space-y-4">
                         <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
@@ -663,7 +702,7 @@ export default function MetaAdReview({ currentUser }) {
                         <div className="bg-white rounded-2xl border border-slate-200 shadow-md overflow-hidden max-w-[360px] mx-auto text-slate-800 text-left font-sans">
                           {/* Feed Header */}
                           <div className="p-3 flex items-center gap-2.5">
-                            <div className="w-9 h-9 rounded-full bg-emerald-800 text-white font-black flex items-center justify-center text-sm shadow-sm">
+                            <div className="w-9 h-9 rounded-full bg-emerald-800 text-white font-black flex items-center justify-center text-sm shadow-sm shrink-0">
                               R
                             </div>
                             <div className="flex-1 min-w-0">
@@ -678,16 +717,26 @@ export default function MetaAdReview({ currentUser }) {
                           </div>
 
                           {/* Ad Copy */}
-                          <div className="px-3 pb-3 text-xs font-medium text-slate-700 leading-relaxed break-words whitespace-pre-line">
-                            {state.adCopy}
+                          <div className="px-3 pb-3 text-xs font-medium text-slate-700 leading-relaxed break-words whitespace-pre-line min-h-[48px]">
+                            {state.loadingLiveDetails ? (
+                              <div className="space-y-1.5">
+                                {renderSkeleton('w-full', 'h-3')}
+                                {renderSkeleton('w-11/12', 'h-3')}
+                                {renderSkeleton('w-4/5', 'h-3')}
+                              </div>
+                            ) : (
+                              <span className="animate-in fade-in duration-300">{state.adCopy}</span>
+                            )}
                           </div>
 
                           {/* Media Container */}
-                          <div className="aspect-[1.91/1] bg-gradient-to-tr from-slate-100 to-slate-200 border-y border-slate-150 flex flex-col items-center justify-center text-center p-4 relative">
-                            {state.imageUrl ? (
-                              <img src={state.imageUrl} className="w-full h-full object-cover absolute inset-0" alt="Ad Creative Preview" />
+                          <div className="aspect-[1.91/1] bg-gradient-to-tr from-slate-100 to-slate-200 border-y border-slate-150 flex flex-col items-center justify-center text-center p-4 relative overflow-hidden">
+                            {state.loadingLiveDetails ? (
+                              <div className="absolute inset-0 bg-slate-200 animate-pulse" />
+                            ) : state.imageUrl ? (
+                              <img src={state.imageUrl} className="w-full h-full object-cover absolute inset-0 animate-in fade-in duration-300" alt="Ad Creative Preview" />
                             ) : (
-                              <div className="space-y-1 z-10">
+                              <div className="space-y-1 z-10 animate-in fade-in duration-300">
                                 <Sparkles className="text-brand-primary mx-auto opacity-70" size={28} />
                                 <span className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Image Asset Preview</span>
                                 <span className="text-[9px] text-slate-400 font-semibold block">Aspect Ratio: 1.91:1 (Landscape)</span>
@@ -696,21 +745,34 @@ export default function MetaAdReview({ currentUser }) {
                           </div>
 
                           {/* Action Details Block */}
-                          <div className="p-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-3">
-                            <div className="flex-1 min-w-0 space-y-0.5">
-                              <span className="text-[10px] text-slate-400 uppercase font-semibold block tracking-tight truncate">REELIGO.COM</span>
-                              <span className="text-xs font-black text-slate-900 leading-tight block truncate">
-                                {state.adHeadline}
-                              </span>
+                          <div className="p-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-3 min-h-[58px]">
+                            <div className="flex-1 min-w-0 space-y-1">
+                              {state.loadingLiveDetails ? (
+                                <>
+                                  {renderSkeleton('w-16', 'h-2.5')}
+                                  {renderSkeleton('w-32', 'h-3.5')}
+                                </>
+                              ) : (
+                                <div className="animate-in fade-in duration-300">
+                                  <span className="text-[10px] text-slate-400 uppercase font-semibold block tracking-tight truncate">REELIGO.COM</span>
+                                  <span className="text-xs font-black text-slate-900 leading-tight block truncate">
+                                    {state.adHeadline}
+                                  </span>
+                                </div>
+                              )}
                             </div>
-                            <button className="px-3.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-[11px] font-black uppercase tracking-wider rounded-md transition-all shrink-0">
-                              {state.adCta ? state.adCta.replace('_', ' ') : 'Learn More'}
-                            </button>
+                            {state.loadingLiveDetails ? (
+                              renderSkeleton('w-20', 'h-8', 'rounded-md')
+                            ) : (
+                              <button className="px-3.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-[11px] font-black uppercase tracking-wider rounded-md transition-all shrink-0 animate-in fade-in duration-300">
+                                {state.adCta ? state.adCta.replace('_', ' ') : 'Learn More'}
+                              </button>
+                            )}
                           </div>
                         </div>
                       </div>
                     </div>
-
+                    
                     {/* Bottom Gate Activation Footer */}
                     <div className="pt-6 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
                       <div className="text-xs font-semibold text-slate-400 max-w-md text-center sm:text-left flex items-start gap-2">
