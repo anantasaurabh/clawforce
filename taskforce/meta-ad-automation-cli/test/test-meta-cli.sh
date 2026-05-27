@@ -2,6 +2,16 @@
 
 echo "🚀 Starting Clawforce Meta CLI Test..."
 
+# Load local environment variables if .env exists
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" &>/dev/null && pwd)"
+if [ -f "$SCRIPT_DIR/../.env" ]; then
+    echo "📝 Loading configuration from local .env..."
+    export $(grep -v '^#' "$SCRIPT_DIR/../.env" | xargs)
+elif [ -f ".env" ]; then
+    echo "📝 Loading configuration from local .env..."
+    export $(grep -v '^#' .env | xargs)
+fi
+
 # 1. Verify Installation
 if ! command -v meta &> /dev/null; then
     echo "❌ Meta CLI is not installed. Please make sure the venv is activated."
@@ -15,12 +25,12 @@ echo "✅ Meta CLI installed: $(meta --version)"
 echo "🔐 Checking authentication..."
 if [ -z "$ACCESS_TOKEN" ]; then
     echo "⚠️ Warning: ACCESS_TOKEN environment variable is not set."
-    echo "Please run: export ACCESS_TOKEN='your_facebook_token'"
+    echo "Please set it in your local .env file or run: export ACCESS_TOKEN='your_facebook_token'"
 fi
 
 if [ -z "$AD_ACCOUNT_ID" ]; then
     echo "⚠️ Warning: AD_ACCOUNT_ID environment variable is not set."
-    echo "Please run: export AD_ACCOUNT_ID='act_1234567890'"
+    echo "Please set it in your local .env file or run: export AD_ACCOUNT_ID='act_1234567890'"
 fi
 
 meta auth status
