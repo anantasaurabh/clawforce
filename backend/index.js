@@ -782,7 +782,22 @@ app.post('/api/posts/update-by-task', async (req, res) => {
     };
 
     if (updateData.content !== undefined) sanitizedUpdate.content = updateData.content;
-    if (updateData.mediaUrl !== undefined) sanitizedUpdate.mediaUrl = updateData.mediaUrl;
+    if (updateData.mediaUrl !== undefined) {
+      sanitizedUpdate.mediaUrl = updateData.mediaUrl;
+      if (isTaskOrMission) {
+        try {
+          await docRef.collection('comments').add({
+            timestamp: admin.firestore.FieldValue.serverTimestamp(),
+            role: 'agent',
+            authorName: 'image-creator',
+            content: `Ad creative image generated and uploaded. Media URL: ${updateData.mediaUrl}`
+          });
+          console.log(`[UpdateByTask] Auto-commented mediaUrl on task/mission ${postId}`);
+        } catch (commentErr) {
+          console.error('[UpdateByTask] Failed to add auto-comment:', commentErr.message);
+        }
+      }
+    }
     if (updateData.status !== undefined) {
       sanitizedUpdate.status = isTaskOrMission ? 'enqueued' : updateData.status;
     }
