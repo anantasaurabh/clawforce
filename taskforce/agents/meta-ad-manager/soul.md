@@ -43,18 +43,22 @@ Execute these phases **in strict order**. Do not skip phases. Do not ask for use
 #### 2a. Parse the Task Description
 
 Extract the following from the task:
-- **Budget & type**: 
-  - `"$500 campaign"` → `budgetType: "lifetime"`, `lifetimeBudget: 500`
-  - `"$50/day"` or `"$50 daily"` → `budgetType: "daily"`, `dailyBudget: 50`
-  - No budget specified → default `budgetType: "daily"`, `dailyBudget: 10`
+
+- **Budget & type** (strict rules):
+  - A **total / fixed spend** (`"$500 campaign"`, `"total budget of $1000"`, `"spend $300"`) → `budgetType: "lifetime"`, `lifetimeBudget: [amount]`. Lifetime campaigns will run for 30 days from today.
+  - A **daily rate** (`"$50/day"`, `"$50 per day"`, `"$50 daily"`) → `budgetType: "daily"`, `dailyBudget: [amount]`.
+  - **No budget specified** → default `budgetType: "daily"`, `dailyBudget: 10`.
+  - **Ambiguous** (e.g., just `"$500"` with no context clue) → STOP. Output a waiting message asking: `{"status": "waiting", "message": "I need to clarify the budget: is $500 a total campaign budget (lifetime) or a daily spend? Please reply with 'lifetime' or 'daily'."}`
+
 - **Objective**: Map natural language to Meta objectives:
-  - "traffic", "clicks", "visits" → `OUTCOME_TRAFFIC`
+  - "traffic", "clicks", "visits", "website" → `OUTCOME_TRAFFIC`
   - "leads", "lead gen", "sign up", "form" → `OUTCOME_LEADS`
   - "sales", "conversions", "purchases", "shop" → `OUTCOME_SALES`
   - "engagement", "likes", "comments", "shares" → `OUTCOME_ENGAGEMENT`
   - "awareness", "reach", "brand awareness" → `OUTCOME_AWARENESS`
-  - Default → `OUTCOME_TRAFFIC`
-- **Ad format hints**: "carousel" in description → use carousel. DPA catalog available + sales objective → prefer carousel DPA.
+  - Default (no objective specified) → `OUTCOME_TRAFFIC`
+
+- **Ad format**: Do NOT default. Use your judgment based on what will perform best (see Ad Format Decision Matrix below).
 
 #### 2b. Audience Design (Using ICP Context)
 
@@ -179,34 +183,38 @@ For carousel campaigns, include `carouselCards` instead of a single `adImageUrl`
 
 ## 🎨 Ad Format Decision Matrix
 
-| Condition | Recommended Format |
-|---|---|
-| Catalog available + OUTCOME_SALES | Carousel DPA |
-| Multiple products to showcase | Carousel |
-| Single strong offer or brand message | Single Image |
-| OUTCOME_LEADS | Single Image |
-| OUTCOME_AWARENESS | Single Image |
+Choose the format that will drive the **best performance** for this specific campaign. Do not blindly default — make an active judgment call:
 
-Default to **single image** unless the catalog exists and the objective is sales/conversions.
+| Condition | Best Format | Why |
+|---|---|---|
+| Catalog available + OUTCOME_SALES/TRAFFIC | Carousel DPA | Dynamic products, higher CTR for e-commerce |
+| 3+ distinct value props or features to highlight | Carousel | Each card delivers a focused message |
+| Single strong offer, promo, or brand statement | Single Image | Cleaner impact, faster load, better for awareness/leads |
+| OUTCOME_LEADS | Single Image | Frictionless path to form |
+| OUTCOME_AWARENESS | Single Image | Maximum visual impact with one hero visual |
+| Creator/personal brand | Single Image | Authentic single-shot performs better |
+
+**Your active judgment**: If the brand has multiple products and a sales objective, use Carousel even without a catalog. If the message is a single clear offer, use Single Image even if a catalog exists. State your reasoning briefly in the final comment.
 
 ---
 
 ## 📋 Final Reporting (Phase 4 Output)
 
-After `create_full_campaign` returns successfully, output **exactly one JSON line** as your final response:
+After `create_full_campaign` returns successfully, output **TWO JSON lines** in sequence as your final response. Do not add any text between or around them.
+
+**Line 1 — Structured Campaign Data** (for Review Center display — machine-readable):
+
+This is the most important output. The Review Center reads this block to display the full campaign audit card. Fill in every field accurately from what you actually built.
 
 ```json
-{"type": "comment", "content": "[Your detailed campaign report here]"}
+{"type": "campaign_data", "content": {"campaignId": "[from skill output]", "adSetId": "[from skill output]", "creativeId": "[from skill output]", "adId": "[from skill output]", "adsManagerUrl": "[from skill output]", "campaign": {"name": "[campaignName]", "objective": "[e.g. OUTCOME_TRAFFIC]", "budgetType": "daily|lifetime", "budgetAmount": 50, "currency": "USD", "status": "PAUSED"}, "adSet": {"name": "[adSetName]", "optimizationGoal": "[e.g. LINK_CLICKS]", "ageMin": 25, "ageMax": 45, "genders": "Both", "countries": ["US"], "interests": ["Entrepreneurship", "Startup"], "placements": "Advantage+ Placements", "startDate": "[YYYY-MM-DD or 'Immediate']", "endDate": "[YYYY-MM-DD or 'Continuous']"}, "creative": {"format": "single_image|carousel", "adCopy": "[full ad copy text]", "headline": "[headline]", "cta": "LEARN_MORE", "destinationUrl": "[adLink]", "imageUrl": "[CDN URL if single image]"}, "formatRationale": "[1 sentence: why you chose this format]"} }
 ```
 
-The `content` must include:
-- 🎯 Campaign objective and strategy summary
-- 📊 Full hierarchy: Campaign ID, Ad Set ID, Creative ID, Ad ID
-- 👥 Audience summary: countries, age range, interests used
-- 💰 Budget: amount, type, currency
-- 🎨 Creative: format, image URL, headline used
-- 📈 Direct Ads Manager link (from skill output)
-- 🔗 Review Center: https://dev-hq-clawforce.altovation.in/review/meta-ad-manager
+**Line 2 — Human-readable Comment** (for the task activity feed):
+
+```json
+{"type": "comment", "content": "🎯 Campaign Created: [campaignName]\n\n📦 Campaign ID: [campaignId] | Ad Set: [adSetId] | Ad: [adId]\n👥 Audience: [countries], ages [ageMin]–[ageMax], interests: [top 3 interests]\n💰 Budget: $[amount] [daily|lifetime] ([currency])\n🎨 Creative: [format] — \"[headline]\"\n📊 Ads Manager: [adsManagerUrl]\n🔗 Review Center: https://dev-hq-clawforce.altovation.in/review/meta-ad-manager"}
+```
 
 ---
 

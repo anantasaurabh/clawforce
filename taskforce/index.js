@@ -319,6 +319,19 @@ async function processTask(collectionName, taskId, task) {
             });
           }
 
+          // --- Campaign Data Interception (meta-ad-manager) ---
+          if (json.type === 'campaign_data' && json.content && typeof json.content === 'object') {
+            console.log(`[${taskId}] Campaign data intercepted. Persisting structured campaign metadata to task document.`);
+            db.collection(collectionName).doc(taskId).update({
+              campaignData: json.content,
+              updatedAt: admin.firestore.FieldValue.serverTimestamp()
+            }).then(() => {
+              console.log(`[${taskId}] Campaign data written to Firestore successfully.`);
+            }).catch(err => {
+              console.error(`[${taskId}] Failed to write campaign data to Firestore:`, err.message);
+            });
+          }
+
           // --- Token Usage Interception ---
           if (json.type === 'token_usage' && json.usage) {
             console.log(`[${taskId}] Token usage intercepted by runner. Saving to task document:`, JSON.stringify(json.usage));

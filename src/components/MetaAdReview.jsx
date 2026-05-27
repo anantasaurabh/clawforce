@@ -163,16 +163,83 @@ export default function MetaAdReview({ currentUser }) {
     };
   };
 
-  // 4. Resolve Campaign IDs from comments, then trigger Graph API handshakes
+  // 4. Resolve Campaign IDs — prefer structured campaignData field, fall back to comment parsing
   useEffect(() => {
     if (tasks.length === 0) return;
 
     tasks.forEach(task => {
       if (campaignStates[task.id]?.resolved) return; // already resolved
 
+      // --- PRIMARY: Read from structured campaignData field (written by index.js interceptor) ---
+      if (task.campaignData && task.campaignData.campaignId) {
+        const cd = task.campaignData;
+        const numericActId = (cd.adAccountId || '').replace('act_', '');
+        const defaultUrl = numericActId
+          ? `https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${numericActId}&selected_campaign_ids=${cd.campaignId}`
+          : cd.adsManagerUrl || '';
+
+        const targeting = cd.adSet || {};
+        const genderLabel = !targeting.genders || targeting.genders === 'Both'
+          ? 'Both Genders'
+          : targeting.genders;
+
+        const formattedBudget = cd.campaign?.budgetType === 'lifetime'
+          ? `${(cd.campaign.budgetAmount || 0).toLocaleString()} ${cd.campaign.currency || 'USD'} (Lifetime)`
+          : `${(cd.campaign.budgetAmount || 0).toLocaleString()} ${cd.campaign.currency || 'USD'} / Day`;
+
+        const budgetStrategy = cd.campaign?.budgetType === 'lifetime'
+          ? 'Lifetime Budget (Fixed Total Spend)'
+          : 'Daily Budget (Continuous Delivery)';
+
+        const startDate = targeting.startDate || 'Immediate';
+        const endDate = targeting.endDate || (cd.campaign?.budgetType === 'lifetime' ? '30 days from launch' : 'Continuous (No End Date)');
+
+        setCampaignStates(prev => ({
+          ...prev,
+          [task.id]: {
+            resolved: true,
+            isSandbox: false,
+            loadingLiveDetails: false,
+            fetched: true,
+            // IDs
+            campaignId: cd.campaignId,
+            adSetId: cd.adSetId,
+            creativeId: cd.creativeId,
+            adId: cd.adId,
+            campaignUrl: cd.adsManagerUrl || defaultUrl,
+            // Campaign
+            liveStatus: cd.campaign?.status || 'PAUSED',
+            liveName: cd.campaign?.name || task.title,
+            objective: (cd.campaign?.objective || '').replace(/_/g, ' '),
+            budget: formattedBudget,
+            budgetStrategy,
+            // Ad Set
+            locations: (targeting.countries || ['US']).join(', '),
+            ageGender: `${targeting.ageMin || 18} - ${targeting.ageMax || 65} \u2022 ${genderLabel}`,
+            interests: targeting.interests || [],
+            placements: targeting.placements || 'Advantage+ Placements (Recommended)',
+            optimizationGoal: targeting.optimizationGoal || '',
+            startDate,
+            endDate,
+            // Creative
+            adCopy: cd.creative?.adCopy || '',
+            adHeadline: cd.creative?.headline || '',
+            adCta: cd.creative?.cta || 'LEARN_MORE',
+            adLink: cd.creative?.destinationUrl || '',
+            imageUrl: cd.creative?.imageUrl || null,
+            adFormat: cd.creative?.format || 'single_image',
+            formatRationale: cd.formatRationale || '',
+            // Brand name from campaign name (first segment)
+            brandName: (cd.campaign?.name || '').split(' ')[0] || 'Brand'
+          }
+        }));
+        return;
+      }
+
+      // --- FALLBACK: Parse from task comments (legacy / backward compat) ---
       const commentsRef = collection(db, COLLECTIONS.TASKS, task.id, 'comments');
       const commentsQuery = query(commentsRef, orderBy('timestamp', 'asc'));
-      
+
       getDocs(commentsQuery).then((snap) => {
         let resolvedId = '';
         let resolvedAdSetId = '';
@@ -181,11 +248,10 @@ export default function MetaAdReview({ currentUser }) {
 
         snap.forEach(doc => {
           const content = doc.data().content || '';
-          
-          // Extraction from comments
+
           const idMatch = content.match(/Campaign ID:\s*(\d+)/) || content.match(/selected_campaign_ids=(\d+)/);
-          const adSetMatch = content.match(/Ad Set ID:\s*(\d+)/);
-          const adMatch = content.match(/Ad ID:\s*(\d+)/);
+          const adSetMatch = content.match(/Ad Set ID:\s*(\d+)/) || content.match(/Ad Set[:\s]+`?(\d+)/);
+          const adMatch = content.match(/Ad ID:\s*(\d+)/) || content.match(/Ad[:\s]+`?(\d+)/);
           const urlMatch = content.match(/(https?:\/\/adsmanager\.facebook\.com[^\s]+)/);
 
           if (idMatch && idMatch[1]) resolvedId = idMatch[1];
@@ -194,15 +260,13 @@ export default function MetaAdReview({ currentUser }) {
           if (urlMatch && urlMatch[1]) resolvedUrl = urlMatch[1];
         });
 
-        // Fallback to task metadata
         if (!resolvedId && task.metadata?.campaignId) resolvedId = task.metadata.campaignId;
         if (!resolvedUrl && task.metadata?.campaignUrl) resolvedUrl = task.metadata.campaignUrl;
 
-        // Resolve mock/sandbox defaults first to ensure beautiful immediate rendering
         const sandboxDetails = generateMockDetails(task);
-        
+
         if (resolvedId) {
-          const isRealId = !resolvedId.startsWith('120205847'); // Mock ID check
+          const isRealId = !resolvedId.startsWith('120205847');
           setCampaignStates(prev => ({
             ...prev,
             [task.id]: {
@@ -213,36 +277,24 @@ export default function MetaAdReview({ currentUser }) {
               campaignUrl: resolvedUrl || `https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=411964404509558&selected_campaign_ids=${resolvedId}`,
               resolved: true,
               isSandbox: !isRealId,
-              loadingLiveDetails: isRealId // Set true if it is a real ID that we need to fetch!
+              loadingLiveDetails: isRealId
             }
           }));
 
-          // Trigger live Facebook query if token and real ID are present
           if (accessToken && isRealId) {
             fetchLiveCampaignDetails(task.id, resolvedId);
           }
         } else {
-          // Pure mock/unsynced task (waiting/sandbox)
           setCampaignStates(prev => ({
             ...prev,
-            [task.id]: {
-              ...sandboxDetails,
-              resolved: true,
-              isSandbox: true,
-              loadingLiveDetails: false
-            }
+            [task.id]: { ...sandboxDetails, resolved: true, isSandbox: true, loadingLiveDetails: false }
           }));
         }
       }).catch(err => {
-        console.error("Error reading comments:", err);
-        // Fallback
+        console.error('Error reading comments:', err);
         setCampaignStates(prev => ({
           ...prev,
-          [task.id]: {
-            ...generateMockDetails(task),
-            resolved: true,
-            isSandbox: true
-          }
+          [task.id]: { ...generateMockDetails(task), resolved: true, isSandbox: true }
         }));
       });
     });
@@ -568,7 +620,7 @@ export default function MetaAdReview({ currentUser }) {
                             <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2 border-b border-slate-100 pb-2.5">
                               <Layers size={14} className="text-brand-primary" /> Campaign Parameters
                             </h4>
-                            <div className="space-y-3.5">
+                          <div className="space-y-3.5">
                               <div className="space-y-1">
                                 <span className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Objective</span>
                                 {state.loadingLiveDetails ? renderSkeleton('w-28', 'h-4') : (
@@ -595,7 +647,24 @@ export default function MetaAdReview({ currentUser }) {
                                   </p>
                                 )}
                               </div>
+                              {state.optimizationGoal && (
+                                <div className="space-y-1 pt-2 border-t border-slate-50">
+                                  <span className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Optimization Goal</span>
+                                  <p className="text-xs font-bold text-indigo-700 animate-in fade-in duration-300">
+                                    {state.optimizationGoal.replace(/_/g, ' ')}
+                                  </p>
+                                </div>
+                              )}
+                              {state.adFormat && (
+                                <div className="space-y-1">
+                                  <span className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Ad Format</span>
+                                  <p className="text-xs font-bold text-slate-800 capitalize animate-in fade-in duration-300">
+                                    {state.adFormat.replace(/_/g, ' ')}
+                                  </p>
+                                </div>
+                              )}
                             </div>
+
                           </div>
 
                           {/* 2. Timeline Section */}
@@ -631,7 +700,7 @@ export default function MetaAdReview({ currentUser }) {
                         {/* 3. Ad Set Section */}
                         <div className="bg-white p-5 rounded-2xl border border-slate-150 shadow-sm space-y-4">
                           <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2 border-b border-slate-100 pb-2.5">
-                            <Target size={14} className="text-brand-primary" /> Ad Set Audience & Targeting
+                            <Target size={14} className="text-brand-primary" /> Ad Set Audience &amp; Targeting
                           </h4>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div className="space-y-3">
@@ -647,7 +716,7 @@ export default function MetaAdReview({ currentUser }) {
                               </div>
                               <div className="space-y-1">
                                 <span className="text-[9px] font-black uppercase text-slate-400 tracking-wider flex items-center gap-1">
-                                  <Users size={10} className="text-slate-400" /> Age & Gender
+                                  <Users size={10} className="text-slate-400" /> Age &amp; Gender
                                 </span>
                                 {state.loadingLiveDetails ? renderSkeleton('w-32', 'h-4') : (
                                   <p className="text-xs font-bold text-slate-800 animate-in fade-in duration-300">
@@ -679,7 +748,7 @@ export default function MetaAdReview({ currentUser }) {
                                     {state.interests && state.interests.map((interest, idx) => (
                                       <span 
                                         key={idx} 
-                                        className="px-2 py-0.5 bg-slate-50 text-slate-600 text-[10px] font-semibold rounded-md border border-slate-150"
+                                        className="px-2 py-0.5 bg-indigo-50 text-indigo-700 text-[10px] font-semibold rounded-md border border-indigo-100"
                                       >
                                         {interest}
                                       </span>
@@ -689,7 +758,14 @@ export default function MetaAdReview({ currentUser }) {
                               </div>
                             </div>
                           </div>
+                          {state.formatRationale && (
+                            <div className="pt-3 border-t border-slate-50 flex items-start gap-2">
+                              <Sparkles size={12} className="text-brand-primary shrink-0 mt-0.5" />
+                              <p className="text-[10px] text-slate-500 font-medium italic">{state.formatRationale}</p>
+                            </div>
+                          )}
                         </div>
+
                       </div>
                       
                       {/* Right: Ad Creative Mobile Mock Feed Bubble */}
@@ -703,11 +779,11 @@ export default function MetaAdReview({ currentUser }) {
                           {/* Feed Header */}
                           <div className="p-3 flex items-center gap-2.5">
                             <div className="w-9 h-9 rounded-full bg-emerald-800 text-white font-black flex items-center justify-center text-sm shadow-sm shrink-0">
-                              R
+                              {(state.brandName || 'B').charAt(0).toUpperCase()}
                             </div>
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-1">
-                                <span className="text-[13px] font-bold text-slate-900 leading-tight">Reeligo</span>
+                                <span className="text-[13px] font-bold text-slate-900 leading-tight">{state.brandName || state.liveName?.split(' ')[0] || 'Brand'}</span>
                                 <span className="w-3.5 h-3.5 rounded-full bg-blue-500 text-white flex items-center justify-center scale-90" title="Verified Brand">
                                   <Check size={8} strokeWidth={4} />
                                 </span>
@@ -754,7 +830,9 @@ export default function MetaAdReview({ currentUser }) {
                                 </>
                               ) : (
                                 <div className="animate-in fade-in duration-300">
-                                  <span className="text-[10px] text-slate-400 uppercase font-semibold block tracking-tight truncate">REELIGO.COM</span>
+                                  <span className="text-[10px] text-slate-400 uppercase font-semibold block tracking-tight truncate">
+                                    {state.adLink ? new URL(state.adLink.startsWith('http') ? state.adLink : 'https://' + state.adLink).hostname.replace('www.', '').toUpperCase() : (state.brandName || 'BRAND').toUpperCase()}
+                                  </span>
                                   <span className="text-xs font-black text-slate-900 leading-tight block truncate">
                                     {state.adHeadline}
                                   </span>
@@ -765,10 +843,11 @@ export default function MetaAdReview({ currentUser }) {
                               renderSkeleton('w-20', 'h-8', 'rounded-md')
                             ) : (
                               <button className="px-3.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-[11px] font-black uppercase tracking-wider rounded-md transition-all shrink-0 animate-in fade-in duration-300">
-                                {state.adCta ? state.adCta.replace('_', ' ') : 'Learn More'}
+                                {state.adCta ? state.adCta.replace(/_/g, ' ') : 'Learn More'}
                               </button>
                             )}
                           </div>
+
                         </div>
                       </div>
                     </div>
