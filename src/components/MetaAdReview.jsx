@@ -116,13 +116,13 @@ export default function MetaAdReview({ currentUser }) {
 
     if (desc.toLowerCase().includes('student') || title.toLowerCase().includes('student')) {
       interests = ['Students', 'Higher Education', 'College & University'];
-      adCopy = 'Back to school made affordable! 🎓 Grab a lightweight MacBook Air M1 starting at unbeatable prices. Fast shipping and warranty included.';
+      adCopy = 'Back to school made affordable! Grab a lightweight MacBook Air M1 starting at unbeatable prices. Fast shipping and warranty included.';
       adHeadline = 'Perfect Student MacBooks - Warranty Included';
       adLink = 'https://reeligo.com/students';
       ageGender = '18 - 25 • Both Genders';
     } else if (desc.toLowerCase().includes('owner') || desc.toLowerCase().includes('business')) {
       interests = ['Small Business Owners', 'Entrepreneurship', 'Business Decision Makers'];
-      adCopy = 'Upgrade your business tech infrastructure without paying premium prices. 💻 Certified refurbished M1 MacBooks with full invoicing and tax savings.';
+      adCopy = 'Upgrade your business tech infrastructure without paying premium prices. Certified refurbished M1 MacBooks with full invoicing and tax savings.';
       adHeadline = 'Scale Your Business Tech - 1 Year Warranty';
     }
 
@@ -566,7 +566,7 @@ export default function MetaAdReview({ currentUser }) {
                           {/* 1. Campaign Section */}
                           <div className="bg-white p-5 rounded-2xl border border-slate-150 shadow-sm space-y-4">
                             <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2 border-b border-slate-100 pb-2.5">
-                              <Layers size={14} className="text-brand-primary" /> 📦 Campaign Parameters
+                              <Layers size={14} className="text-brand-primary" /> Campaign Parameters
                             </h4>
                             <div className="space-y-3.5">
                               <div className="space-y-1">
@@ -601,7 +601,7 @@ export default function MetaAdReview({ currentUser }) {
                           {/* 2. Timeline Section */}
                           <div className="bg-white p-5 rounded-2xl border border-slate-150 shadow-sm space-y-4">
                             <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2 border-b border-slate-100 pb-2.5">
-                              <Calendar size={14} className="text-brand-primary" /> 🗓️ Delivery Timeline
+                              <Calendar size={14} className="text-brand-primary" /> Delivery Timeline
                             </h4>
                             <div className="space-y-3.5">
                               <div className="space-y-1">
@@ -631,7 +631,7 @@ export default function MetaAdReview({ currentUser }) {
                         {/* 3. Ad Set Section */}
                         <div className="bg-white p-5 rounded-2xl border border-slate-150 shadow-sm space-y-4">
                           <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2 border-b border-slate-100 pb-2.5">
-                            <Target size={14} className="text-brand-primary" /> 🎯 Ad Set Audience & Targeting
+                            <Target size={14} className="text-brand-primary" /> Ad Set Audience & Targeting
                           </h4>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div className="space-y-3">
@@ -695,7 +695,7 @@ export default function MetaAdReview({ currentUser }) {
                       {/* Right: Ad Creative Mobile Mock Feed Bubble */}
                       <div className="lg:col-span-5 space-y-4">
                         <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2">
-                          <Smartphone size={14} className="text-brand-primary" /> 🎨 Ad Creative Mobile Feed Preview
+                          <Smartphone size={14} className="text-brand-primary" /> Ad Creative Mobile Feed Preview
                         </h4>
                         
                         {/* Feed Bubble Layout */}
