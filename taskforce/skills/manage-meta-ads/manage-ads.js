@@ -105,6 +105,17 @@ const OBJECTIVE_TO_BILLING = {
   OUTCOME_APP_PROMOTION: 'IMPRESSIONS'
 };
 
+// destination_type is required by Meta API v21 for certain objectives
+// https://developers.facebook.com/docs/marketing-api/reference/ad-campaign-group/ad-sets
+const OBJECTIVE_TO_DESTINATION_TYPE = {
+  OUTCOME_LEADS:       'INSTANT_FORMS',   // Lead gen on-Facebook (instant form)
+  OUTCOME_TRAFFIC:     'WEBSITE',         // Traffic to external website
+  OUTCOME_SALES:       'WEBSITE',         // Conversions on website
+  OUTCOME_ENGAGEMENT:  null,              // No destination_type for engagement
+  OUTCOME_AWARENESS:   null,              // No destination_type for awareness
+  OUTCOME_APP_PROMOTION: 'APP'            // App promotion
+};
+
 // ─── Budget Calculator ────────────────────────────────────────────────────────
 function computeBudget(amount, budgetType, currency) {
   // amount is in major currency units (e.g. 500 for $500)
@@ -395,6 +406,10 @@ function computeBudget(amount, budgetType, currency) {
         status: 'PAUSED'
       };
 
+      // destination_type: required by Meta API v21 for Leads, Traffic, Sales objectives
+      const destType = OBJECTIVE_TO_DESTINATION_TYPE[objective];
+      if (destType) adSetPayload.destination_type = destType;
+
       // For leads objective, add promoted_object page_id
       if (objective === 'OUTCOME_LEADS') {
         adSetPayload.promoted_object = JSON.stringify({ page_id: pageId });
@@ -569,7 +584,11 @@ function computeBudget(amount, budgetType, currency) {
     process.exit(1);
 
   } catch (err) {
-    console.log(JSON.stringify({ status: 'error', message: `Meta Ads skill fatal error: ${err.message}` }));
+    // Surface the real Meta API error message verbatim so the agent can see exactly what failed
+    console.log(JSON.stringify({
+      status: 'error',
+      message: `Meta Ads skill error: ${err.message}`
+    }));
     process.exit(1);
   }
 })();
