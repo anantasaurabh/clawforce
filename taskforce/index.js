@@ -102,6 +102,9 @@ async function processTask(collectionName, taskId, task) {
   if (description) {
     message += `\n\nContext/Description: ${description}`;
   }
+  if (task.mediaUrl) {
+    message += `\n\nMedia URL: ${task.mediaUrl}`;
+  }
 
   // Fetch previous comments/chat history for clarification context
   try {
