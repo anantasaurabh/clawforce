@@ -58,7 +58,13 @@ async function graphPost(path, accessToken, params) {
     'Content-Length': Buffer.byteLength(body)
   }, body);
   const json = JSON.parse(res.body);
-  if (json.error) throw new Error(`Graph API [POST /${path}]: ${json.error.message} (code ${json.error.code}, subcode ${json.error.error_subcode || 'n/a'})`);
+  if (json.error) {
+    const errMsg = `Graph API [POST /${path}]: ${json.error.message} (code ${json.error.code}, subcode ${json.error.error_subcode || 'n/a'}, type ${json.error.type || 'n/a'})`;
+    // Always log to STDERR so error is visible in terminal regardless of LLM rephrasing
+    console.error(`[Meta Ads] API ERROR: ${errMsg}`);
+    console.error(`[Meta Ads] Full error response: ${JSON.stringify(json.error)}`);
+    throw new Error(errMsg);
+  }
   return json;
 }
 
@@ -89,7 +95,7 @@ async function resolveInterestIds(names, accessToken) {
 // ─── Objective → Optimization Goal Mapping ───────────────────────────────────
 const OBJECTIVE_TO_OPTIMIZATION = {
   OUTCOME_TRAFFIC:     'LINK_CLICKS',
-  OUTCOME_LEADS:       'LINK_CLICKS',        // WEBSITE destination: link clicks to landing page
+  OUTCOME_LEADS:       'LANDING_PAGE_VIEWS', // WEBSITE destination: no pixel needed, tracks page load
   OUTCOME_ENGAGEMENT:  'POST_ENGAGEMENT',
   OUTCOME_SALES:       'OFFSITE_CONVERSIONS',
   OUTCOME_AWARENESS:   'REACH',
@@ -608,7 +614,8 @@ function computeBudget(amount, budgetType, currency) {
     process.exit(1);
 
   } catch (err) {
-    // Surface the real Meta API error message verbatim so the agent can see exactly what failed
+    // Log to stderr so error is always visible in terminal
+    console.error(`[Meta Ads] FATAL: ${err.message}`);
     console.log(JSON.stringify({
       status: 'error',
       message: `Meta Ads skill error: ${err.message}`
