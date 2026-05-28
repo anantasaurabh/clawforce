@@ -580,15 +580,15 @@ function computeBudget(amount, budgetType, currency) {
         },
         adsManagerUrl,
         message: [
-          `✅ Full campaign hierarchy created for "${campaignName}"`,
-          `- **Campaign ID**: \`${campaignId}\` (${objective})`,
-          `- **Ad Set ID**: \`${adSetId}\` — ${optimizationGoal}, targeting ${countries.join('+')} ages ${ageMin}–${ageMax}`,
-          `- **Creative ID**: \`${creativeId}\` (${adFormat})`,
-          `- **Ad ID**: \`${adId}\``,
-          `- **Budget**: ${budgetType === 'lifetime' ? `$${budgetAmount} lifetime (30 days)` : `$${budgetAmount}/day`} (${currency})`,
-          `- **Status**: PAUSED — ready for review`,
+          `Full campaign hierarchy created for "${campaignName}"`,
+          `- Campaign ID: ${campaignId} (${objective})`,
+          `- Ad Set ID: ${adSetId} — ${optimizationGoal}, targeting ${countries.join('+')} ages ${ageMin}-${ageMax}`,
+          `- Creative ID: ${creativeId} (${adFormat})`,
+          `- Ad ID: ${adId}`,
+          `- Budget: ${budgetType === 'lifetime' ? `${budgetAmount} lifetime (30 days)` : `${budgetAmount}/day`} (${currency})`,
+          `- Status: PAUSED — ready for review`,
           ``,
-          `📊 [View in Ads Manager](${adsManagerUrl})`
+          `View in Ads Manager: ${adsManagerUrl}`
         ].join('\n')
       }));
       process.exit(0);

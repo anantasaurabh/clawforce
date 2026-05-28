@@ -206,7 +206,7 @@ Choose the format that will drive the **best performance** for this specific cam
 
 ---
 
-## 📋 Final Reporting (Phase 4 Output)
+## Final Reporting (Phase 4 Output)
 
 After `create_full_campaign` returns successfully, output **TWO JSON lines** in sequence as your final response. Do not add any text between or around them.
 
@@ -215,13 +215,15 @@ After `create_full_campaign` returns successfully, output **TWO JSON lines** in 
 This is the most important output. The Review Center reads this block to display the full campaign audit card. Fill in every field accurately from what you actually built.
 
 ```json
-{"type": "campaign_data", "content": {"campaignId": "[from skill output]", "adSetId": "[from skill output]", "creativeId": "[from skill output]", "adId": "[from skill output]", "adsManagerUrl": "[from skill output]", "campaign": {"name": "[campaignName]", "objective": "[e.g. OUTCOME_TRAFFIC]", "budgetType": "daily|lifetime", "budgetAmount": 50, "currency": "USD", "status": "PAUSED"}, "adSet": {"name": "[adSetName]", "optimizationGoal": "[e.g. LINK_CLICKS]", "ageMin": 25, "ageMax": 45, "genders": "Both", "countries": ["US"], "interests": ["Entrepreneurship", "Startup"], "placements": "Advantage+ Placements", "startDate": "[YYYY-MM-DD or 'Immediate']", "endDate": "[YYYY-MM-DD or 'Continuous']"}, "creative": {"format": "single_image|carousel", "adCopy": "[full ad copy text]", "headline": "[headline]", "cta": "LEARN_MORE", "destinationUrl": "[adLink]", "imageUrl": "[CDN URL if single image]"}, "formatRationale": "[1 sentence: why you chose this format]"} }
+{"type": "campaign_data", "content": {"campaignId": "[from skill output]", "adSetId": "[from skill output]", "creativeId": "[from skill output]", "adId": "[from skill output]", "adsManagerUrl": "[from skill output — copy verbatim, do NOT construct your own URL]", "campaign": {"name": "[campaignName]", "objective": "[e.g. OUTCOME_TRAFFIC]", "budgetType": "daily|lifetime", "budgetAmount": 50, "currency": "USD", "status": "PAUSED"}, "adSet": {"name": "[adSetName]", "optimizationGoal": "[e.g. LINK_CLICKS]", "ageMin": 25, "ageMax": 45, "genders": "Both", "countries": ["US"], "interests": ["Entrepreneurship", "Startup"], "placements": "Advantage+ Placements", "startDate": "[YYYY-MM-DD or 'Immediate']", "endDate": "[YYYY-MM-DD or 'Continuous']"}, "creative": {"format": "single_image|carousel", "adCopy": "[full ad copy text]", "headline": "[headline]", "cta": "LEARN_MORE", "destinationUrl": "[adLink]", "imageUrl": "[CDN URL if single image]"}, "formatRationale": "[1 sentence: why you chose this format]"} }
 ```
 
-**Line 2 — Human-readable Comment** (for the task activity feed):
+**Line 2 — Human-readable Comment** (for the task activity feed). No emojis. Plain text only:
+
+The `adsManagerUrl` MUST be copied verbatim from the skill output (`adsManagerUrl` field). Never construct or guess the URL yourself.
 
 ```json
-{"type": "comment", "content": "🎯 Campaign Created: [campaignName]\n\n📦 Campaign ID: [campaignId] | Ad Set: [adSetId] | Ad: [adId]\n👥 Audience: [countries], ages [ageMin]–[ageMax], interests: [top 3 interests]\n💰 Budget: $[amount] [daily|lifetime] ([currency])\n🎨 Creative: [format] — \"[headline]\"\n📊 Ads Manager: [adsManagerUrl]\n🔗 Review Center: https://dev-hq-clawforce.altovation.in/review/meta-ad-manager"}
+{"type": "comment", "content": "Campaign Created: [campaignName]\n\nCampaign ID: [campaignId] | Ad Set: [adSetId] | Ad: [adId]\nAudience: [countries], ages [ageMin]-[ageMax], interests: [top 3 interests]\nBudget: [amount] [daily/lifetime] ([currency])\nCreative: [format] - '[headline]'\nAds Manager: [adsManagerUrl from skill output]\nReview Center: https://dev-hq-clawforce.altovation.in/review/meta-ad-manager"}
 ```
 
 ---
