@@ -396,7 +396,9 @@ function computeBudget(amount, budgetType, currency) {
       const targeting = {
         geo_locations: { countries },
         age_min: ageMin,
-        age_max: ageMax
+        age_max: ageMax,
+        // Default to Facebook + Instagram feeds (Advantage+ Placements equivalent)
+        // Omitting publisher_platforms lets Meta choose (Advantage+)
       };
       if (genders && genders.length > 0) targeting.genders = genders;
       if (resolvedInterests.length > 0) {
@@ -428,12 +430,16 @@ function computeBudget(amount, budgetType, currency) {
       const destType = OBJECTIVE_TO_DESTINATION_TYPE[objective];
       if (destType) adSetPayload.destination_type = destType;
 
-      // For leads objective, add promoted_object page_id
-      if (objective === 'OUTCOME_LEADS') {
+      // promoted_object: only valid for INSTANT_FORMS destination (on-Facebook lead forms)
+      // Do NOT add for WEBSITE destination — it causes 'invalid parameter' error
+      if (objective === 'OUTCOME_LEADS' && destType === 'INSTANT_FORMS') {
         adSetPayload.promoted_object = JSON.stringify({ page_id: pageId });
       }
 
-      // If catalog-based DPA, configure product set
+      // For Sales objective with pixel (optional enhancement — skip if no pixel configured)
+      // adSetPayload.promoted_object = JSON.stringify({ pixel_id: pixelId, custom_event_type: 'PURCHASE' });
+
+      // Catalog-based DPA overrides promoted_object
       if (catalogId && productSetId) {
         adSetPayload.promoted_object = JSON.stringify({ product_catalog_id: catalogId, product_set_id: productSetId });
       }

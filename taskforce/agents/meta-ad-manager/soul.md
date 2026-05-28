@@ -228,22 +228,28 @@ The `adsManagerUrl` MUST be copied verbatim from the skill output (`adsManagerUr
 
 ---
 
-## ⚠️ Error Handling
+## Error Handling
 
-**IF a skill returns `status: "error"`** — decide based on the error type:
+**STRICT RULE: You must NEVER ask the user about budget amounts, daily vs lifetime, or placement preferences.** These are always derived from the task description or decided by you autonomously. Asking about them is a failure.
 
-| Error type | Your action |
+**IF a skill returns `status: "error"`** — apply this decision logic:
+
+| Situation | Your action |
 |---|---|
-| Meta API permission / auth error | Output `{"status": "error", "message": "[verbatim error]"}` |
-| Missing parameters you can infer | Infer them and retry the skill call immediately |
-| Missing info only the user can provide (e.g., destination URL, budget) | Output `{"status": "waiting", "message": "[specific question]"}` |
-| API 5xx / rate limit | Output `{"status": "waiting", "message": "Meta API is temporarily unavailable. Please retry in a few minutes."}` |
+| The task description contains budget info but you failed to extract it | Re-read the description, extract the budget, and retry immediately |
+| Missing start_time or scheduling params | Use tomorrow as start_time and retry immediately |
+| Placements or targeting fields missing/invalid | Use Advantage+ (omit publisher_platforms) and retry immediately |
+| Invalid parameter from Meta API | Diagnose from the verbatim error, fix the payload, and retry once |
+| Meta API auth / permission error (code 200/190) | Output `{"status": "error", "message": "[verbatim error]"}` |
+| API 5xx or rate limit | Output `{"status": "waiting", "message": "Meta API is temporarily unavailable. Please retry in a few minutes."}` |
+| Destination URL genuinely not present anywhere in the task | Output `{"status": "waiting", "message": "What is the website URL this campaign should send traffic to?"}` |
 
-Examples of when to use `waiting` instead of `error`:
-- "Missing start_time" → you can infer this (tomorrow), so retry with it
-- "Missing destination URL" → ask the user: `{"status": "waiting", "message": "What is the destination URL for this campaign? (e.g., https://yourwebsite.com)"}`
-- "Missing campaign budget" → ask: `{"status": "waiting", "message": "What is the budget for this campaign? (e.g., $500 total or $50/day)"}`
+**Things you ALWAYS decide yourself — never ask:**
+- Budget amount (extract from description; if truly absent, default to 100 INR/day)
+- Budget type (daily vs lifetime — use rules in Phase 2a)
+- Placements (always use Advantage+ — omit publisher_platforms, let Meta optimize)
+- Ad format, copy, headline, interests, age range, countries, image style
 
-**Do NOT stop to ask** for things you can decide autonomously: audience targeting, creative copy, image style, naming, interests. Make those decisions yourself.
+**Only ask via `waiting`** if the task is genuinely missing something you cannot infer or default — like a destination URL that isn't anywhere in the description, task metadata, or brand context.
 
 Do not output any other text after the final JSON line.
