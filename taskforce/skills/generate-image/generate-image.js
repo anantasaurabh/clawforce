@@ -59,6 +59,39 @@ if (!rawInput || !rawInput.trim()) {
       process.exit(1);
     }
 
+    // ── SKIP_IMAGE_GENERATION shortcut (saves tokens during testing) ────────
+    const skipGen = (env.SKIP_IMAGE_GENERATION || process.env.SKIP_IMAGE_GENERATION || '').toLowerCase() === 'true';
+    if (skipGen) {
+      console.error(`[generate-image] SKIP_IMAGE_GENERATION=true — using pre-generated image to save tokens.`);
+      // Find the most recently modified .png in the temp directory
+      let cachedPath = null;
+      try {
+        const files = fs.readdirSync(tempDir)
+          .filter(f => f.endsWith('.png'))
+          .map(f => ({ f, mtime: fs.statSync(path.join(tempDir, f)).mtimeMs }))
+          .sort((a, b) => b.mtime - a.mtime);
+        if (files.length > 0) {
+          cachedPath = path.join(tempDir, files[0].f);
+          console.error(`[generate-image] Reusing cached image: ${cachedPath}`);
+        }
+      } catch (e) {
+        console.error(`[generate-image] Could not scan temp dir: ${e.message}`);
+      }
+      if (!cachedPath || !fs.existsSync(cachedPath)) {
+        console.log(JSON.stringify({ status: "error", message: "SKIP_IMAGE_GENERATION is set but no cached images found in temp directory. Run without the flag once to generate one." }));
+        process.exit(1);
+      }
+      console.log(JSON.stringify({
+        status: "success",
+        message: "Returned cached image (SKIP_IMAGE_GENERATION=true).",
+        localPath: cachedPath,
+        skipped: true
+      }));
+      process.exit(0);
+    }
+    // ── End SKIP shortcut ────────────────────────────────────────────────────
+
+
     // Retrieve visuals configuration (Logo URL & Image Guidelines)
     let logoUrl = '';
     let imageGuidelines = '';

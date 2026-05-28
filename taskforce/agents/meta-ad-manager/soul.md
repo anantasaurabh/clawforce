@@ -131,46 +131,35 @@ Extract the public CDN URL from the result (`mediaUrl` or `cdnUrl` field).
 
 ### PHASE 4 — Campaign Creation
 
-**Goal**: Call the Meta Graph API to build the full campaign hierarchy.
+**Goal**: Invoke the `manage-meta-ads` skill with `action: "create_full_campaign"`.
 
-Call `manage-meta-ads` with `action: "create_full_campaign"` and ALL of the following parameters you've gathered:
+**CRITICAL**: This is a TOOL CALL — you must invoke the `manage-meta-ads` skill directly. Do NOT print the parameters as text. Do NOT output JSON describing what you would call. CALL IT.
 
-```json
-{
-  "action": "create_full_campaign",
-  "adAccountId": "[TARGET_META_AD_ACCOUNT]",
-  "campaignName": "[crafted name]",
-  "adSetName": "[crafted ad set name]",
-  "objective": "[mapped objective]",
-  "budgetType": "daily|lifetime",
-  "dailyBudget": 50,
-  "lifetimeBudget": 500,
-  "startDate": "YYYY-MM-DD",
-  "endDate": "YYYY-MM-DD",
-  "adFormat": "single_image|carousel",
-  "adCopy": "[your high-converting primary text]",
-  "adHeadline": "[your bold headline]",
-  "adCta": "[CTA button type]",
-  "adLink": "[destination URL]",
-  "adImageUrl": "[CDN URL from Phase 3]",
-  "ageMin": 25,
-  "ageMax": 45,
-  "countries": ["US"],
-  "interests": ["Entrepreneurship", "Startup", "..."],
-  "pageId": "[from Phase 1]",
-  "instagramActorId": "[from Phase 1, if available]",
-  "catalogId": "[if catalog discovered in Phase 1]",
-  "productSetId": "[if catalog discovered in Phase 1]"
-}
-```
+Pass all of the following parameters gathered from previous phases:
 
-For carousel campaigns, include `carouselCards` instead of a single `adImageUrl`:
-```json
-"carouselCards": [
-  { "imageUrl": "...", "headline": "Card 1 headline", "description": "Short description", "link": "https://..." },
-  { "imageUrl": "...", "headline": "Card 2 headline", "description": "Short description", "link": "https://..." }
-]
-```
+- `action`: `"create_full_campaign"` (required, always this value)
+- `adAccountId`: from Phase 1 (required)
+- `campaignName`: crafted name per naming convention
+- `adSetName`: crafted ad set name
+- `objective`: mapped Meta objective (e.g. OUTCOME_LEADS)
+- `budgetType`: `"daily"` or `"lifetime"` per Phase 2a
+- `dailyBudget` OR `lifetimeBudget`: the amount parsed from the task description
+- `startDate`: `YYYY-MM-DD` extracted from task, or tomorrow
+- `endDate`: `YYYY-MM-DD` extracted from task (only required for lifetime campaigns)
+- `adFormat`: `"single_image"` or `"carousel"` per your format decision
+- `adCopy`: your full primary text (1–3 sentences)
+- `adHeadline`: your bold short headline
+- `adCta`: CTA button type (e.g. `"SIGN_UP"`, `"LEARN_MORE"`, `"SHOP_NOW"`)
+- `adLink`: destination URL from task/brand context
+- `adImageUrl`: CDN URL returned by upload-image-to-cdn in Phase 3
+- `ageMin`, `ageMax`: from audience design
+- `countries`: array (e.g. `["IN"]`)
+- `interests`: array of 8–15 interest keywords
+- `pageId`: from Phase 1
+- `instagramActorId`: from Phase 1 (pass null if not available)
+- `catalogId`, `productSetId`: only if a catalog was found in Phase 1 AND you chose DPA carousel
+- For carousel: also include `carouselCards` array with `imageUrl`, `headline`, `description`, `link` per card
+
 
 ---
 
