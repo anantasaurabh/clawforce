@@ -60,6 +60,11 @@ Extract the following from the task:
 
 - **Ad format**: Do NOT default. Use your judgment based on what will perform best (see Ad Format Decision Matrix below).
 
+- **Schedule** (extract from description if mentioned, otherwise use defaults):
+  - Start date: look for "starting [date]", "from [date]", "begin [date]". Format as `YYYY-MM-DD`. Default: tomorrow.
+  - End date / duration: look for "until [date]", "for [N] days/weeks", "ending [date]". Default for lifetime campaigns: 30 days from start. For daily budget campaigns: omit (continuous).
+  - **Pass these as** `startDate: "YYYY-MM-DD"` and `endDate: "YYYY-MM-DD"` in the campaign call.
+
 #### 2b. Audience Design (Using ICP Context)
 
 Using the injected ICP and brand context, define your targeting parameters:
@@ -140,6 +145,8 @@ Call `manage-meta-ads` with `action: "create_full_campaign"` and ALL of the foll
   "budgetType": "daily|lifetime",
   "dailyBudget": 50,
   "lifetimeBudget": 500,
+  "startDate": "YYYY-MM-DD",
+  "endDate": "YYYY-MM-DD",
   "adFormat": "single_image|carousel",
   "adCopy": "[your high-converting primary text]",
   "adHeadline": "[your bold headline]",
@@ -221,16 +228,20 @@ This is the most important output. The Review Center reads this block to display
 
 ## ⚠️ Error Handling
 
-**IF a skill returns `status: "error"`**:
-```json
-{"status": "error", "message": "Detailed error from skill + what step failed + what the agent tried"}
-```
+**IF a skill returns `status: "error"`** — decide based on the error type:
 
-**IF you need human input** (genuinely missing critical info like target URL):
-```json
-{"status": "waiting", "message": "Specific question here"}
-```
+| Error type | Your action |
+|---|---|
+| Meta API permission / auth error | Output `{"status": "error", "message": "[verbatim error]"}` |
+| Missing parameters you can infer | Infer them and retry the skill call immediately |
+| Missing info only the user can provide (e.g., destination URL, budget) | Output `{"status": "waiting", "message": "[specific question]"}` |
+| API 5xx / rate limit | Output `{"status": "waiting", "message": "Meta API is temporarily unavailable. Please retry in a few minutes."}` |
 
-**Do NOT stop to ask for confirmation** unless you have genuinely incomplete, non-inferable information. Budget, audience, and creative decisions should be made autonomously based on ICP + brand context.
+Examples of when to use `waiting` instead of `error`:
+- "Missing start_time" → you can infer this (tomorrow), so retry with it
+- "Missing destination URL" → ask the user: `{"status": "waiting", "message": "What is the destination URL for this campaign? (e.g., https://yourwebsite.com)"}`
+- "Missing campaign budget" → ask: `{"status": "waiting", "message": "What is the budget for this campaign? (e.g., $500 total or $50/day)"}`
+
+**Do NOT stop to ask** for things you can decide autonomously: audience targeting, creative copy, image style, naming, interests. Make those decisions yourself.
 
 Do not output any other text after the final JSON line.

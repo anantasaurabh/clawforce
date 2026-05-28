@@ -283,8 +283,20 @@ function computeBudget(amount, budgetType, currency) {
       const campaignStatus = params.status || 'PAUSED';
 
       // Budget
-      const budgetType  = params.budgetType || 'daily'; // 'daily' | 'lifetime'
+      const budgetType   = params.budgetType || 'daily'; // 'daily' | 'lifetime'
       const budgetAmount = params.lifetimeBudget || params.dailyBudget || 10;
+
+      // Schedule — accept YYYY-MM-DD or ISO datetime strings
+      // startDate defaults to now+5min, endDate defaults to +30 days for lifetime campaigns
+      const parseDate = (val) => {
+        if (!val) return null;
+        const d = new Date(val);
+        return isNaN(d.getTime()) ? null : d;
+      };
+      const startDateObj = parseDate(params.startDate) || new Date(Date.now() + 5 * 60 * 1000);
+      const endDateObj   = parseDate(params.endDate) || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+      const startTimeUnix = Math.floor(startDateObj.getTime() / 1000);
+      const endTimeUnix   = Math.floor(endDateObj.getTime() / 1000);
 
       // Ad copy
       const adCopy     = params.adCopy || '';
@@ -320,8 +332,8 @@ function computeBudget(amount, budgetType, currency) {
       pageId = extractId(pageId);
       instagramActorId = extractId(instagramActorId);
 
-      // Lifetime budget end date (30 days from now)
-      const endTimeIso = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+      // Lifetime budget end date (30 days from now) — used for campaign-level end_time
+      const endTimeIso = endDateObj.toISOString();
 
       // ── Step 1: Get account currency ──────────────────────────────────────
       let currency = 'USD';
@@ -403,8 +415,14 @@ function computeBudget(amount, budgetType, currency) {
         optimization_goal: optimizationGoal,
         billing_event: billingEvent,
         targeting: JSON.stringify(targeting),
-        status: 'PAUSED'
+        status: 'PAUSED',
+        start_time: String(startTimeUnix)  // Required by Meta API v21
       };
+
+      // end_time required at ad set level when using lifetime budget
+      if (budgetType === 'lifetime') {
+        adSetPayload.end_time = String(endTimeUnix);
+      }
 
       // destination_type: required by Meta API v21 for Leads, Traffic, Sales objectives
       const destType = OBJECTIVE_TO_DESTINATION_TYPE[objective];
