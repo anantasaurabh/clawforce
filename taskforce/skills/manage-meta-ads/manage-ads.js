@@ -89,7 +89,7 @@ async function resolveInterestIds(names, accessToken) {
 // ─── Objective → Optimization Goal Mapping ───────────────────────────────────
 const OBJECTIVE_TO_OPTIMIZATION = {
   OUTCOME_TRAFFIC:     'LINK_CLICKS',
-  OUTCOME_LEADS:       'LEAD_GENERATION',
+  OUTCOME_LEADS:       'LINK_CLICKS',        // WEBSITE destination: link clicks to landing page
   OUTCOME_ENGAGEMENT:  'POST_ENGAGEMENT',
   OUTCOME_SALES:       'OFFSITE_CONVERSIONS',
   OUTCOME_AWARENESS:   'REACH',
@@ -108,12 +108,12 @@ const OBJECTIVE_TO_BILLING = {
 // destination_type is required by Meta API v21 for certain objectives
 // https://developers.facebook.com/docs/marketing-api/reference/ad-campaign-group/ad-sets
 const OBJECTIVE_TO_DESTINATION_TYPE = {
-  OUTCOME_LEADS:       'INSTANT_FORMS',   // Lead gen on-Facebook (instant form)
-  OUTCOME_TRAFFIC:     'WEBSITE',         // Traffic to external website
-  OUTCOME_SALES:       'WEBSITE',         // Conversions on website
-  OUTCOME_ENGAGEMENT:  null,              // No destination_type for engagement
-  OUTCOME_AWARENESS:   null,              // No destination_type for awareness
-  OUTCOME_APP_PROMOTION: 'APP'            // App promotion
+  OUTCOME_LEADS:       'WEBSITE',       // Website-based lead capture (requires no special page permissions)
+  OUTCOME_TRAFFIC:     'WEBSITE',
+  OUTCOME_SALES:       'WEBSITE',
+  OUTCOME_ENGAGEMENT:  null,            // No destination_type for engagement
+  OUTCOME_AWARENESS:   null,            // No destination_type for awareness
+  OUTCOME_APP_PROMOTION: 'APP'
 };
 
 // ─── Budget Calculator ────────────────────────────────────────────────────────
