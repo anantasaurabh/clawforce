@@ -602,7 +602,7 @@ export default function FacebookPerformanceDashboard({ metrics }) {
                   {hasLive ? 'Ranked by reach & engagement from Facebook Graph API' : 'Illustrative data — connect your Page to see real posts'}
                 </p>
               </div>
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{data.posts.length} posts</span>
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{data.posts.length > 8 ? `Top 8 of ${data.posts.length}` : data.posts.length} posts</span>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left">
@@ -616,7 +616,7 @@ export default function FacebookPerformanceDashboard({ metrics }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-50">
-                  {data.posts.map((p, i) => <PostRow key={i} post={p} />)}
+                  {data.posts.slice(0, 8).map((p, i) => <PostRow key={i} post={p} />)}
                 </tbody>
               </table>
               {data.posts.length === 0 && (

@@ -84,7 +84,7 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
       axios.get(`${GRAPH}/${pageId}/posts`, {
         params: {
           fields: 'id,message,created_time,attachments,full_picture,insights.metric(post_impressions_unique,post_clicks,post_reactions_like_total,post_reactions_love_total)',
-          limit: 10,
+          limit: 100,
           since,
           until,
           access_token: pageToken
@@ -247,7 +247,14 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
         let type = 'TEXT';
         if (attachments?.type === 'share') type = 'LINK';
         else if (attachments?.type === 'photo') type = 'IMAGE';
-        else if (attachments?.type === 'video_inline') type = 'VIDEO';
+        else if (attachments?.type === 'video_inline') {
+          const urlStr = attachments?.target?.url || attachments?.url || '';
+          if (urlStr.includes('/reel/') || urlStr.includes('/reels/')) {
+            type = 'REEL';
+          } else {
+            type = 'VIDEO';
+          }
+        }
         else if (attachments?.type === 'album') type = 'CAROUSEL';
 
         const reach = postInsights['post_impressions_unique'] || postInsights['post_impressions'] || 0;
@@ -269,6 +276,7 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
           thumbnail: post.full_picture || null
         });
       });
+      posts.sort((a, b) => b.reach - a.reach);
     }
 
     // 10. Build the full response
@@ -311,7 +319,7 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
           { label: 'Leads', value: Math.round(totalEngagement * 0.006) },
         ],
 
-        posts: posts.slice(0, 8)
+        posts: posts
       }
     };
 
