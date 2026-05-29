@@ -61,13 +61,11 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
     const { since, until } = getDateRange(timeRange, startDate, endDate);
     const periodParam = 'day';
 
-    // 3. Fetch multiple insight metrics in parallel
+    // 3. Fetch multiple insight metrics in parallel (NPE and Classic Page compatible)
     const insightMetrics = [
-      'page_impressions',           // total reach
       'page_impressions_unique',    // unique reach
-      'page_engaged_users',         // engaged users
       'page_post_engagements',      // total engagement actions
-      'page_fan_adds',              // new fans
+      'page_daily_follows',         // new followers
       'page_views_total',           // page views
     ];
 
@@ -144,9 +142,9 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
     }
 
     // 5. Build chart data from daily impressions
-    const reachByDay = insightData['page_impressions_unique'] || insightData['page_impressions'] || [];
-    const engByDay = insightData['page_post_engagements'] || insightData['page_engaged_users'] || [];
-    const fanAddsByDay = insightData['page_fan_adds'] || [];
+    const reachByDay = insightData['page_impressions_unique'] || [];
+    const engByDay = insightData['page_post_engagements'] || [];
+    const fanAddsByDay = insightData['page_daily_follows'] || [];
 
     const chartData = reachByDay.map((pt, i) => ({
       date: pt.end_time ? pt.end_time.split('T')[0] : `Day ${i + 1}`,
