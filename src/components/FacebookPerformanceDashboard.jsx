@@ -817,19 +817,20 @@ export default function FacebookPerformanceDashboard({ metrics }) {
 function buildDashboardData(metrics) {
   const fb = metrics?.facebook;
   const chartData = metrics?.chartData || [];
+  const isDemo = !metrics; // If metrics is null/undefined, we are in illustrative demo mode
 
   // ── KPI from real data ────────────────────────────────────────
-  const reach       = fb?.kpi?.totalReach       ?? 28400;
-  const engagement  = fb?.kpi?.totalEngagement  ?? 1950;
-  const fanAdds     = fb?.kpi?.followerGrowth   ?? 842;
-  const totalFans   = fb?.kpi?.totalFans        ?? 24800;
+  const reach       = fb?.kpi?.totalReach       ?? (isDemo ? 28400 : 0);
+  const engagement  = fb?.kpi?.totalEngagement  ?? (isDemo ? 1950 : 0);
+  const fanAdds     = fb?.kpi?.followerGrowth   ?? (isDemo ? 842 : 0);
+  const totalFans   = fb?.kpi?.totalFans        ?? (isDemo ? 24800 : 0);
   const videoViews  = fb?.kpi?.videoViews       ?? 0;
-  const engRate     = fb?.kpi?.engagementRate   ?? (reach > 0 ? ((engagement / reach) * 100) : 4.2);
+  const engRate     = fb?.kpi?.engagementRate   ?? (reach > 0 ? ((engagement / reach) * 100) : (isDemo ? 4.2 : 0));
 
   // Sparklines from chart data or fallback arrays
-  const reachSpark  = chartData.length >= 2 ? chartData.map(d => d.reach)      : [22000,24000,20000,26000,28000,30000,29000,32000,35000,33000,38000,42000,40000,45000];
-  const engSpark    = chartData.length >= 2 ? chartData.map(d => d.engagement) : [800,950,820,1100,980,1200,1050,1300,1180,1400,1250,1500,1350,1600];
-  const fanSpark    = chartData.length >= 2 ? chartData.map(d => d.newFans || 0) : [40,55,48,72,65,80,88,76,95,102,98,115,108,124];
+  const reachSpark  = chartData.length >= 2 ? chartData.map(d => d.reach)      : (isDemo ? [22000,24000,20000,26000,28000,30000,29000,32000,35000,33000,38000,42000,40000,45000] : Array(14).fill(0));
+  const engSpark    = chartData.length >= 2 ? chartData.map(d => d.engagement) : (isDemo ? [800,950,820,1100,980,1200,1050,1300,1180,1400,1250,1500,1350,1600] : Array(14).fill(0));
+  const fanSpark    = chartData.length >= 2 ? chartData.map(d => d.newFans || 0) : (isDemo ? [40,55,48,72,65,80,88,76,95,102,98,115,108,124] : Array(14).fill(0));
 
   // ── Funnel ────────────────────────────────────────────────────
   const funnelStages = fb?.funnel ?? [
@@ -843,12 +844,56 @@ function buildDashboardData(metrics) {
   const clicksPct = reach > 0 ? ((funnelStages[2]?.value / reach) * 100).toFixed(2) : '0.00';
 
   // ── Posts from real data ──────────────────────────────────────
-  const posts = fb?.posts ?? [
+  const posts = fb?.posts ?? (isDemo ? [
     { title: 'Why AI Changes Everything for Small Business', date: 'May 20', type: 'REEL',     reach: 142502, engagement: '12.4k', ctr: '3.4', thumbnail: null },
     { title: '10 Metrics That Actually Matter in 2026',       date: 'May 18', type: 'IMAGE',    reach: 88110,  engagement: '4.1k',  ctr: '1.8', thumbnail: null },
     { title: 'Step-by-Step: Automate Your Content in 30 Days', date: 'May 15', type: 'CAROUSEL', reach: 212492, engagement: '18.2k', ctr: '4.2', thumbnail: null },
     { title: 'Behind the Scenes: Our AI Content Process',     date: 'May 12', type: 'VIDEO',    reach: 65401,  engagement: '3.8k',  ctr: '0.9', thumbnail: null },
     { title: 'Client Win: 10× ROI in 30 Days',               date: 'May 10', type: 'IMAGE',    reach: 55820,  engagement: '6.2k',  ctr: '2.1', thumbnail: null },
+  ] : []);
+
+  // Dynamic format calculator
+  const formatStats = {
+    REEL: { reach: 0, count: 0, history: [] },
+    VIDEO: { reach: 0, count: 0, history: [] },
+    IMAGE: { reach: 0, count: 0, history: [] },
+    CAROUSEL: { reach: 0, count: 0, history: [] }
+  };
+
+  posts.forEach(post => {
+    const t = post.type;
+    if (formatStats[t]) {
+      formatStats[t].reach += typeof post.reach === 'number' ? post.reach : parseFloat(post.reach) || 0;
+      formatStats[t].count += 1;
+      formatStats[t].history.push(typeof post.reach === 'number' ? post.reach : parseFloat(post.reach) || 0);
+    }
+  });
+
+  const liveFormats = [
+    {
+      type: 'Reels',
+      icon: Film,
+      reach: formatStats.REEL.count > 0 ? fmtNum(formatStats.REEL.reach) : '0',
+      barData: formatStats.REEL.history.length >= 2 ? formatStats.REEL.history.slice(-7) : [0, 0, 0, 0, 0, 0, 0]
+    },
+    {
+      type: 'Video',
+      icon: Video,
+      reach: formatStats.VIDEO.count > 0 ? fmtNum(formatStats.VIDEO.reach) : '0',
+      barData: formatStats.VIDEO.history.length >= 2 ? formatStats.VIDEO.history.slice(-7) : [0, 0, 0, 0, 0, 0, 0]
+    },
+    {
+      type: 'Image',
+      icon: ImageIcon,
+      reach: formatStats.IMAGE.count > 0 ? fmtNum(formatStats.IMAGE.reach) : '0',
+      barData: formatStats.IMAGE.history.length >= 2 ? formatStats.IMAGE.history.slice(-7) : [0, 0, 0, 0, 0, 0, 0]
+    },
+    {
+      type: 'Carousel',
+      icon: Repeat2,
+      reach: formatStats.CAROUSEL.count > 0 ? fmtNum(formatStats.CAROUSEL.reach) : '0',
+      barData: formatStats.CAROUSEL.history.length >= 2 ? formatStats.CAROUSEL.history.slice(-7) : [0, 0, 0, 0, 0, 0, 0]
+    }
   ];
 
   return {
@@ -878,22 +923,22 @@ function buildDashboardData(metrics) {
       { label: 'Total Engagement', value: fmtNum(engagement) },
     ],
 
-    chartPoints: chartData.length ? chartData : [
+    chartPoints: chartData.length ? chartData : (isDemo ? [
       { date: 'Apr 21', reach: 3100 }, { date: 'Apr 22', reach: 3500 }, { date: 'Apr 23', reach: 2900 },
       { date: 'Apr 24', reach: 4200 }, { date: 'Apr 25', reach: 4500 }, { date: 'Apr 26', reach: 5100 },
       { date: 'Apr 27', reach: 5100 },
-    ],
+    ] : []),
 
     posts,
 
-    formats: [
+    formats: isDemo ? [
       { type: 'Reels',    icon: Film,      reach: '482.1k', barData: [40, 55, 48, 70, 65, 85, 100] },
       { type: 'Video',    icon: Video,     reach: '128.5k', barData: [80, 75, 70, 68, 72, 65, 60] },
       { type: 'Image',    icon: ImageIcon, reach: '94.2k',  barData: [50, 58, 62, 70, 74, 80, 88] },
       { type: 'Carousel', icon: Repeat2,   reach: '215.0k', barData: [30, 42, 55, 68, 80, 92, 100] },
-    ],
+    ] : liveFormats,
 
-    ageGroups: fb?.ageGroups ?? [
+    ageGroups: fb?.ageGroups ?? (isDemo ? [
       { age: '13-17', reach: 4  },
       { age: '18-24', reach: 22 },
       { age: '25-34', reach: 35 },
@@ -901,25 +946,25 @@ function buildDashboardData(metrics) {
       { age: '45-54', reach: 11 },
       { age: '55-64', reach: 4  },
       { age: '65+',   reach: 2  },
-    ],
+    ] : []),
 
-    genderSplit: fb?.genderSplit ?? [
+    genderSplit: fb?.genderSplit ?? (isDemo ? [
       { label: 'Women', value: 58, color: '#059669' },
       { label: 'Men',   value: 42, color: '#6ee7b7' },
-    ],
+    ] : []),
 
-    topLocations: fb?.topLocations ?? [
+    topLocations: fb?.topLocations ?? (isDemo ? [
       { country: 'United States',  pct: 42.8 },
       { country: 'United Kingdom', pct: 15.2 },
       { country: 'Germany',        pct: 9.4  },
       { country: 'Australia',      pct: 7.1  },
       { country: 'Canada',         pct: 5.8  },
-    ],
+    ] : []),
 
     devices: [
-      { type: 'Mobile',  pct: 82.4, icon: Smartphone },
-      { type: 'Desktop', pct: 15.2, icon: Monitor    },
-      { type: 'Tablet',  pct: 2.4,  icon: Tablet     },
+      { type: 'Mobile',  pct: isDemo ? 82.4 : 0, icon: Smartphone },
+      { type: 'Desktop', pct: isDemo ? 15.2 : 0, icon: Monitor    },
+      { type: 'Tablet',  pct: isDemo ? 2.4 : 0,  icon: Tablet     },
     ],
 
     audienceGrowth: fanSpark,
@@ -928,25 +973,25 @@ function buildDashboardData(metrics) {
       netNew: fmtNum(fanAdds),
     },
 
-    heatmap: [
+    heatmap: isDemo ? [
       [1,2,3,5,4,3],[2,3,4,7,6,5],[1,2,5,8,7,4],
       [2,4,6,9,8,6],[3,5,7,10,9,7],[4,6,8,7,6,5],[3,5,6,5,4,3],
-    ],
+    ] : Array(7).fill(Array(6).fill(0)),
 
     video: {
-      stopRatio:    68,
-      holdRate:     32,
-      dropOff:      53,
-      avgWatchTime: '0:24',
-      completionRate: 18.5,
+      stopRatio:    isDemo ? 68 : 0,
+      holdRate:     isDemo ? 32 : 0,
+      dropOff:      isDemo ? 53 : 0,
+      avgWatchTime: isDemo ? '0:24' : '—',
+      completionRate: isDemo ? 18.5 : 0,
       uniqueViewers: videoViews > 0 ? Math.round(videoViews * 0.7) : 0,
-      retentionCurve:     [100,90,80,72,58,48,40,34,28,24,20,17,14,12,10,8,7,6,5,4,4,3,3,2,2,2,1,1,1,1,1],
-      prevRetentionCurve: [100,88,76,65,52,42,34,28,23,19,16,13,11,9,8,7,6,5,4,4,3,3,2,2,2,1,1,1,1,1,1],
-      topCreatives: [
+      retentionCurve:     isDemo ? [100,90,80,72,58,48,40,34,28,24,20,17,14,12,10,8,7,6,5,4,4,3,3,2,2,2,1,1,1,1,1] : Array(31).fill(0),
+      prevRetentionCurve: isDemo ? [100,88,76,65,52,42,34,28,23,19,16,13,11,9,8,7,6,5,4,4,3,3,2,2,2,1,1,1,1,1,1] : Array(31).fill(0),
+      topCreatives: isDemo ? [
         { name: 'Why AI Changes Everything.mp4', uploaded: '4d ago', type: 'Reels',  retention: 42.8, ctr: 3.12 },
         { name: 'Product Explainer Final.mp4',   uploaded: '1w ago', type: 'Video',  retention: 38.2, ctr: 2.45 },
         { name: 'Testimonial Hook V3.mp4',       uploaded: '2w ago', type: 'Reels',  retention: 34.1, ctr: 1.98 },
-      ],
+      ] : [],
     },
   };
 }
