@@ -87,7 +87,7 @@ function FunnelChart({ stages }) {
   const maxVal = stages[0].value || 1;
   const TOTAL_W = 560;
   const STAGE_H = 52;
-  const GAP = 6;
+  const GAP = 20;
   const MIN_W = 120;
   const colors = ['#059669', '#10b981', '#34d399', '#6ee7b7', '#a7f3d0'];
 
@@ -170,9 +170,9 @@ function FunnelChart({ stages }) {
                   y={y + STAGE_H + GAP / 2}
                   textAnchor="middle"
                   dominantBaseline="middle"
-                  fontSize="9"
-                  fill="#94a3b8"
-                  fontWeight="600"
+                  fontSize="10"
+                  fill="#475569"
+                  fontWeight="800"
                 >
                   ↓ {dropPct}% drop-off
                 </text>
