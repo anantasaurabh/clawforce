@@ -406,8 +406,10 @@ function computeBudget(amount, budgetType, currency) {
         geo_locations: { countries },
         age_min: ageMin,
         age_max: ageMax,
-        // Default to Facebook + Instagram feeds (Advantage+ Placements equivalent)
-        // Omitting publisher_platforms lets Meta choose (Advantage+)
+        // Required by Meta API v21: explicitly declare Advantage+ Audience preference.
+        // 0 = use our manual targeting spec as-is (no AI expansion)
+        // 1 = allow Meta to expand beyond our spec using AI
+        targeting_automation: { advantage_audience: 0 }
       };
       if (genders && genders.length > 0) targeting.genders = genders;
       if (resolvedInterests.length > 0) {
