@@ -102,11 +102,17 @@ function FunnelChart({ stages }) {
         preserveAspectRatio="xMidYMid meet"
       >
         {stages.map((stage, i) => {
-          const ratio = Math.max(stage.value / maxVal, MIN_W / TOTAL_W);
+          const logMax = Math.log10(maxVal);
+          const logVal = Math.log10(Math.max(stage.value, 1));
+          const ratio = logMax > 0 ? Math.max(logVal / logMax, 0.25) : 0.25;
           const stageW = Math.round(ratio * TOTAL_W);
-          const nextRatio = i < stages.length - 1
-            ? Math.max(stages[i + 1].value / maxVal, MIN_W / TOTAL_W)
-            : ratio * 0.85;
+
+          const nextLogVal = i < stages.length - 1 
+            ? Math.log10(Math.max(stages[i + 1].value, 1)) 
+            : null;
+          const nextRatio = nextLogVal !== null 
+            ? (logMax > 0 ? Math.max(nextLogVal / logMax, 0.2) : 0.2) 
+            : ratio * 0.7;
           const nextW = Math.round(nextRatio * TOTAL_W);
 
           const y = i * (STAGE_H + GAP);
