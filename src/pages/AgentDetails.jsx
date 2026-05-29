@@ -140,6 +140,30 @@ export default function AgentDetails() {
   const [timeRange, setTimeRange] = useState('7d');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [dateError, setDateError] = useState('');
+
+  useEffect(() => {
+    if (timeRange === 'custom') {
+      if (startDate && endDate) {
+        const start = new Date(startDate);
+        const end = new Date(endDate);
+        const diffDays = Math.ceil(Math.abs(end - start) / (1000 * 60 * 60 * 24));
+        const maxLimit = 93;
+
+        if (start > end) {
+          setDateError('Start date must be before end date.');
+        } else if (diffDays > maxLimit) {
+          setDateError(`Meta Graph API allows a maximum range of 93 days. Selected range: ${diffDays} days.`);
+        } else {
+          setDateError('');
+        }
+      } else {
+        setDateError('Please select both start and end dates.');
+      }
+    } else {
+      setDateError('');
+    }
+  }, [startDate, endDate, timeRange]);
 
   useEffect(() => {
     if (agent?.requiredAuths?.length > 0 && !selectedProvider) {
@@ -201,7 +225,7 @@ export default function AgentDetails() {
         return;
       }
 
-      if (timeRange !== 'custom' || (startDate && endDate)) {
+      if (timeRange !== 'custom' || (startDate && endDate && !dateError)) {
         fetchMetrics();
       }
     }
@@ -820,20 +844,31 @@ export default function AgentDetails() {
                   </div>
 
                   {timeRange === 'custom' && (
-                    <div className="flex items-center gap-2 animate-in fade-in slide-in-from-left-2 duration-300">
-                      <input
-                        type="date"
-                        value={startDate}
-                        onChange={(e) => setStartDate(e.target.value)}
-                        className="px-3 py-2 bg-slate-50 border border-slate-100 rounded-lg text-[10px] font-black uppercase text-slate-700 focus:outline-none focus:ring-4 focus:ring-brand-primary/5 focus:border-brand-primary/20 transition-all"
-                      />
-                      <span className="text-slate-300 text-[10px] font-black">TO</span>
-                      <input
-                        type="date"
-                        value={endDate}
-                        onChange={(e) => setEndDate(e.target.value)}
-                        className="px-3 py-2 bg-slate-50 border border-slate-100 rounded-lg text-[10px] font-black uppercase text-slate-700 focus:outline-none focus:ring-4 focus:ring-brand-primary/5 focus:border-brand-primary/20 transition-all"
-                      />
+                    <div className="flex flex-col gap-1.5 animate-in fade-in slide-in-from-left-2 duration-300">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="date"
+                          value={startDate}
+                          max={new Date().toISOString().split('T')[0]}
+                          min={new Date(Date.now() - 365 * 2 * 86400 * 1000).toISOString().split('T')[0]}
+                          onChange={(e) => setStartDate(e.target.value)}
+                          className="px-3 py-2 bg-slate-50 border border-slate-100 rounded-lg text-[10px] font-black uppercase text-slate-700 focus:outline-none focus:ring-4 focus:ring-brand-primary/5 focus:border-brand-primary/20 transition-all cursor-pointer"
+                        />
+                        <span className="text-slate-300 text-[10px] font-black">TO</span>
+                        <input
+                          type="date"
+                          value={endDate}
+                          max={new Date().toISOString().split('T')[0]}
+                          min={new Date(Date.now() - 365 * 2 * 86400 * 1000).toISOString().split('T')[0]}
+                          onChange={(e) => setEndDate(e.target.value)}
+                          className="px-3 py-2 bg-slate-50 border border-slate-100 rounded-lg text-[10px] font-black uppercase text-slate-700 focus:outline-none focus:ring-4 focus:ring-brand-primary/5 focus:border-brand-primary/20 transition-all cursor-pointer"
+                        />
+                      </div>
+                      {dateError && (
+                        <p className="text-[9px] font-black text-rose-500 uppercase tracking-widest leading-none mt-1 animate-in fade-in duration-200">
+                          ⚠️ {dateError}
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
