@@ -101,10 +101,10 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
       }),
       // Demographics (deprecated on NPE, mocked/skipped)
       Promise.resolve({ data: { data: [] } }),
-      // Cumulative followers count (lifetime)
-      axios.get(`${GRAPH}/${pageId}/insights`, {
+      // Cumulative followers count (lifetime Page node field)
+      axios.get(`${GRAPH}/${pageId}`, {
         params: {
-          metric: 'page_follows',
+          fields: 'followers_count',
           access_token: pageToken
         }
       })
@@ -152,12 +152,10 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
     const totalEngagement = chartData.reduce((s, d) => s + d.engagement, 0);
     const totalFanAdds = chartData.reduce((s, d) => s + (d.newFans || 0), 0);
 
-    // Get the most recent page_follows value from fansRes
+    // Get the lifetime followers count from Page node details
     let totalFollowers = 0;
     if (fansRes && fansRes.status === 'fulfilled') {
-      const fansElements = fansRes.value.data.data || [];
-      const followsData = fansElements.find(m => m.name === 'page_follows')?.values || [];
-      totalFollowers = followsData.length > 0 ? (followsData[followsData.length - 1]?.value || 0) : 0;
+      totalFollowers = fansRes.value.data?.followers_count || 0;
     }
 
     const engagementRate = totalReach > 0 ? ((totalEngagement / totalReach) * 100).toFixed(2) : '0.00';
