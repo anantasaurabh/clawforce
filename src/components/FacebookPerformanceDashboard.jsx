@@ -89,7 +89,7 @@ function FunnelChart({ stages }) {
   const STAGE_H = 52;
   const GAP = 20;
   const MIN_W = 120;
-  const colors = ['#059669', '#10b981', '#34d399', '#6ee7b7', '#a7f3d0'];
+  const colors = ['#10b981', '#059669', '#047857', '#065f46'];
 
   const totalH = stages.length * (STAGE_H + GAP);
 
