@@ -86,6 +86,7 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
           fields: 'id,message,created_time,attachments,full_picture,insights.metric(post_impressions_unique,post_clicks,post_reactions_like_total,post_reactions_love_total)',
           limit: 10,
           since,
+          until,
           access_token: pageToken
         }
       }),
