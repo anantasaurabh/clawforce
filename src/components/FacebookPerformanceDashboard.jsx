@@ -575,17 +575,17 @@ export default function FacebookPerformanceDashboard({ metrics }) {
 
           {/* KPI Row 1 */}
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-            <MetricCard label="Total Reach"       value={data.kpi.reach.value}          sparkData={data.kpi.reach.spark}          icon={Eye}          iconColor="blue"   trendLabel="Unique impressions" />
+            <MetricCard label="Total Reach"       value={data.kpi.reach.value}          sparkData={data.kpi.reach.spark}          icon={Eye}          iconColor="emerald"   trendLabel="Unique impressions" />
             <MetricCard label="Engagement Rate"   value={data.kpi.engagementRate.value}  sparkData={data.kpi.engagementRate.spark}  icon={Heart}        iconColor="emerald" trendLabel="Reactions + comments" />
-            <MetricCard label="Follower Growth"   value={data.kpi.followerGrowth.value}  sparkData={data.kpi.followerGrowth.spark}  icon={Users}        iconColor="violet" trendLabel="Net new page followers" />
-            <MetricCard label="Total Followers"   value={data.kpi.totalFans.value}       sparkData={data.kpi.totalFans.spark}       icon={Target}       iconColor="amber"  trendLabel="Cumulative page followers" />
+            <MetricCard label="Follower Growth"   value={data.kpi.followerGrowth.value}  sparkData={data.kpi.followerGrowth.spark}  icon={Users}        iconColor="emerald" trendLabel="Net new page followers" />
+            <MetricCard label="Total Followers"   value={data.kpi.totalFans.value}       sparkData={data.kpi.totalFans.spark}       icon={Target}       iconColor="emerald"  trendLabel="Cumulative page followers" />
           </div>
 
           {/* KPI Row 2 */}
           <div className="grid grid-cols-2 xl:grid-cols-3 gap-4">
             <MetricCard label="Total Engagement"  value={data.kpi.totalEngagement.value} sparkData={data.kpi.totalEngagement.spark} icon={Activity}     iconColor="emerald" trendLabel="All interactions" />
-            <MetricCard label="Video Views"       value={data.kpi.videoViews.value}      sparkData={data.kpi.videoViews.spark}      icon={Video}        iconColor="blue"   trendLabel="Total video plays" />
-            <MetricCard label="Est. Link Clicks"  value={data.kpi.linkClicks.value}      sparkData={data.kpi.linkClicks.spark}      icon={MousePointer2} iconColor="amber" trendLabel="Estimated from engagement" />
+            <MetricCard label="Video Views"       value={data.kpi.videoViews.value}      sparkData={data.kpi.videoViews.spark}      icon={Video}        iconColor="emerald"   trendLabel="Total video plays" />
+            <MetricCard label="Est. Link Clicks"  value={data.kpi.linkClicks.value}      sparkData={data.kpi.linkClicks.spark}      icon={MousePointer2} iconColor="emerald" trendLabel="Estimated from engagement" />
           </div>
 
           {/* Conversion Funnel */}
