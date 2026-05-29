@@ -117,11 +117,11 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
       if (res.status === 'rejected') {
         const status = res.reason?.response?.status;
         const errData = res.reason?.response?.data?.error;
-        console.error('[Facebook Perf] API Request failed:', res.reason?.response?.data || res.reason?.message);
+        console.warn('[Facebook Perf] API Request failed:', res.reason?.response?.data || res.reason?.message);
         if (
           status === 190 || status === 401 || status === 403 ||
-          errData?.code === 190 || errData?.code === 10 || errData?.code === 200 ||
-          errData?.type === 'OAuthException'
+          errData?.code === 190 || errData?.code === 102 ||
+          (errData?.code >= 200 && errData?.code <= 299)
         ) {
           return { error: 'Authorization Required', provider: 'facebook' };
         }
