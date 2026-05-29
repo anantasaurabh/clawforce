@@ -54,6 +54,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import TaskDetailsModal from '../components/TaskDetailsModal';
+import FacebookPerformanceDashboard from '../components/FacebookPerformanceDashboard';
 // removed OAUTH_PROVIDERS
 
 function cn(...inputs) {
@@ -843,12 +844,18 @@ export default function AgentDetails() {
 
 
                   {loadingMetrics && !metrics ? (
+                    selectedProvider === 'facebook' ? (
+                      <FacebookPerformanceDashboard metrics={null} />
+                    ) : (
                     <div className="flex items-center justify-center py-20">
                       <Loader2 className="animate-spin text-brand-primary" size={40} />
                     </div>
+                    )
                   ) : (metrics && metrics.summary) ? (
-
-
+                    <>
+                    {selectedProvider === 'facebook' ? (
+                      <FacebookPerformanceDashboard metrics={metrics} />
+                    ) : (
                     <div className="space-y-10 animate-in fade-in duration-500">
                       {/* Summary Cards */}
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -956,6 +963,8 @@ export default function AgentDetails() {
                         </div>
                       </div>
                     </div>
+                    )}
+                    </>
                   ) : metrics?.error === 'Authorization Required' ? (
                     <div className="py-20 text-center space-y-6">
                       <div className="w-16 h-16 bg-brand-primary/10 rounded-full flex items-center justify-center mx-auto text-brand-primary">
@@ -980,9 +989,13 @@ export default function AgentDetails() {
                       </button>
                     </div>
                   ) : (
+                    selectedProvider === 'facebook' ? (
+                      <FacebookPerformanceDashboard metrics={null} />
+                    ) : (
                     <div className="py-20 text-center">
                       <p className="text-slate-400 font-medium">No metrics data available for this provider.</p>
                     </div>
+                    )
                   )}
 
                 </div>
