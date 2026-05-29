@@ -247,7 +247,12 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
         let type = 'TEXT';
         if (attachments?.type === 'share') type = 'LINK';
         else if (attachments?.type === 'photo') type = 'IMAGE';
-        else if (attachments?.type === 'video_inline') {
+        else if (
+          attachments?.type === 'video_inline' ||
+          attachments?.type === 'video' ||
+          attachments?.type === 'video_autoplay' ||
+          attachments?.type === 'video_direct_response'
+        ) {
           const urlStr = attachments?.target?.url || attachments?.url || '';
           if (urlStr.includes('/reel/') || urlStr.includes('/reels/')) {
             type = 'REEL';
