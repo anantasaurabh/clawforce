@@ -893,7 +893,7 @@ function buildDashboardData(metrics) {
       { type: 'Carousel', icon: Repeat2,   reach: '215.0k', barData: [30, 42, 55, 68, 80, 92, 100] },
     ],
 
-    ageGroups: [
+    ageGroups: fb?.ageGroups ?? [
       { age: '13-17', reach: 4  },
       { age: '18-24', reach: 22 },
       { age: '25-34', reach: 35 },
@@ -903,12 +903,12 @@ function buildDashboardData(metrics) {
       { age: '65+',   reach: 2  },
     ],
 
-    genderSplit: [
+    genderSplit: fb?.genderSplit ?? [
       { label: 'Women', value: 58, color: '#059669' },
       { label: 'Men',   value: 42, color: '#6ee7b7' },
     ],
 
-    topLocations: [
+    topLocations: fb?.topLocations ?? [
       { country: 'United States',  pct: 42.8 },
       { country: 'United Kingdom', pct: 15.2 },
       { country: 'Germany',        pct: 9.4  },

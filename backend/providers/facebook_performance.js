@@ -72,7 +72,7 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
       'page_views_total',           // page views
     ];
 
-    const [insightsRes, postsRes, videoInsightsRes] = await Promise.allSettled([
+    const [insightsRes, postsRes, videoInsightsRes, demoRes] = await Promise.allSettled([
       // Page-level insights (daily)
       axios.get(`${GRAPH}/${pageId}/insights`, {
         params: {
@@ -101,8 +101,32 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
           until,
           access_token: pageToken
         }
+      }),
+      // Lifetime demographics (needs read_insights)
+      axios.get(`${GRAPH}/${pageId}/insights`, {
+        params: {
+          metric: 'page_fans_gender_age,page_fans_country',
+          period: 'lifetime',
+          access_token: pageToken
+        }
       })
     ]);
+
+    // Check for authorization/permission failures
+    for (const res of [insightsRes, postsRes, videoInsightsRes, demoRes]) {
+      if (res.status === 'rejected') {
+        const status = res.reason?.response?.status;
+        const errData = res.reason?.response?.data?.error;
+        console.error('[Facebook Perf] API Request failed:', res.reason?.response?.data || res.reason?.message);
+        if (
+          status === 190 || status === 401 || status === 403 ||
+          errData?.code === 190 || errData?.code === 10 || errData?.code === 200 ||
+          errData?.type === 'OAuthException'
+        ) {
+          return { error: 'Authorization Required', provider: 'facebook' };
+        }
+      }
+    }
 
     // 4. Process page insights
     const insightData = {};
@@ -111,12 +135,6 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
       elements.forEach(metric => {
         insightData[metric.name] = metric.values || [];
       });
-    } else {
-      console.error('[Facebook Perf] Insights fetch failed:', insightsRes.reason?.response?.data || insightsRes.reason?.message);
-      // If auth fails, return the auth error
-      if (insightsRes.reason?.response?.status === 190 || insightsRes.reason?.response?.status === 401) {
-        return { error: 'Authorization Required', provider: 'facebook' };
-      }
     }
 
     // 5. Build chart data from daily impressions
@@ -152,7 +170,69 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
       });
     }
 
-    // 8. Process posts data
+    // 8. Process demographics insights
+    let ageGroups = null;
+    let genderSplit = null;
+    let topLocations = null;
+
+    if (demoRes.status === 'fulfilled') {
+      const demoElements = demoRes.value.data.data || [];
+      const genderAgeData = demoElements.find(m => m.name === 'page_fans_gender_age')?.values?.[0]?.value || {};
+      const countryData = demoElements.find(m => m.name === 'page_fans_country')?.values?.[0]?.value || {};
+
+      let femaleTotal = 0;
+      let maleTotal = 0;
+      const ageRanges = {
+        '13-17': 0,
+        '18-24': 0,
+        '25-34': 0,
+        '35-44': 0,
+        '45-54': 0,
+        '55-64': 0,
+        '65+': 0
+      };
+
+      Object.entries(genderAgeData).forEach(([key, val]) => {
+        const [gender, age] = key.split('.');
+        if (gender === 'F') femaleTotal += val;
+        if (gender === 'M') maleTotal += val;
+        if (ageRanges[age] !== undefined) ageRanges[age] += val;
+      });
+
+      const totalDemo = femaleTotal + maleTotal || 1;
+      genderSplit = [
+        { label: 'Women', value: Math.round((femaleTotal / totalDemo) * 100), color: '#059669' },
+        { label: 'Men', value: Math.round((maleTotal / totalDemo) * 100), color: '#6ee7b7' }
+      ];
+
+      ageGroups = Object.entries(ageRanges).map(([age, val]) => ({
+        age,
+        reach: Math.round((val / totalDemo) * 100)
+      }));
+
+      const totalCountry = Object.values(countryData).reduce((s, v) => s + v, 0) || 1;
+      const countryNameMap = {
+        US: 'United States',
+        GB: 'United Kingdom',
+        DE: 'Germany',
+        AU: 'Australia',
+        CA: 'Canada',
+        IN: 'India',
+        FR: 'France',
+        BR: 'Brazil',
+        MX: 'Mexico',
+        ES: 'Spain'
+      };
+      topLocations = Object.entries(countryData)
+        .map(([code, val]) => ({
+          country: countryNameMap[code] || code,
+          pct: parseFloat(((val / totalCountry) * 100).toFixed(1))
+        }))
+        .sort((a, b) => b.pct - a.pct)
+        .slice(0, 5);
+    }
+
+    // 9. Process posts data
     const posts = [];
     if (postsRes.status === 'fulfilled') {
       const rawPosts = postsRes.value.data.data || [];
@@ -181,7 +261,7 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
           type,
           reach,
           engagement: engagement >= 1000 ? `${(engagement / 1000).toFixed(1)}k` : String(engagement),
-          saves: 0, // FB Graph doesn't expose saves
+          saves: 0,
           shares: 0,
           ctr: reach > 0 ? ((clicks / reach) * 100).toFixed(1) : '0.0',
           reactions,
@@ -190,13 +270,13 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
       });
     }
 
-    // 9. Build the full response
+    // 10. Build the full response
     return {
       // Core summary for legacy KPI cards
       summary: {
         reach: totalReach,
         engagement: totalEngagement,
-        conversion: Math.round(totalEngagement * 0.04) // estimated link clicks ~4% of eng
+        conversion: Math.round(totalEngagement * 0.04)
       },
       chartData,
 
@@ -217,7 +297,12 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
           videoCompleteViews: videoData['page_video_complete_views_30s'] || 0
         },
 
-        // Funnel: estimated from reach→engagement→clicks→leads
+        // Demographics
+        ageGroups,
+        genderSplit,
+        topLocations,
+
+        // Funnel
         funnel: [
           { label: 'Reach', value: totalReach },
           { label: 'Engagement', value: totalEngagement },
