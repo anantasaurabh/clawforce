@@ -588,6 +588,21 @@ export default function FacebookPerformanceDashboard({ metrics }) {
             <MetricCard label="Est. Link Clicks"  value={data.kpi.linkClicks.value}      sparkData={data.kpi.linkClicks.spark}      icon={MousePointer2} iconColor="emerald" trendLabel="Estimated from engagement" />
           </div>
 
+          {/* Conversion Funnel */}
+          <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
+            <SectionHeader icon={Activity} title="Conversion Funnel"
+              subtitle="Audience journey from awareness to action" />
+            <FunnelChart stages={data.funnel} />
+            <div className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-4 pt-6 border-t border-slate-50">
+              {data.funnelStats.map((s, i) => (
+                <div key={i} className="text-center">
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{s.label}</p>
+                  <p className="text-2xl font-black text-slate-900 mt-1">{s.value}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
           {/* Daily Reach Trend Chart */}
           <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
             <h3 className="font-black text-slate-900 mb-1">Daily Reach Trend</h3>
@@ -612,21 +627,6 @@ export default function FacebookPerformanceDashboard({ metrics }) {
             <div className="flex justify-between text-[9px] font-bold text-slate-300 uppercase tracking-widest mt-2">
               <span>{data.chartPoints[0]?.date}</span>
               <span>{data.chartPoints[data.chartPoints.length - 1]?.date}</span>
-            </div>
-          </div>
-
-          {/* Conversion Funnel */}
-          <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-            <SectionHeader icon={Activity} title="Conversion Funnel"
-              subtitle="Audience journey from awareness to action" />
-            <FunnelChart stages={data.funnel} />
-            <div className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-4 pt-6 border-t border-slate-50">
-              {data.funnelStats.map((s, i) => (
-                <div key={i} className="text-center">
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{s.label}</p>
-                  <p className="text-2xl font-black text-slate-900 mt-1">{s.value}</p>
-                </div>
-              ))}
             </div>
           </div>
         </div>
