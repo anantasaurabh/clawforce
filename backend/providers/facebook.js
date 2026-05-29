@@ -1,6 +1,6 @@
 export default {
-  authUrl: 'https://www.facebook.com/v19.0/dialog/oauth',
-  tokenUrl: 'https://graph.facebook.com/v19.0/oauth/access_token',
+  authUrl: 'https://www.facebook.com/v25.0/dialog/oauth',
+  tokenUrl: 'https://graph.facebook.com/v25.0/oauth/access_token',
   scopes: 'public_profile,pages_manage_posts,pages_show_list,business_management,read_insights,pages_read_engagement',
   clientIdEnv: 'FACEBOOK_CONTENT_AUTOMATION_APP_ID',
   clientSecretEnv: 'FACEBOOK_CONTENT_AUTOMATION_SECRET',
@@ -16,7 +16,7 @@ export default {
   postAuthFetch: async (accessToken, axios) => {
     try {
       // 1. Get user info
-      const meRes = await axios.get('https://graph.facebook.com/v19.0/me?fields=id,name,picture', {
+      const meRes = await axios.get('https://graph.facebook.com/v25.0/me?fields=id,name,picture', {
         params: { access_token: accessToken }
       });
       const me = meRes.data;
@@ -28,7 +28,7 @@ export default {
       }];
 
       // 2. Get pages
-      const pagesRes = await axios.get('https://graph.facebook.com/v19.0/me/accounts?fields=name,access_token,id,picture,category', {
+      const pagesRes = await axios.get('https://graph.facebook.com/v25.0/me/accounts?fields=name,access_token,id,picture,category', {
         params: { access_token: accessToken }
       });
 

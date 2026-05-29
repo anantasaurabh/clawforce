@@ -306,13 +306,13 @@ export default function MetaAdReview({ currentUser }) {
 
     try {
       // Step A: Fetch Campaign
-      const campUrl = `https://graph.facebook.com/v19.0/${campaignId}?fields=status,name,objective,daily_budget,lifetime_budget,buying_type,bid_strategy&access_token=${accessToken}`;
+      const campUrl = `https://graph.facebook.com/v25.0/${campaignId}?fields=status,name,objective,daily_budget,lifetime_budget,buying_type,bid_strategy&access_token=${accessToken}`;
       const campRes = await fetch(campUrl);
       if (!campRes.ok) throw new Error('Live status lookup failed');
       const campData = await campRes.json();
 
       // Step B: Fetch Ad Sets
-      const adsetsUrl = `https://graph.facebook.com/v19.0/${campaignId}/adsets?fields=name,targeting,status,start_time,end_time,optimization_goal,billing_event,promoted_object&access_token=${accessToken}`;
+      const adsetsUrl = `https://graph.facebook.com/v25.0/${campaignId}/adsets?fields=name,targeting,status,start_time,end_time,optimization_goal,billing_event,promoted_object&access_token=${accessToken}`;
       const adsetsRes = await fetch(adsetsUrl);
       let adSetData = null;
       if (adsetsRes.ok) {
@@ -323,7 +323,7 @@ export default function MetaAdReview({ currentUser }) {
       }
 
       // Step C: Fetch Ads and Creatives
-      const adsUrl = `https://graph.facebook.com/v19.0/${campaignId}/ads?fields=name,creative{name,title,body,object_story_spec,image_url,thumbnail_url}&access_token=${accessToken}`;
+      const adsUrl = `https://graph.facebook.com/v25.0/${campaignId}/ads?fields=name,creative{name,title,body,object_story_spec,image_url,thumbnail_url}&access_token=${accessToken}`;
       const adsRes = await fetch(adsUrl);
       let creativeData = null;
       if (adsRes.ok) {
@@ -461,7 +461,7 @@ export default function MetaAdReview({ currentUser }) {
     try {
       setActionLoading(prev => ({ ...prev, [taskId]: true }));
       
-      const url = `https://graph.facebook.com/v19.0/${campaignId}`;
+      const url = `https://graph.facebook.com/v25.0/${campaignId}`;
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },

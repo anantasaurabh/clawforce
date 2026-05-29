@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { getUserAuthsPath } from '../constants.js';
 
-const GRAPH = 'https://graph.facebook.com/v19.0';
+const GRAPH = 'https://graph.facebook.com/v25.0';
 
 /**
  * Convert a timeRange string to Facebook's since/until Unix timestamps
@@ -61,33 +61,68 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
     const { since, until } = getDateRange(timeRange, startDate, endDate);
     const periodParam = 'day';
 
-    // 3. Fetch multiple insight metrics in parallel (NPE and Classic Page compatible)
-    const insightMetrics = [
-      'page_impressions_unique',    // unique reach
-      'page_post_engagements',      // total engagement actions
-      'page_daily_follows',         // new followers
-      'page_views_total',           // page views
-    ];
+    // 3. Helper functions to fetch metrics with dynamic successor/legacy fallbacks (NPE and Classic Page compatible)
+    const fetchPageInsights = async () => {
+      try {
+        return await axios.get(`${GRAPH}/${pageId}/insights`, {
+          params: {
+            metric: ['page_total_media_view_unique', 'page_post_engagements', 'page_daily_follows', 'page_views_total'].join(','),
+            period: periodParam,
+            since,
+            until,
+            access_token: pageToken
+          }
+        });
+      } catch (err) {
+        const errCode = err?.response?.data?.error?.code;
+        const errMsg = err?.response?.data?.error?.message || '';
+        if (errCode === 100 || errMsg.includes('valid insights metric') || errMsg.includes('page_total_media_view_unique')) {
+          console.warn('[Facebook Perf] page_total_media_view_unique not supported, falling back to page_impressions_unique...');
+          return await axios.get(`${GRAPH}/${pageId}/insights`, {
+            params: {
+              metric: ['page_impressions_unique', 'page_post_engagements', 'page_daily_follows', 'page_views_total'].join(','),
+              period: periodParam,
+              since,
+              until,
+              access_token: pageToken
+            }
+          });
+        }
+        throw err;
+      }
+    };
+
+    const fetchPosts = async () => {
+      try {
+        return await axios.get(`${GRAPH}/${pageId}/posts`, {
+          params: {
+            fields: 'id,message,created_time,attachments,full_picture,insights.metric(post_total_media_view_unique,post_clicks,post_reactions_like_total,post_reactions_love_total)',
+            limit: 100,
+            access_token: pageToken
+          }
+        });
+      } catch (err) {
+        const errCode = err?.response?.data?.error?.code;
+        const errMsg = err?.response?.data?.error?.message || '';
+        if (errCode === 100 || errMsg.includes('valid insights metric') || errMsg.includes('post_total_media_view_unique')) {
+          console.warn('[Facebook Perf] post_total_media_view_unique not supported, falling back to post_impressions_unique...');
+          return await axios.get(`${GRAPH}/${pageId}/posts`, {
+            params: {
+              fields: 'id,message,created_time,attachments,full_picture,insights.metric(post_impressions_unique,post_clicks,post_reactions_like_total,post_reactions_love_total)',
+              limit: 100,
+              access_token: pageToken
+            }
+          });
+        }
+        throw err;
+      }
+    };
 
     const [insightsRes, postsRes, videoInsightsRes, demoRes, fansRes] = await Promise.allSettled([
       // Page-level insights (daily)
-      axios.get(`${GRAPH}/${pageId}/insights`, {
-        params: {
-          metric: insightMetrics.join(','),
-          period: periodParam,
-          since,
-          until,
-          access_token: pageToken
-        }
-      }),
+      fetchPageInsights(),
       // Recent posts
-      axios.get(`${GRAPH}/${pageId}/posts`, {
-        params: {
-          fields: 'id,message,created_time,attachments,full_picture,insights.metric(post_impressions_unique,post_clicks,post_reactions_like_total,post_reactions_love_total)',
-          limit: 100,
-          access_token: pageToken
-        }
-      }),
+      fetchPosts(),
       // Video insights
       axios.get(`${GRAPH}/${pageId}/insights`, {
         params: {
@@ -141,7 +176,7 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
     }
 
     // 5. Build chart data from daily impressions
-    const reachByDay = insightData['page_impressions_unique'] || [];
+    const reachByDay = insightData['page_total_media_view_unique'] || insightData['page_impressions_unique'] || [];
     const engByDay = insightData['page_post_engagements'] || [];
     const fanAddsByDay = insightData['page_daily_follows'] || [];
 
@@ -275,7 +310,7 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
         }
         else if (attachments?.type === 'album') type = 'CAROUSEL';
 
-        const reach = postInsights['post_impressions_unique'] || postInsights['post_impressions'] || 0;
+        const reach = postInsights['post_total_media_view_unique'] || postInsights['post_impressions_unique'] || postInsights['post_impressions'] || 0;
         const clicks = postInsights['post_clicks'] || 0;
         const reactions = (postInsights['post_reactions_like_total'] || 0) + (postInsights['post_reactions_love_total'] || 0);
         const engagement = postInsights['post_engaged_users'] || (reactions + clicks);

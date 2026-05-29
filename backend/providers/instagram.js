@@ -1,6 +1,6 @@
 export default {
-  authUrl: 'https://www.facebook.com/v19.0/dialog/oauth',
-  tokenUrl: 'https://graph.facebook.com/v19.0/oauth/access_token',
+  authUrl: 'https://www.facebook.com/v25.0/dialog/oauth',
+  tokenUrl: 'https://graph.facebook.com/v25.0/oauth/access_token',
   scopes: 'public_profile,instagram_basic,instagram_content_publish,pages_show_list,pages_read_engagement',
   clientIdEnv: 'INSTAGRAM_CONTENT_AUTOMATION_APP_ID',
   clientSecretEnv: 'INSTAGRAM_CONTENT_AUTOMATION_SECRET',
@@ -16,7 +16,7 @@ export default {
   postAuthFetch: async (accessToken, axios) => {
     try {
       // 1. Get user info from FB
-      const meRes = await axios.get('https://graph.facebook.com/v19.0/me?fields=id,name,picture', {
+      const meRes = await axios.get('https://graph.facebook.com/v25.0/me?fields=id,name,picture', {
         params: { access_token: accessToken }
       });
       const me = meRes.data;
@@ -28,7 +28,7 @@ export default {
       }];
 
       // 2. Get FB Pages to find linked IG Accounts
-      const pagesRes = await axios.get('https://graph.facebook.com/v19.0/me/accounts?fields=name,id,instagram_business_account{id,username,name,profile_picture_url}', {
+      const pagesRes = await axios.get('https://graph.facebook.com/v25.0/me/accounts?fields=name,id,instagram_business_account{id,username,name,profile_picture_url}', {
         params: { access_token: accessToken }
       });
       

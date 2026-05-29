@@ -336,7 +336,7 @@ async function publishToFacebook(post, auths) {
   // try to fetch it using the user token (only if finalToken is still the user token)
   if (finalToken === token) {
     try {
-      const pageRes = await axios.get(`https://graph.facebook.com/v19.0/${pageId}`, {
+      const pageRes = await axios.get(`https://graph.facebook.com/v25.0/${pageId}`, {
         params: {
           fields: 'access_token',
           access_token: token
@@ -351,7 +351,7 @@ async function publishToFacebook(post, auths) {
     }
   }
 
-  let url = `https://graph.facebook.com/v19.0/${pageId}/feed`;
+  let url = `https://graph.facebook.com/v25.0/${pageId}/feed`;
   const params = {
     message: post.content,
     access_token: finalToken
@@ -360,11 +360,11 @@ async function publishToFacebook(post, auths) {
   if (post.mediaUrl) {
     const isVideo = post.mediaUrl.toLowerCase().includes('mp4') || post.mediaUrl.toLowerCase().includes('video');
     if (isVideo) {
-      url = `https://graph.facebook.com/v19.0/${pageId}/videos`;
+      url = `https://graph.facebook.com/v25.0/${pageId}/videos`;
       params.description = post.content;
       params.file_url = post.mediaUrl;
     } else {
-      url = `https://graph.facebook.com/v19.0/${pageId}/photos`;
+      url = `https://graph.facebook.com/v25.0/${pageId}/photos`;
       params.caption = post.content;
       params.url = post.mediaUrl;
     }
@@ -398,7 +398,7 @@ async function publishToInstagram(post, auths) {
     console.log(`[Instagram] Creating media container for ${igUserId}...`);
     const isVideo = post.mediaUrl.toLowerCase().includes('mp4') || post.mediaUrl.toLowerCase().includes('video');
 
-    const containerRes = await axios.post(`https://graph.facebook.com/v19.0/${igUserId}/media`, null, {
+    const containerRes = await axios.post(`https://graph.facebook.com/v25.0/${igUserId}/media`, null, {
       params: {
         caption: post.content,
         access_token: token,
@@ -418,7 +418,7 @@ async function publishToInstagram(post, auths) {
        while (attempts < 10 && status !== 'FINISHED') {
            await new Promise(resolve => setTimeout(resolve, 5000));
            attempts++;
-           const statusRes = await axios.get(`https://graph.facebook.com/v19.0/${creationId}`, {
+           const statusRes = await axios.get(`https://graph.facebook.com/v25.0/${creationId}`, {
                params: { fields: 'status_code', access_token: token }
            });
            status = statusRes.data.status_code;
@@ -428,7 +428,7 @@ async function publishToInstagram(post, auths) {
     }
 
     console.log(`[Instagram] Publishing container...`);
-    const publishRes = await axios.post(`https://graph.facebook.com/v19.0/${igUserId}/media_publish`, null, {
+    const publishRes = await axios.post(`https://graph.facebook.com/v25.0/${igUserId}/media_publish`, null, {
       params: {
         creation_id: creationId,
         access_token: token
@@ -438,7 +438,7 @@ async function publishToInstagram(post, auths) {
     const mediaId = publishRes.data.id;
     let permalink = `https://instagram.com/p/${mediaId}`; // fallback
     try {
-      const mediaDetails = await axios.get(`https://graph.facebook.com/v19.0/${mediaId}`, {
+      const mediaDetails = await axios.get(`https://graph.facebook.com/v25.0/${mediaId}`, {
         params: {
           fields: 'permalink',
           access_token: token
