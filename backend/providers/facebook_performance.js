@@ -98,8 +98,14 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
           access_token: pageToken
         }
       }),
-      // Demographics (deprecated on NPE, mocked/skipped)
-      Promise.resolve({ data: { data: [] } }),
+      // Demographics (page_follows_country is the active successor)
+      axios.get(`${GRAPH}/${pageId}/insights`, {
+        params: {
+          metric: 'page_follows_country',
+          period: 'lifetime',
+          access_token: pageToken
+        }
+      }),
       // Cumulative followers count (lifetime Page node field)
       axios.get(`${GRAPH}/${pageId}`, {
         params: {
@@ -176,8 +182,8 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
 
     if (demoRes.status === 'fulfilled' && demoRes.value?.data?.data?.length > 0) {
       const demoElements = demoRes.value.data.data || [];
-      const genderAgeData = demoElements.find(m => m.name === 'page_fans_gender_age')?.values?.[0]?.value || {};
-      const countryData = demoElements.find(m => m.name === 'page_fans_country')?.values?.[0]?.value || {};
+      const genderAgeData = demoElements.find(m => m.name === 'page_fans_gender_age' || m.name === 'page_follows_gender_age')?.values?.[0]?.value || {};
+      const countryData = demoElements.find(m => m.name === 'page_follows_country' || m.name === 'page_fans_country')?.values?.[0]?.value || {};
 
       let femaleTotal = 0;
       let maleTotal = 0;
@@ -198,37 +204,46 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
         if (ageRanges[age] !== undefined) ageRanges[age] += val;
       });
 
-      const totalDemo = femaleTotal + maleTotal || 1;
-      genderSplit = [
-        { label: 'Women', value: Math.round((femaleTotal / totalDemo) * 100), color: '#059669' },
-        { label: 'Men', value: Math.round((maleTotal / totalDemo) * 100), color: '#6ee7b7' }
-      ];
+      if (femaleTotal + maleTotal > 0) {
+        const totalDemo = femaleTotal + maleTotal;
+        genderSplit = [
+          { label: 'Women', value: Math.round((femaleTotal / totalDemo) * 100), color: '#059669' },
+          { label: 'Men', value: Math.round((maleTotal / totalDemo) * 100), color: '#6ee7b7' }
+        ];
 
-      ageGroups = Object.entries(ageRanges).map(([age, val]) => ({
-        age,
-        reach: Math.round((val / totalDemo) * 100)
-      }));
+        ageGroups = Object.entries(ageRanges).map(([age, val]) => ({
+          age,
+          reach: Math.round((val / totalDemo) * 100)
+        }));
+      } else {
+        genderSplit = [];
+        ageGroups = [];
+      }
 
-      const totalCountry = Object.values(countryData).reduce((s, v) => s + v, 0) || 1;
-      const countryNameMap = {
-        US: 'United States',
-        GB: 'United Kingdom',
-        DE: 'Germany',
-        AU: 'Australia',
-        CA: 'Canada',
-        IN: 'India',
-        FR: 'France',
-        BR: 'Brazil',
-        MX: 'Mexico',
-        ES: 'Spain'
-      };
-      topLocations = Object.entries(countryData)
-        .map(([code, val]) => ({
-          country: countryNameMap[code] || code,
-          pct: parseFloat(((val / totalCountry) * 100).toFixed(1))
-        }))
-        .sort((a, b) => b.pct - a.pct)
-        .slice(0, 5);
+      const totalCountry = Object.values(countryData).reduce((s, v) => s + v, 0);
+      if (totalCountry > 0) {
+        const countryNameMap = {
+          US: 'United States',
+          GB: 'United Kingdom',
+          DE: 'Germany',
+          AU: 'Australia',
+          CA: 'Canada',
+          IN: 'India',
+          FR: 'France',
+          BR: 'Brazil',
+          MX: 'Mexico',
+          ES: 'Spain'
+        };
+        topLocations = Object.entries(countryData)
+          .map(([code, val]) => ({
+            country: countryNameMap[code] || code,
+            pct: parseFloat(((val / totalCountry) * 100).toFixed(1))
+          }))
+          .sort((a, b) => b.pct - a.pct)
+          .slice(0, 5);
+      } else {
+        topLocations = [];
+      }
     }
 
     // 9. Process posts data
