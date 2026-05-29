@@ -1,7 +1,7 @@
 export default {
   authUrl: 'https://www.facebook.com/v19.0/dialog/oauth',
   tokenUrl: 'https://graph.facebook.com/v19.0/oauth/access_token',
-  scopes: 'public_profile,pages_manage_posts,pages_show_list,business_management',
+  scopes: 'public_profile,pages_manage_posts,pages_show_list,business_management,read_insights',
   clientIdEnv: 'FACEBOOK_CONTENT_AUTOMATION_APP_ID',
   clientSecretEnv: 'FACEBOOK_CONTENT_AUTOMATION_SECRET',
   fieldMap: (data) => {

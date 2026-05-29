@@ -148,12 +148,64 @@ export default function AgentDetails() {
   }, [agent, selectedProvider]);
 
   useEffect(() => {
+    if (selectedProvider) {
+      const creds = userAuthorizations[selectedProvider]?.credentials || {};
+      let subAccounts = [];
+      try {
+        if (selectedProvider === 'linkedin_social') {
+          if (creds.LINKEDIN_PAGE_URN) {
+            subAccounts = JSON.parse(creds.LINKEDIN_PAGE_URN).map(org => ({ id: org.urn || `urn:li:organization:${org.id}`, name: org.name }));
+          }
+          if (creds.LINKEDIN_PERSONAL_INFO) {
+            const personal = JSON.parse(creds.LINKEDIN_PERSONAL_INFO);
+            if (personal.length > 0) {
+              subAccounts = [{ id: personal[0].urn, name: `Personal Profile (${personal[0].name})` }, ...subAccounts];
+            }
+          }
+        } else if (selectedProvider === 'facebook' && creds.FACEBOOK_PAGE_LIST) {
+          subAccounts = JSON.parse(creds.FACEBOOK_PAGE_LIST).map(page => ({ id: page.id, name: page.name }));
+        } else if (selectedProvider === 'instagram' && creds.INSTAGRAM_PAGE_LIST) {
+          subAccounts = JSON.parse(creds.INSTAGRAM_PAGE_LIST).map(ig => ({ id: ig.id, name: ig.username || ig.name }));
+        }
+      } catch (e) { }
+
+      let defaultTargetId = '';
+      if (selectedProvider === 'facebook') {
+        defaultTargetId = userConfig?.targetFacebookPage || (subAccounts.length > 0 ? subAccounts[0].id : '');
+      } else if (selectedProvider === 'instagram') {
+        defaultTargetId = userConfig?.targetInstagramPage || (subAccounts.length > 0 ? subAccounts[0].id : '');
+      } else if (selectedProvider === 'linkedin_social') {
+        defaultTargetId = userConfig?.targetLinkedInPage || (subAccounts.length > 0 ? subAccounts[0].id : '');
+      } else {
+        defaultTargetId = subAccounts.length > 0 ? subAccounts[0].id : '';
+      }
+
+      setSelectedTargetId(defaultTargetId);
+    }
+  }, [selectedProvider, userConfig, userAuthorizations]);
+
+  useEffect(() => {
     if (selectedProvider && activeTab === 'performance') {
+      const hasSubAccounts = (() => {
+        const creds = userAuthorizations[selectedProvider]?.credentials || {};
+        try {
+          if (selectedProvider === 'facebook' && creds.FACEBOOK_PAGE_LIST) return JSON.parse(creds.FACEBOOK_PAGE_LIST).length > 0;
+          if (selectedProvider === 'instagram' && creds.INSTAGRAM_PAGE_LIST) return JSON.parse(creds.INSTAGRAM_PAGE_LIST).length > 0;
+          if (selectedProvider === 'linkedin_social') return !!(creds.LINKEDIN_PAGE_URN || creds.LINKEDIN_PERSONAL_INFO);
+        } catch (e) {}
+        return false;
+      })();
+
+      // Wait until selectedTargetId is populated if we have subaccounts
+      if (hasSubAccounts && !selectedTargetId) {
+        return;
+      }
+
       if (timeRange !== 'custom' || (startDate && endDate)) {
         fetchMetrics();
       }
     }
-  }, [selectedProvider, selectedTargetId, timeRange, activeTab, startDate, endDate]);
+  }, [selectedProvider, selectedTargetId, timeRange, activeTab, startDate, endDate, userAuthorizations]);
 
   async function fetchMetrics() {
     try {
@@ -733,6 +785,7 @@ export default function AgentDetails() {
                   } catch (e) { }
 
                   if (subAccounts.length === 0) return null;
+                  if (selectedProvider === 'facebook') return null;
 
                   return (
                     <div className="relative group animate-in fade-in slide-in-from-left-2 duration-300">
@@ -742,7 +795,6 @@ export default function AgentDetails() {
                         className="pl-4 pr-8 py-2 bg-slate-50 border border-slate-100 rounded-lg text-[10px] font-black uppercase tracking-widest text-slate-700 focus:outline-none focus:ring-4 focus:ring-brand-primary/5 focus:border-brand-primary/20 transition-all cursor-pointer appearance-none min-w-[180px]"
                         style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`, backgroundRepeat: 'no-repeat', backgroundPosition: 'right 0.5rem center', backgroundSize: '0.75rem' }}
                       >
-                        <option value="">All Sub-Accounts</option>
                         {subAccounts.map(sub => (
                           <option key={sub.id} value={sub.id}>{sub.name}</option>
                         ))}
