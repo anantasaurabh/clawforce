@@ -554,8 +554,8 @@ export default function FacebookPerformanceDashboard({ metrics }) {
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
             <MetricCard label="Total Reach"       value={data.kpi.reach.value}          sparkData={data.kpi.reach.spark}          icon={Eye}          iconColor="blue"   trendLabel="Unique impressions" />
             <MetricCard label="Engagement Rate"   value={data.kpi.engagementRate.value}  sparkData={data.kpi.engagementRate.spark}  icon={Heart}        iconColor="emerald" trendLabel="Reactions + comments" />
-            <MetricCard label="Follower Growth"   value={data.kpi.followerGrowth.value}  sparkData={data.kpi.followerGrowth.spark}  icon={Users}        iconColor="violet" trendLabel="Net new page fans" />
-            <MetricCard label="Total Fans"        value={data.kpi.totalFans.value}       sparkData={data.kpi.totalFans.spark}       icon={Target}       iconColor="amber"  trendLabel="Cumulative page fans" />
+            <MetricCard label="Follower Growth"   value={data.kpi.followerGrowth.value}  sparkData={data.kpi.followerGrowth.spark}  icon={Users}        iconColor="violet" trendLabel="Net new page followers" />
+            <MetricCard label="Total Followers"   value={data.kpi.totalFans.value}       sparkData={data.kpi.totalFans.spark}       icon={Target}       iconColor="amber"  trendLabel="Cumulative page followers" />
           </div>
 
           {/* KPI Row 2 */}
@@ -710,13 +710,13 @@ export default function FacebookPerformanceDashboard({ metrics }) {
             </div>
             <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
               <h3 className="font-black text-slate-900 mb-1">Page Growth</h3>
-              <p className="text-xs text-slate-400 font-medium mb-5">New fans over time</p>
+              <p className="text-xs text-slate-400 font-medium mb-5">New followers over time</p>
               <div className="h-28">
                 <Sparkline data={data.audienceGrowth} color="#059669" fill height={112} width={300} />
               </div>
               <div className="grid grid-cols-2 gap-3 mt-4 pt-4 border-t border-slate-50">
                 <div>
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Total Fans</p>
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Total Followers</p>
                   <p className="text-xl font-black text-slate-900">{data.fanStats.total}</p>
                 </div>
                 <div>

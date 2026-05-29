@@ -83,7 +83,7 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
       // Recent posts
       axios.get(`${GRAPH}/${pageId}/posts`, {
         params: {
-          fields: 'id,message,created_time,attachments,full_picture,insights.metric(post_impressions,post_impressions_unique,post_engaged_users,post_clicks,post_reactions_like_total,post_reactions_love_total)',
+          fields: 'id,message,created_time,attachments,full_picture,insights.metric(post_impressions_unique,post_clicks,post_reactions_like_total,post_reactions_love_total)',
           limit: 10,
           since,
           access_token: pageToken
@@ -99,18 +99,12 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
           access_token: pageToken
         }
       }),
-      // Lifetime demographics (needs read_insights)
+      // Demographics (deprecated on NPE, mocked/skipped)
+      Promise.resolve({ data: { data: [] } }),
+      // Cumulative followers count (lifetime)
       axios.get(`${GRAPH}/${pageId}/insights`, {
         params: {
-          metric: 'page_fans_gender_age,page_fans_country',
-          period: 'lifetime',
-          access_token: pageToken
-        }
-      }),
-      // Cumulative fans count (lifetime)
-      axios.get(`${GRAPH}/${pageId}/insights`, {
-        params: {
-          metric: 'page_fans',
+          metric: 'page_follows',
           access_token: pageToken
         }
       })
@@ -158,12 +152,12 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
     const totalEngagement = chartData.reduce((s, d) => s + d.engagement, 0);
     const totalFanAdds = chartData.reduce((s, d) => s + (d.newFans || 0), 0);
 
-    // Get the most recent page_fans value from fansRes
-    let totalFans = 0;
+    // Get the most recent page_follows value from fansRes
+    let totalFollowers = 0;
     if (fansRes && fansRes.status === 'fulfilled') {
       const fansElements = fansRes.value.data.data || [];
-      const fansData = fansElements.find(m => m.name === 'page_fans')?.values || [];
-      totalFans = fansData.length > 0 ? (fansData[fansData.length - 1]?.value || 0) : 0;
+      const followsData = fansElements.find(m => m.name === 'page_follows')?.values || [];
+      totalFollowers = followsData.length > 0 ? (followsData[followsData.length - 1]?.value || 0) : 0;
     }
 
     const engagementRate = totalReach > 0 ? ((totalEngagement / totalReach) * 100).toFixed(2) : '0.00';
@@ -183,7 +177,7 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
     let genderSplit = null;
     let topLocations = null;
 
-    if (demoRes.status === 'fulfilled') {
+    if (demoRes.status === 'fulfilled' && demoRes.value?.data?.data?.length > 0) {
       const demoElements = demoRes.value.data.data || [];
       const genderAgeData = demoElements.find(m => m.name === 'page_fans_gender_age')?.values?.[0]?.value || {};
       const countryData = demoElements.find(m => m.name === 'page_fans_country')?.values?.[0]?.value || {};
@@ -260,7 +254,7 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
         const reach = postInsights['post_impressions_unique'] || postInsights['post_impressions'] || 0;
         const clicks = postInsights['post_clicks'] || 0;
         const reactions = (postInsights['post_reactions_like_total'] || 0) + (postInsights['post_reactions_love_total'] || 0);
-        const engagement = postInsights['post_engaged_users'] || 0;
+        const engagement = postInsights['post_engaged_users'] || (reactions + clicks);
 
         posts.push({
           id: post.id,
@@ -299,7 +293,7 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
           totalEngagement,
           engagementRate: parseFloat(engagementRate),
           followerGrowth: totalFanAdds,
-          totalFans,
+          totalFans: totalFollowers,
           videoViews: videoData['page_video_views'] || 0,
           videoViewsUnique: videoData['page_video_views_unique'] || 0,
           videoCompleteViews: videoData['page_video_complete_views_30s'] || 0

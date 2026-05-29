@@ -1,7 +1,7 @@
 export default {
   authUrl: 'https://www.facebook.com/v19.0/dialog/oauth',
   tokenUrl: 'https://graph.facebook.com/v19.0/oauth/access_token',
-  scopes: 'public_profile,ads_management,ads_read,business_management',
+  scopes: 'public_profile,ads_management,ads_read,business_management,catalog_management,pages_read_engagement, pages_show_list',
   clientIdEnv: 'META_AD_AUTOMATION_APP_ID',
   clientSecretEnv: 'META_AD_AUTOMATION_SECRET',
   fieldMap: (data) => {
