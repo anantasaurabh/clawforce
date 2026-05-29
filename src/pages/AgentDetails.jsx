@@ -785,7 +785,6 @@ export default function AgentDetails() {
                   } catch (e) { }
 
                   if (subAccounts.length === 0) return null;
-                  if (selectedProvider === 'facebook') return null;
 
                   return (
                     <div className="relative group animate-in fade-in slide-in-from-left-2 duration-300">
