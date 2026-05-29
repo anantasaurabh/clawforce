@@ -380,10 +380,13 @@ function computeBudget(amount, budgetType, currency) {
         objective,
         status: campaignStatus,
         buying_type: 'AUCTION',
-        special_ad_categories: JSON.stringify([])
+        special_ad_categories: JSON.stringify([]),
+        // Explicitly set bid strategy — without this, the campaign inherits the
+        // account-level default which may require bid_amount (e.g. LOWEST_COST_WITH_BID_CAP)
+        bid_strategy: 'LOWEST_COST_WITHOUT_CAP'
       };
 
-      // Set budget at campaign level
+      // Set budget at campaign level (CBO — Campaign Budget Optimization)
       if (budgetType === 'lifetime') {
         campaignPayload.lifetime_budget = String(budgetCents);
         campaignPayload.end_time = String(Math.floor(new Date(endTimeIso).getTime() / 1000));
