@@ -469,8 +469,8 @@ export default function FacebookPerformanceDashboard({ metrics }) {
     const slicedVideos = data.videoInsights.slice(0, videoLimit);
     const count = slicedVideos.length || 1;
 
-    const stopRatio = Math.round((slicedVideos.reduce((s, v) => s + (v.retention["2"] || 0), 0) / count) * 100);
-    const holdRate = Math.round((slicedVideos.reduce((s, v) => s + (v.retention["6"] || 0), 0) / count) * 100);
+    const stopRatio = Math.round((slicedVideos.reduce((s, v) => s + (v.retention["4"] || 0), 0) / count) * 100);
+    const holdRate = Math.round((slicedVideos.reduce((s, v) => s + (v.retention["20"] || 0), 0) / count) * 100);
     const dropOff = Math.max(0, stopRatio - holdRate);
 
     const avgMs = slicedVideos.reduce((s, v) => s + v.avgWatchTimeMs, 0) / count;
