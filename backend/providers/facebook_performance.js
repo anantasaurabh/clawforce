@@ -284,6 +284,65 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
       posts.sort((a, b) => b.reach - a.reach);
     }
 
+    // 9.5 Fetch video insights in parallel for top video/reel posts
+    const videoPosts = [];
+    if (postsRes.status === 'fulfilled') {
+      const rawPosts = postsRes.value.data.data || [];
+      rawPosts.forEach(post => {
+        const attachments = post.attachments?.data?.[0];
+        const isVideo = attachments?.type === 'video_inline' || attachments?.type === 'video' || attachments?.type === 'video_autoplay' || attachments?.type === 'video_direct_response';
+        const objectId = attachments?.target?.id;
+        if (isVideo && objectId) {
+          videoPosts.push({ id: post.id, objectId, title: post.message });
+        }
+      });
+    }
+
+    const videoInsightsData = [];
+    if (videoPosts.length > 0) {
+      const insightsPromises = videoPosts.slice(0, 20).map(vp => 
+        axios.get(`${GRAPH}/${vp.objectId}/video_insights`, {
+          params: { access_token: pageToken }
+        }).then(res => ({
+          id: vp.id,
+          objectId: vp.objectId,
+          title: vp.title,
+          insights: res.data.data
+        })).catch(err => {
+          console.warn(`[Facebook Perf] Failed to fetch video insights for ${vp.objectId}:`, err.response?.data?.error || err.message);
+          return null;
+        })
+      );
+      const settled = await Promise.allSettled(insightsPromises);
+      settled.forEach(s => {
+        if (s.status === 'fulfilled' && s.value) {
+          videoInsightsData.push(s.value);
+        }
+      });
+    }
+
+    const processedVideos = videoInsightsData.map(v => {
+      const insights = {};
+      v.insights.forEach(m => {
+        insights[m.name] = m.values?.[0]?.value || 0;
+      });
+
+      const reach = insights['post_impressions_unique'] || 0;
+      const avgWatchTimeMs = insights['post_video_avg_time_watched'] || 0;
+      const plays = insights['fb_reels_total_plays'] || insights['blue_reels_play_count'] || 0;
+      const retentionRaw = insights['post_video_retention_graph'] || {};
+
+      return {
+        id: v.id,
+        objectId: v.objectId,
+        title: v.title || 'Untitled Video/Reel',
+        reach,
+        plays,
+        avgWatchTimeMs,
+        retention: retentionRaw
+      };
+    });
+
     // 10. Build the full response
     return {
       // Core summary for legacy KPI cards
@@ -324,7 +383,8 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
           { label: 'Leads', value: Math.round(totalEngagement * 0.006) },
         ],
 
-        posts: posts
+        posts: posts,
+        videoInsights: processedVideos
       }
     };
 
