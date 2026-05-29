@@ -68,11 +68,10 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
       'page_engaged_users',         // engaged users
       'page_post_engagements',      // total engagement actions
       'page_fan_adds',              // new fans
-      'page_fans',                  // total fans (single value)
       'page_views_total',           // page views
     ];
 
-    const [insightsRes, postsRes, videoInsightsRes, demoRes] = await Promise.allSettled([
+    const [insightsRes, postsRes, videoInsightsRes, demoRes, fansRes] = await Promise.allSettled([
       // Page-level insights (daily)
       axios.get(`${GRAPH}/${pageId}/insights`, {
         params: {
@@ -109,11 +108,18 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
           period: 'lifetime',
           access_token: pageToken
         }
+      }),
+      // Cumulative fans count (lifetime)
+      axios.get(`${GRAPH}/${pageId}/insights`, {
+        params: {
+          metric: 'page_fans',
+          access_token: pageToken
+        }
       })
     ]);
 
-    // Check for authorization/permission failures
-    for (const res of [insightsRes, postsRes, videoInsightsRes, demoRes]) {
+    // Check for authorization/permission failures (only for critical calls)
+    for (const res of [insightsRes, postsRes, videoInsightsRes]) {
       if (res.status === 'rejected') {
         const status = res.reason?.response?.status;
         const errData = res.reason?.response?.data?.error;
@@ -154,9 +160,13 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
     const totalEngagement = chartData.reduce((s, d) => s + d.engagement, 0);
     const totalFanAdds = chartData.reduce((s, d) => s + (d.newFans || 0), 0);
 
-    // Get the most recent page_fans value (cumulative)
-    const fansData = insightData['page_fans'];
-    const totalFans = fansData?.length > 0 ? (fansData[fansData.length - 1]?.value || 0) : 0;
+    // Get the most recent page_fans value from fansRes
+    let totalFans = 0;
+    if (fansRes && fansRes.status === 'fulfilled') {
+      const fansElements = fansRes.value.data.data || [];
+      const fansData = fansElements.find(m => m.name === 'page_fans')?.values || [];
+      totalFans = fansData.length > 0 ? (fansData[fansData.length - 1]?.value || 0) : 0;
+    }
 
     const engagementRate = totalReach > 0 ? ((totalEngagement / totalReach) * 100).toFixed(2) : '0.00';
 
