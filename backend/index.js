@@ -1334,7 +1334,7 @@ app.post('/api/missions/post-tasks', validateReviewToken, async (req, res) => {
 
 app.get('/metrics/:provider', async (req, res) => {
   const { provider } = req.params;
-  const { timeRange, targetId, userId } = req.query;
+  const { timeRange, targetId, userId, startDate, endDate } = req.query;
 
   try {
     const performanceLogic = PERFORMANCE[provider];
@@ -1342,7 +1342,7 @@ app.get('/metrics/:provider', async (req, res) => {
       return res.status(404).json({ error: `Performance tracking not implemented for ${provider}` });
     }
 
-    const metrics = await performanceLogic.fetchMetrics(timeRange, targetId, userId, db);
+    const metrics = await performanceLogic.fetchMetrics(timeRange, targetId, userId, db, startDate, endDate);
 
     res.json(metrics);
   } catch (err) {

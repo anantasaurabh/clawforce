@@ -9,23 +9,14 @@ import {
   Video,
   Image as ImageIcon,
   Repeat2,
-  Share2,
-  MessageCircle,
   BarChart3,
   Smartphone,
   Monitor,
   Tablet,
-  Globe,
-  Clock,
-  Zap,
   Target,
   Film,
   PlayCircle,
   Activity,
-  ChevronDown,
-  ChevronUp,
-  Info,
-  ArrowUpRight,
   ArrowDownRight
 } from 'lucide-react';
 import { clsx } from 'clsx';
@@ -36,45 +27,51 @@ function cn(...inputs) {
 }
 
 // ──────────────────────────────────────────────────────────────────
-// Tiny sparkline component (pure SVG, no deps)
+// Helpers
 // ──────────────────────────────────────────────────────────────────
-function Sparkline({ data = [], color = '#059669', fill = true, height = 40, width = 100 }) {
+function fmtNum(n) {
+  if (n == null || isNaN(n)) return '—';
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
+  return n.toLocaleString();
+}
+
+// ──────────────────────────────────────────────────────────────────
+// Sparkline (pure SVG)
+// ──────────────────────────────────────────────────────────────────
+function Sparkline({ data = [], color = '#059669', fill = true, height = 40, width = 180 }) {
   if (!data || data.length < 2) return null;
   const min = Math.min(...data);
   const max = Math.max(...data);
   const range = max - min || 1;
   const pts = data.map((v, i) => {
     const x = (i / (data.length - 1)) * width;
-    const y = height - ((v - min) / range) * height;
+    const y = height - ((v - min) / range) * (height - 4);
     return `${x},${y}`;
   });
   const polyline = pts.join(' ');
-  const fillPath = `M0,${height} L${pts[0]} L${polyline.split(' ').slice(1).join(' L')} L${width},${height} Z`;
-
+  const fillPath = `M0,${height} L${pts.join(' L')} L${width},${height} Z`;
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" width={width} height={height} style={{ overflow: 'visible' }}>
-      {fill && (
-        <path d={fillPath} fill={color} fillOpacity="0.12" />
-      )}
-      <polyline points={polyline} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      {/* Endpoint dot */}
-      <circle cx={width} cy={pts[pts.length - 1].split(',')[1]} r="3" fill={color} />
+    <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" width="100%" height={height} style={{ display: 'block' }}>
+      {fill && <path d={fillPath} fill={color} fillOpacity="0.10" />}
+      <polyline points={polyline} fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={pts[pts.length - 1].split(',')[0]} cy={pts[pts.length - 1].split(',')[1]} r="3" fill={color} />
     </svg>
   );
 }
 
 // ──────────────────────────────────────────────────────────────────
-// MiniBarChart for content format blocks
+// MiniBarChart
 // ──────────────────────────────────────────────────────────────────
 function MiniBarChart({ values = [], color = '#059669' }) {
   const max = Math.max(...values, 1);
   return (
     <div className="flex items-end gap-0.5 h-8">
       {values.map((v, i) => {
-        const isCurrent = i === values.length - 1;
         const h = Math.round((v / max) * 100);
         return (
-          <div key={i} className="flex-1 rounded-sm transition-all" style={{ height: `${h}%`, backgroundColor: isCurrent ? color : `${color}33` }} />
+          <div key={i} className="flex-1 rounded-sm transition-all"
+            style={{ height: `${h}%`, backgroundColor: i === values.length - 1 ? color : `${color}44` }} />
         );
       })}
     </div>
@@ -82,25 +79,102 @@ function MiniBarChart({ values = [], color = '#059669' }) {
 }
 
 // ──────────────────────────────────────────────────────────────────
-// Funnel Bar
+// Proper Centered Funnel — SVG trapezoids, centered, tapered
 // ──────────────────────────────────────────────────────────────────
-function FunnelBar({ label, value, maxValue, pct, dropPct, color, isLast }) {
-  const w = maxValue > 0 ? (value / maxValue) * 100 : 0;
+function FunnelChart({ stages }) {
+  if (!stages || stages.length === 0) return null;
+
+  const maxVal = stages[0].value || 1;
+  const TOTAL_W = 560;
+  const STAGE_H = 52;
+  const GAP = 6;
+  const MIN_W = 120;
+  const colors = ['#059669', '#10b981', '#34d399', '#6ee7b7', '#a7f3d0'];
+
+  const totalH = stages.length * (STAGE_H + GAP);
+
   return (
-    <div className="relative">
-      <div
-        className="relative flex items-center h-11 rounded-lg overflow-hidden text-white text-xs font-bold transition-all duration-700"
-        style={{ width: `${Math.max(w, 18)}%`, background: color }}
+    <div className="w-full overflow-x-auto flex justify-center">
+      <svg
+        viewBox={`0 0 ${TOTAL_W} ${totalH}`}
+        width="100%"
+        style={{ maxWidth: TOTAL_W, display: 'block' }}
+        preserveAspectRatio="xMidYMid meet"
       >
-        <span className="px-4 truncate">{label}</span>
-        <span className="ml-auto px-4 font-black text-sm tabular-nums">{typeof value === 'number' ? value.toLocaleString() : value}</span>
-      </div>
-      {!isLast && dropPct !== undefined && (
-        <div className="flex items-center gap-1.5 mt-1 mb-1 pl-4">
-          <ArrowDownRight size={12} className="text-slate-400" />
-          <span className="text-[10px] font-bold text-slate-400">↓ {dropPct}% drop-off to next stage</span>
-        </div>
-      )}
+        {stages.map((stage, i) => {
+          const ratio = Math.max(stage.value / maxVal, MIN_W / TOTAL_W);
+          const stageW = Math.round(ratio * TOTAL_W);
+          const nextRatio = i < stages.length - 1
+            ? Math.max(stages[i + 1].value / maxVal, MIN_W / TOTAL_W)
+            : ratio * 0.85;
+          const nextW = Math.round(nextRatio * TOTAL_W);
+
+          const y = i * (STAGE_H + GAP);
+          const x1 = (TOTAL_W - stageW) / 2;   // top-left
+          const x2 = x1 + stageW;               // top-right
+          const x3 = (TOTAL_W - nextW) / 2;     // bottom-left
+          const x4 = x3 + nextW;                // bottom-right
+
+          const dropPct = i < stages.length - 1
+            ? (((stage.value - stages[i + 1].value) / stage.value) * 100).toFixed(1)
+            : null;
+
+          const color = colors[i] || colors[colors.length - 1];
+          const isLast = i === stages.length - 1;
+
+          // Trapezoid path
+          const trapPath = `M${x1},${y} L${x2},${y} L${x4},${y + STAGE_H} L${x3},${y + STAGE_H} Z`;
+
+          return (
+            <g key={i}>
+              {/* Trapezoid */}
+              <path d={trapPath} fill={color} rx="4" />
+
+              {/* Label (left) */}
+              <text
+                x={TOTAL_W / 2 - 8}
+                y={y + STAGE_H / 2 + 1}
+                textAnchor="end"
+                dominantBaseline="middle"
+                fontSize="11"
+                fontWeight="700"
+                fill="white"
+                fillOpacity="0.9"
+              >
+                {stage.label}
+              </text>
+
+              {/* Value (right) */}
+              <text
+                x={TOTAL_W / 2 + 8}
+                y={y + STAGE_H / 2 + 1}
+                textAnchor="start"
+                dominantBaseline="middle"
+                fontSize="12"
+                fontWeight="900"
+                fill="white"
+              >
+                {fmtNum(stage.value)}
+              </text>
+
+              {/* Drop-off label between stages */}
+              {!isLast && dropPct !== null && (
+                <text
+                  x={TOTAL_W / 2}
+                  y={y + STAGE_H + GAP / 2}
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                  fontSize="9"
+                  fill="#94a3b8"
+                  fontWeight="600"
+                >
+                  ↓ {dropPct}% drop-off
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </svg>
     </div>
   );
 }
@@ -132,14 +206,14 @@ function SectionHeader({ icon: Icon, title, subtitle, badge }) {
 // ──────────────────────────────────────────────────────────────────
 // KPI Metric Card with sparkline
 // ──────────────────────────────────────────────────────────────────
-function MetricCard({ label, value, trend, trendLabel, sparkData, icon: Icon, iconColor = 'emerald', accent, wide }) {
-  const isPositive = trend >= 0;
+function MetricCard({ label, value, trend, trendLabel, sparkData, icon: Icon, iconColor = 'emerald', wide }) {
+  const isPositive = trend == null || trend >= 0;
   const colorMap = {
     emerald: { bg: 'bg-emerald-50', text: 'text-emerald-600', sparkColor: '#059669' },
-    blue: { bg: 'bg-blue-50', text: 'text-blue-600', sparkColor: '#3b82f6' },
-    violet: { bg: 'bg-violet-50', text: 'text-violet-600', sparkColor: '#7c3aed' },
-    amber: { bg: 'bg-amber-50', text: 'text-amber-600', sparkColor: '#f59e0b' },
-    rose: { bg: 'bg-rose-50', text: 'text-rose-600', sparkColor: '#e11d48' },
+    blue:    { bg: 'bg-blue-50',    text: 'text-blue-600',    sparkColor: '#3b82f6' },
+    violet:  { bg: 'bg-violet-50',  text: 'text-violet-600',  sparkColor: '#7c3aed' },
+    amber:   { bg: 'bg-amber-50',   text: 'text-amber-600',   sparkColor: '#f59e0b' },
+    rose:    { bg: 'bg-rose-50',    text: 'text-rose-600',    sparkColor: '#e11d48' },
   };
   const c = colorMap[iconColor] || colorMap.emerald;
 
@@ -148,17 +222,18 @@ function MetricCard({ label, value, trend, trendLabel, sparkData, icon: Icon, ic
       "bg-white rounded-2xl border border-slate-100 p-6 hover:border-emerald-100 hover:shadow-lg hover:shadow-emerald-50/80 transition-all duration-300 group relative overflow-hidden",
       wide && "col-span-2"
     )}>
-      {/* BG tint */}
       <div className={cn("absolute top-0 right-0 w-24 h-24 rounded-full opacity-0 group-hover:opacity-30 transition-opacity duration-500 -translate-y-8 translate-x-8", c.bg)} />
 
       <div className="flex items-start justify-between mb-3">
         <div className={cn("w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-110", c.bg, c.text)}>
           <Icon size={18} />
         </div>
-        <div className={cn("flex items-center gap-1 text-[11px] font-black rounded-full px-2 py-0.5", isPositive ? 'text-emerald-700 bg-emerald-50' : 'text-rose-700 bg-rose-50')}>
-          {isPositive ? <TrendingUp size={10} /> : <TrendingDown size={10} />}
-          {isPositive ? '+' : ''}{trend}{typeof trend === 'number' && '%'}
-        </div>
+        {trend != null && (
+          <div className={cn("flex items-center gap-1 text-[11px] font-black rounded-full px-2 py-0.5", isPositive ? 'text-emerald-700 bg-emerald-50' : 'text-rose-700 bg-rose-50')}>
+            {isPositive ? <TrendingUp size={10} /> : <TrendingDown size={10} />}
+            {isPositive ? '+' : ''}{trend}%
+          </div>
+        )}
       </div>
 
       <div className="mb-3">
@@ -167,7 +242,7 @@ function MetricCard({ label, value, trend, trendLabel, sparkData, icon: Icon, ic
         {trendLabel && <p className="text-[11px] text-slate-400 font-medium mt-1">{trendLabel}</p>}
       </div>
 
-      {sparkData && (
+      {sparkData && sparkData.length >= 2 && (
         <div className="mt-2">
           <Sparkline data={sparkData} color={c.sparkColor} height={36} width={180} />
         </div>
@@ -179,22 +254,16 @@ function MetricCard({ label, value, trend, trendLabel, sparkData, icon: Icon, ic
 // ──────────────────────────────────────────────────────────────────
 // Content Format Card
 // ──────────────────────────────────────────────────────────────────
-function ContentFormatCard({ type, icon: Icon, reach, trendPct, barData }) {
-  const isPositive = trendPct >= 0;
+function ContentFormatCard({ type, icon: Icon, reach, barData }) {
   return (
     <div className="bg-white rounded-2xl border border-slate-100 p-5 hover:border-emerald-100 hover:shadow-md transition-all group">
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-xl bg-slate-50 text-slate-500 flex items-center justify-center group-hover:bg-emerald-50 group-hover:text-emerald-600 transition-colors">
-            <Icon size={16} />
-          </div>
-          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{type}</span>
+      <div className="flex items-center gap-2 mb-3">
+        <div className="w-8 h-8 rounded-xl bg-slate-50 text-slate-500 flex items-center justify-center group-hover:bg-emerald-50 group-hover:text-emerald-600 transition-colors">
+          <Icon size={16} />
         </div>
-        <span className={cn("text-[11px] font-black", isPositive ? 'text-emerald-600' : 'text-rose-600')}>
-          {isPositive ? '↗' : '↘'} {isPositive ? '+' : ''}{trendPct}%
-        </span>
+        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{type}</span>
       </div>
-      <p className="text-2xl font-black text-slate-900 mb-3">{reach}</p>
+      <p className="text-2xl font-black text-slate-900 mb-1">{reach}</p>
       <p className="text-[10px] text-slate-400 font-medium mb-3">Total Reach</p>
       <MiniBarChart values={barData} color="#059669" />
     </div>
@@ -206,40 +275,39 @@ function ContentFormatCard({ type, icon: Icon, reach, trendPct, barData }) {
 // ──────────────────────────────────────────────────────────────────
 function PostRow({ post }) {
   const typeColors = {
-    REEL: 'bg-violet-50 text-violet-700 border-violet-100',
-    VIDEO: 'bg-blue-50 text-blue-700 border-blue-100',
-    IMAGE: 'bg-amber-50 text-amber-700 border-amber-100',
+    REEL:     'bg-violet-50 text-violet-700 border-violet-100',
+    VIDEO:    'bg-blue-50 text-blue-700 border-blue-100',
+    IMAGE:    'bg-amber-50 text-amber-700 border-amber-100',
     CAROUSEL: 'bg-emerald-50 text-emerald-700 border-emerald-100',
-    STORY: 'bg-pink-50 text-pink-700 border-pink-100',
+    LINK:     'bg-slate-50 text-slate-700 border-slate-100',
+    TEXT:     'bg-slate-50 text-slate-600 border-slate-100',
   };
   return (
     <tr className="group hover:bg-slate-50/80 transition-colors border-b border-slate-50 last:border-0">
       <td className="py-3.5 px-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-800 to-slate-600 shrink-0 flex items-center justify-center text-white">
-            {post.type === 'VIDEO' || post.type === 'REEL' ? <Film size={14} /> : <ImageIcon size={14} />}
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-800 to-slate-600 shrink-0 flex items-center justify-center text-white overflow-hidden">
+            {post.thumbnail
+              ? <img src={post.thumbnail} alt="" className="w-full h-full object-cover" />
+              : (post.type === 'VIDEO' || post.type === 'REEL' ? <Film size={14} /> : <ImageIcon size={14} />)
+            }
           </div>
           <div>
-            <p className="text-sm font-bold text-slate-900 leading-tight line-clamp-1">{post.title}</p>
-            <p className="text-[10px] text-slate-400 font-medium mt-0.5">{post.date} • {post.distribution}</p>
+            <p className="text-sm font-bold text-slate-900 leading-tight line-clamp-1">{post.title || 'Untitled Post'}</p>
+            <p className="text-[10px] text-slate-400 font-medium mt-0.5">{post.date}</p>
           </div>
         </div>
       </td>
       <td className="py-3.5 px-3">
-        <span className={cn("px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest border", typeColors[post.type] || 'bg-slate-50 text-slate-500 border-slate-100')}>
+        <span className={cn("px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest border", typeColors[post.type] || typeColors.TEXT)}>
           {post.type}
         </span>
       </td>
-      <td className="py-3.5 px-3 text-sm font-bold text-slate-700 tabular-nums">{post.reach?.toLocaleString()}</td>
-      <td className="py-3.5 px-3 text-sm font-bold text-slate-700 tabular-nums">{post.engagement}</td>
-      <td className="py-3.5 px-3 text-sm font-bold text-slate-700 tabular-nums">{post.saves?.toLocaleString()}</td>
-      <td className="py-3.5 px-3 text-sm font-bold text-slate-700 tabular-nums">{post.shares?.toLocaleString()}</td>
+      <td className="py-3.5 px-3 text-sm font-bold text-slate-700 tabular-nums">{typeof post.reach === 'number' ? fmtNum(post.reach) : post.reach || '—'}</td>
+      <td className="py-3.5 px-3 text-sm font-bold text-slate-700 tabular-nums">{post.engagement || '—'}</td>
       <td className="py-3.5 px-3">
         <span className={cn("text-sm font-black", parseFloat(post.ctr) > 2 ? 'text-emerald-600' : 'text-slate-500')}>{post.ctr}%</span>
       </td>
-      {post.watchTime && (
-        <td className="py-3.5 px-3 text-sm font-bold text-slate-500">{post.watchTime}</td>
-      )}
     </tr>
   );
 }
@@ -264,14 +332,11 @@ function RetentionCurve({ currentData, prevData }) {
     const y = H - (v / 100) * H;
     return `${i === 0 ? 'M' : 'L'}${x},${y}`;
   }).join(' ') + ` L${W},${H} L0,${H} Z` : '';
-
   const yTicks = [0, 25, 50, 75, 100];
   const xLabels = ['0:00', '0:05', '0:10', '0:15', '0:20', '0:25', '0:30+'];
-
   return (
     <div className="relative w-full overflow-x-auto">
       <svg viewBox={`0 0 ${W} ${H + 30}`} className="w-full" style={{ minWidth: '300px' }}>
-        {/* Grid */}
         {yTicks.map(t => {
           const y = H - (t / 100) * H;
           return (
@@ -281,31 +346,15 @@ function RetentionCurve({ currentData, prevData }) {
             </g>
           );
         })}
-        {/* Previous period */}
         {prev && <path d={prev} fill="none" stroke="#cbd5e1" strokeWidth="2" strokeDasharray="5 4" />}
-        {/* Fill */}
-        {fillPath && <path d={fillPath} fill="url(#gradFill)" fillOpacity="0.2" />}
-        {/* Current line */}
+        {fillPath && <path d={fillPath} fill="url(#retGrad)" fillOpacity="0.2" />}
         {curr && <path d={curr} fill="none" stroke="#059669" strokeWidth="2.5" strokeLinecap="round" />}
-        {/* Drop-off marker */}
-        {currentData && currentData.length > 4 && (() => {
-          const dropIdx = 4;
-          const x = (dropIdx / (currentData.length - 1)) * W;
-          const y = H - (currentData[dropIdx] / 100) * H;
-          return (
-            <g>
-              <circle cx={x} cy={y} r="5" fill="#e11d48" />
-              <text x={x + 8} y={y - 6} fontSize="8" fill="#e11d48" fontWeight="bold">SIGNIFICANT DROP-OFF</text>
-            </g>
-          );
-        })()}
-        {/* X labels */}
         {xLabels.map((l, i) => {
           const x = (i / (xLabels.length - 1)) * W;
           return <text key={l} x={x} y={H + 20} fontSize="9" fill="#94a3b8" textAnchor="middle">{l}</text>;
         })}
         <defs>
-          <linearGradient id="gradFill" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id="retGrad" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#059669" stopOpacity="0.5" />
             <stop offset="100%" stopColor="#059669" stopOpacity="0.02" />
           </linearGradient>
@@ -322,46 +371,35 @@ function EngagementHeatmap({ data }) {
   const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const hours = ['12AM', '4AM', '8AM', '12PM', '4PM', '8PM', '12AM'];
   const max = Math.max(...(data || []).flat(), 1);
-
   const getColor = (v) => {
     if (!v) return 'bg-slate-50';
-    const ratio = v / max;
-    if (ratio > 0.8) return 'bg-emerald-600';
-    if (ratio > 0.6) return 'bg-emerald-400';
-    if (ratio > 0.4) return 'bg-emerald-300';
-    if (ratio > 0.2) return 'bg-emerald-200';
+    const r = v / max;
+    if (r > 0.8) return 'bg-emerald-600';
+    if (r > 0.6) return 'bg-emerald-400';
+    if (r > 0.4) return 'bg-emerald-300';
+    if (r > 0.2) return 'bg-emerald-200';
     return 'bg-emerald-100';
   };
-
   return (
     <div className="w-full overflow-x-auto">
       <div className="min-w-[360px]">
-        {/* Hour labels */}
         <div className="flex items-center mb-1 pl-10">
-          {hours.map((h, i) => (
-            <div key={i} className="flex-1 text-[9px] font-bold text-slate-400 text-center">{h}</div>
-          ))}
+          {hours.map((h, i) => <div key={i} className="flex-1 text-[9px] font-bold text-slate-400 text-center">{h}</div>)}
         </div>
-        {/* Rows */}
         {days.map((day, di) => (
           <div key={day} className="flex items-center gap-1 mb-1">
             <span className="w-9 text-[10px] font-bold text-slate-400 text-right pr-1">{day}</span>
             {(data?.[di] || Array(6).fill(0)).map((v, hi) => (
-              <div
-                key={hi}
-                className={cn("flex-1 h-7 rounded transition-all cursor-default hover:opacity-80", getColor(v))}
-                title={`${day} ${hours[hi]}: intensity ${v}`}
-              />
+              <div key={hi} className={cn("flex-1 h-7 rounded transition-all cursor-default hover:opacity-80", getColor(v))} title={`${day} ${hours[hi]}`} />
             ))}
           </div>
         ))}
-        {/* Legend */}
         <div className="flex items-center gap-2 mt-3 justify-end">
-          <span className="text-[9px] font-bold text-slate-400">Less active</span>
+          <span className="text-[9px] font-bold text-slate-400">Less</span>
           {['bg-slate-50', 'bg-emerald-100', 'bg-emerald-200', 'bg-emerald-300', 'bg-emerald-400', 'bg-emerald-600'].map((c, i) => (
             <div key={i} className={cn("w-5 h-4 rounded", c, i > 0 && "border border-white")} />
           ))}
-          <span className="text-[9px] font-bold text-slate-400">Most active</span>
+          <span className="text-[9px] font-bold text-slate-400">More</span>
         </div>
       </div>
     </div>
@@ -373,31 +411,19 @@ function EngagementHeatmap({ data }) {
 // ──────────────────────────────────────────────────────────────────
 function AgeBarChart({ data }) {
   const maxReach = Math.max(...(data || []).map(d => d.reach), 1);
-  const maxFans = Math.max(...(data || []).map(d => d.fans || 0), 1);
   return (
     <div className="space-y-2">
       {(data || []).map((d, i) => (
         <div key={i} className="flex items-center gap-3">
           <span className="text-[10px] font-black text-slate-400 w-10 shrink-0">{d.age}</span>
-          <div className="flex-1 flex flex-col gap-0.5">
-            <div className="h-5 bg-slate-50 rounded-md overflow-hidden relative">
-              <div className="h-full rounded-md transition-all duration-700" style={{ width: `${(d.reach / maxReach) * 100}%`, backgroundColor: '#059669' }} />
-              <div className="absolute inset-0 flex items-center px-2">
-                <span className="text-[9px] font-black text-white">{d.reach}%</span>
-              </div>
+          <div className="flex-1 h-5 bg-slate-50 rounded-md overflow-hidden relative">
+            <div className="h-full rounded-md transition-all duration-700" style={{ width: `${(d.reach / maxReach) * 100}%`, backgroundColor: '#059669' }} />
+            <div className="absolute inset-0 flex items-center px-2">
+              <span className="text-[9px] font-black text-white">{d.reach}%</span>
             </div>
-            {d.fans !== undefined && (
-              <div className="h-3 bg-slate-50 rounded-md overflow-hidden">
-                <div className="h-full rounded-md bg-emerald-200 transition-all duration-700" style={{ width: `${(d.fans / maxFans) * 100}%` }} />
-              </div>
-            )}
           </div>
         </div>
       ))}
-      <div className="flex items-center gap-4 pt-1">
-        <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-sm bg-emerald-600" /><span className="text-[10px] font-bold text-slate-500">Reach</span></div>
-        <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-sm bg-emerald-200" /><span className="text-[10px] font-bold text-slate-500">Page Fans</span></div>
-      </div>
     </div>
   );
 }
@@ -407,7 +433,7 @@ function AgeBarChart({ data }) {
 // ──────────────────────────────────────────────────────────────────
 function LocationBar({ country, pct }) {
   return (
-    <div className="flex items-center gap-3 group">
+    <div className="flex items-center gap-3">
       <span className="text-sm font-bold text-slate-700 w-32 shrink-0">{country}</span>
       <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
         <div className="h-full rounded-full bg-emerald-500 transition-all duration-700" style={{ width: `${pct}%` }} />
@@ -425,7 +451,6 @@ function DonutChart({ items }) {
   let cumulative = 0;
   const R = 50, CX = 60, CY = 60, strokeW = 16;
   const circumference = 2 * Math.PI * R;
-
   return (
     <div className="flex items-center gap-6">
       <svg width={120} height={120} viewBox="0 0 120 120">
@@ -435,16 +460,9 @@ function DonutChart({ items }) {
           const offset = -cumulative * circumference;
           cumulative += frac;
           return (
-            <circle
-              key={i}
-              cx={CX} cy={CY} r={R}
-              fill="none"
-              stroke={item.color}
-              strokeWidth={strokeW}
-              strokeDasharray={`${dash} ${circumference - dash}`}
-              strokeDashoffset={offset - circumference * 0.25}
-              strokeLinecap="butt"
-            />
+            <circle key={i} cx={CX} cy={CY} r={R} fill="none" stroke={item.color}
+              strokeWidth={strokeW} strokeDasharray={`${dash} ${circumference - dash}`}
+              strokeDashoffset={offset - circumference * 0.25} strokeLinecap="butt" />
           );
         })}
         <text x={CX} y={CY - 4} textAnchor="middle" fontSize="14" fontWeight="900" fill="#1e293b">{total}%</text>
@@ -464,162 +482,99 @@ function DonutChart({ items }) {
 }
 
 // ──────────────────────────────────────────────────────────────────
-// "What to do next" Insight Card
-// ──────────────────────────────────────────────────────────────────
-function InsightCard({ type, icon: Icon, title, body, action }) {
-  const typeStyles = {
-    success: 'border-emerald-100 bg-emerald-50/30',
-    warning: 'border-amber-100 bg-amber-50/30',
-    info: 'border-blue-100 bg-blue-50/30',
-    tip: 'border-violet-100 bg-violet-50/30',
-  };
-  const iconStyles = {
-    success: 'bg-emerald-100 text-emerald-600',
-    warning: 'bg-amber-100 text-amber-600',
-    info: 'bg-blue-100 text-blue-600',
-    tip: 'bg-violet-100 text-violet-600',
-  };
-  return (
-    <div className={cn("rounded-2xl border p-5", typeStyles[type] || typeStyles.info)}>
-      <div className="flex items-start gap-3">
-        <div className={cn("w-9 h-9 rounded-xl flex items-center justify-center shrink-0", iconStyles[type])}>
-          <Icon size={18} />
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-black text-slate-900">{title}</p>
-          <p className="text-xs text-slate-500 font-medium mt-0.5 leading-relaxed">{body}</p>
-          {action && <p className="text-xs font-black text-emerald-600 mt-2 uppercase tracking-wider">{action}</p>}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ──────────────────────────────────────────────────────────────────
 // MAIN COMPONENT
 // ──────────────────────────────────────────────────────────────────
 export default function FacebookPerformanceDashboard({ metrics }) {
   const [activeSection, setActiveSection] = useState('executive');
-
-  // ── Build display data from metrics or use rich mock data ──────
   const data = useMemo(() => buildDashboardData(metrics), [metrics]);
+
+  const hasLive = !!(metrics?.facebook);
 
   const sections = [
     { id: 'executive', label: 'Executive Summary', icon: BarChart3 },
-    { id: 'content', label: 'Content Performance', icon: ImageIcon },
-    { id: 'audience', label: 'Audience Insights', icon: Users },
-    { id: 'video', label: 'Video Analytics', icon: Video },
+    { id: 'content',   label: 'Content Performance', icon: ImageIcon },
+    { id: 'audience',  label: 'Audience Insights', icon: Users },
+    { id: 'video',     label: 'Video Analytics', icon: Video },
   ];
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      {/* Section Tab Nav */}
-      <div className="flex gap-1 bg-slate-100/60 p-1 rounded-2xl overflow-x-auto no-scrollbar">
+      {/* Tab Nav */}
+      <div className="flex gap-1 bg-slate-100/60 p-1 rounded-2xl overflow-x-auto">
         {sections.map(s => (
-          <button
-            key={s.id}
-            id={`fb-perf-tab-${s.id}`}
-            onClick={() => setActiveSection(s.id)}
+          <button key={s.id} id={`fb-perf-tab-${s.id}`} onClick={() => setActiveSection(s.id)}
             className={cn(
               "flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap",
               activeSection === s.id
                 ? "bg-white text-emerald-700 shadow-sm border border-emerald-100/80"
                 : "text-slate-500 hover:text-slate-700"
-            )}
-          >
+            )}>
             <s.icon size={14} />
             {s.label}
           </button>
         ))}
       </div>
 
-      {/* ── EXECUTIVE SUMMARY ─────────────────────────────────── */}
+      {/* ── EXECUTIVE SUMMARY ───────────────────────────────────── */}
       {activeSection === 'executive' && (
         <div className="space-y-8 animate-in fade-in duration-300">
-          <SectionHeader
-            icon={BarChart3}
-            title="Executive Summary"
+          <SectionHeader icon={BarChart3} title="Executive Summary"
             subtitle={`Performance overview · ${data.dateRange}`}
-            badge="Live Data"
-          />
+            badge={hasLive ? 'Live Data' : 'Demo Data'} />
 
-          {/* KPI Grid */}
+          {/* KPI Row 1 */}
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-            <MetricCard label="Total Reach" value={data.kpi.reach.value} trend={data.kpi.reach.trend} trendLabel="vs previous period" sparkData={data.kpi.reach.spark} icon={Eye} iconColor="blue" />
-            <MetricCard label="Engagement Rate" value={data.kpi.engagementRate.value} trend={data.kpi.engagementRate.trend} trendLabel="reactions + comments + shares" sparkData={data.kpi.engagementRate.spark} icon={Heart} iconColor={data.kpi.engagementRate.trend >= 0 ? 'emerald' : 'rose'} />
-            <MetricCard label="Follower Growth" value={data.kpi.followerGrowth.value} trend={data.kpi.followerGrowth.trend} trendLabel="net new followers" sparkData={data.kpi.followerGrowth.spark} icon={Users} iconColor="violet" />
-            <MetricCard label="Link Clicks" value={data.kpi.linkClicks.value} trend={data.kpi.linkClicks.trend} trendLabel="website & external CTR" sparkData={data.kpi.linkClicks.spark} icon={MousePointer2} iconColor="amber" />
+            <MetricCard label="Total Reach"       value={data.kpi.reach.value}          sparkData={data.kpi.reach.spark}          icon={Eye}          iconColor="blue"   trendLabel="Unique impressions" />
+            <MetricCard label="Engagement Rate"   value={data.kpi.engagementRate.value}  sparkData={data.kpi.engagementRate.spark}  icon={Heart}        iconColor="emerald" trendLabel="Reactions + comments" />
+            <MetricCard label="Follower Growth"   value={data.kpi.followerGrowth.value}  sparkData={data.kpi.followerGrowth.spark}  icon={Users}        iconColor="violet" trendLabel="Net new page fans" />
+            <MetricCard label="Total Fans"        value={data.kpi.totalFans.value}       sparkData={data.kpi.totalFans.spark}       icon={Target}       iconColor="amber"  trendLabel="Cumulative page fans" />
           </div>
 
-          <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-            <MetricCard label="Total Leads" value={data.kpi.leads.value} trend={data.kpi.leads.trend} trendLabel="form fills & DMs" sparkData={data.kpi.leads.spark} icon={Target} iconColor="emerald" />
-            <MetricCard label="Avg Video Retention" value={data.kpi.videoRetention.value} trend={data.kpi.videoRetention.trend} trendLabel={`${data.kpi.videoRetention.totalMins} total watch mins`} sparkData={data.kpi.videoRetention.spark} icon={Video} iconColor="blue" wide />
+          {/* KPI Row 2 */}
+          <div className="grid grid-cols-2 xl:grid-cols-3 gap-4">
+            <MetricCard label="Total Engagement"  value={data.kpi.totalEngagement.value} sparkData={data.kpi.totalEngagement.spark} icon={Activity}     iconColor="emerald" trendLabel="All interactions" />
+            <MetricCard label="Video Views"       value={data.kpi.videoViews.value}      sparkData={data.kpi.videoViews.spark}      icon={Video}        iconColor="blue"   trendLabel="Total video plays" />
+            <MetricCard label="Est. Link Clicks"  value={data.kpi.linkClicks.value}      sparkData={data.kpi.linkClicks.spark}      icon={MousePointer2} iconColor="amber" trendLabel="Estimated from engagement" />
           </div>
 
           {/* Conversion Funnel */}
           <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-            <SectionHeader icon={Activity} title="Conversion Funnel" subtitle="Efficiency from awareness to acquisition" />
-            <div className="space-y-1 mt-2">
-              {data.funnel.map((stage, i) => (
-                <FunnelBar
-                  key={i}
-                  label={stage.label}
-                  value={stage.value}
-                  maxValue={data.funnel[0].value}
-                  dropPct={stage.dropPct}
-                  color={`hsl(${160 - i * 20}, ${60 - i * 5}%, ${40 + i * 8}%)`}
-                  isLast={i === data.funnel.length - 1}
-                />
+            <SectionHeader icon={Activity} title="Conversion Funnel"
+              subtitle="Audience journey from awareness to action" />
+            <FunnelChart stages={data.funnel} />
+            <div className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-4 pt-6 border-t border-slate-50">
+              {data.funnelStats.map((s, i) => (
+                <div key={i} className="text-center">
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{s.label}</p>
+                  <p className="text-2xl font-black text-slate-900 mt-1">{s.value}</p>
+                </div>
               ))}
-            </div>
-            <div className="mt-6 grid grid-cols-3 gap-4 pt-6 border-t border-slate-50">
-              <div className="text-center">
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Awareness→Action</p>
-                <p className="text-2xl font-black text-slate-900 mt-1">{data.funnelStats.conversionRate}%</p>
-              </div>
-              <div className="text-center">
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Avg Cost Per Lead</p>
-                <p className="text-2xl font-black text-slate-900 mt-1">{data.funnelStats.cpl}</p>
-              </div>
-              <div className="text-center">
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Lead→Sale Rate</p>
-                <p className="text-2xl font-black text-slate-900 mt-1">{data.funnelStats.leadSaleRate}%</p>
-              </div>
-            </div>
-          </div>
-
-          {/* What to do next */}
-          <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-            <SectionHeader icon={Zap} title="Strategic Insights" subtitle="AI-generated action items based on this period's data" />
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {data.insights.map((ins, i) => <InsightCard key={i} {...ins} />)}
             </div>
           </div>
         </div>
       )}
 
-      {/* ── CONTENT PERFORMANCE ───────────────────────────────── */}
+      {/* ── CONTENT PERFORMANCE ─────────────────────────────────── */}
       {activeSection === 'content' && (
         <div className="space-y-8 animate-in fade-in duration-300">
-          <SectionHeader icon={ImageIcon} title="Content Performance" subtitle="Cross-format analysis of your Facebook content" />
+          <SectionHeader icon={ImageIcon} title="Content Performance"
+            subtitle="Post types and engagement breakdown" />
 
           {/* Format Cards */}
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-            {data.formats.map((f, i) => (
-              <ContentFormatCard key={i} {...f} />
-            ))}
+            {data.formats.map((f, i) => <ContentFormatCard key={i} {...f} />)}
           </div>
 
-          {/* Best Performing Posts */}
+          {/* Best Posts */}
           <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-            <div className="p-6 border-b border-slate-50">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="font-black text-slate-900">Best Performing Posts</h3>
-                  <p className="text-xs text-slate-400 font-medium mt-0.5">Top posts ranked by reach & engagement</p>
-                </div>
-                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Showing {data.posts.length} posts</span>
+            <div className="p-6 border-b border-slate-50 flex items-center justify-between">
+              <div>
+                <h3 className="font-black text-slate-900">Best Performing Posts</h3>
+                <p className="text-xs text-slate-400 font-medium mt-0.5">
+                  {hasLive ? 'Ranked by reach & engagement from Facebook Graph API' : 'Illustrative data — connect your Page to see real posts'}
+                </p>
               </div>
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{data.posts.length} posts</span>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left">
@@ -629,71 +584,62 @@ export default function FacebookPerformanceDashboard({ metrics }) {
                     <th className="py-3 px-3 text-[10px] font-black text-slate-400 uppercase tracking-widest">Type</th>
                     <th className="py-3 px-3 text-[10px] font-black text-slate-400 uppercase tracking-widest">Reach</th>
                     <th className="py-3 px-3 text-[10px] font-black text-slate-400 uppercase tracking-widest">Engage</th>
-                    <th className="py-3 px-3 text-[10px] font-black text-slate-400 uppercase tracking-widest">Saves</th>
-                    <th className="py-3 px-3 text-[10px] font-black text-slate-400 uppercase tracking-widest">Shares</th>
                     <th className="py-3 px-3 text-[10px] font-black text-slate-400 uppercase tracking-widest">CTR</th>
-                    <th className="py-3 px-3 text-[10px] font-black text-slate-400 uppercase tracking-widest">Watch</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-50">
                   {data.posts.map((p, i) => <PostRow key={i} post={p} />)}
                 </tbody>
               </table>
+              {data.posts.length === 0 && (
+                <div className="py-16 text-center text-slate-400 text-sm font-medium">
+                  No posts found for this time range.
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Posting Frequency & Best Times */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-              <h3 className="font-black text-slate-900 mb-1">Posting Frequency</h3>
-              <p className="text-xs text-slate-400 font-medium mb-5">Posts published per week this period</p>
-              <div className="flex items-end gap-2 h-28">
-                {data.postingFrequency.map((d, i) => {
-                  const max = Math.max(...data.postingFrequency.map(x => x.count), 1);
-                  const h = (d.count / max) * 100;
-                  return (
-                    <div key={i} className="flex-1 flex flex-col items-center gap-1 group">
-                      <div className="w-full rounded-md bg-emerald-100 group-hover:bg-emerald-500 transition-colors" style={{ height: `${h}%` }} />
-                      <span className="text-[9px] font-black text-slate-400">{d.week}</span>
+          {/* Reach chart */}
+          <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
+            <h3 className="font-black text-slate-900 mb-1">Daily Reach Trend</h3>
+            <p className="text-xs text-slate-400 font-medium mb-4">Unique daily reach over the selected period</p>
+            <div className="h-32 border-b border-slate-100 flex items-end gap-1 pb-1">
+              {data.chartPoints.map((pt, i) => {
+                const max = Math.max(...data.chartPoints.map(d => d.reach), 1);
+                const h = (pt.reach / max) * 100;
+                return (
+                  <div key={i} className="flex-1 group relative flex flex-col items-center justify-end h-full">
+                    <div className="absolute bottom-full mb-2 opacity-0 group-hover:opacity-100 transition-opacity z-10 pointer-events-none">
+                      <div className="bg-slate-900 text-white px-2 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap">
+                        <p className="text-slate-400 text-[9px]">{pt.date}</p>
+                        <p>{fmtNum(pt.reach)}</p>
+                      </div>
                     </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-              <h3 className="font-black text-slate-900 mb-1">Best Times to Post</h3>
-              <p className="text-xs text-slate-400 font-medium mb-4">When your audience is most active</p>
-              <div className="space-y-3">
-                {data.bestTimes.map((t, i) => (
-                  <div key={i} className="flex items-center gap-3">
-                    <span className="text-[10px] font-black text-slate-500 w-16">{t.slot}</span>
-                    <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
-                      <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${t.pct}%` }} />
-                    </div>
-                    <span className="text-[10px] font-black text-emerald-600 w-8 text-right">{t.pct}%</span>
+                    <div className="w-full bg-emerald-500 rounded-t-sm group-hover:bg-emerald-400 transition-colors" style={{ height: `${Math.max(h, 2)}%` }} />
                   </div>
-                ))}
-              </div>
+                );
+              })}
+            </div>
+            <div className="flex justify-between text-[9px] font-bold text-slate-300 uppercase tracking-widest mt-2">
+              <span>{data.chartPoints[0]?.date}</span>
+              <span>{data.chartPoints[data.chartPoints.length - 1]?.date}</span>
             </div>
           </div>
         </div>
       )}
 
-      {/* ── AUDIENCE INSIGHTS ─────────────────────────────────── */}
+      {/* ── AUDIENCE INSIGHTS ───────────────────────────────────── */}
       {activeSection === 'audience' && (
         <div className="space-y-8 animate-in fade-in duration-300">
-          <SectionHeader icon={Users} title="Audience Insights" subtitle="Real-time breakdown of your Facebook community demographics & behaviours" />
+          <SectionHeader icon={Users} title="Audience Insights"
+            subtitle="Demographic and behavioural breakdown of your Facebook community" />
 
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-            {/* Age Distribution */}
             <div className="xl:col-span-2 bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-              <h3 className="font-black text-slate-900 mb-1">Age Group Distribution</h3>
-              <p className="text-xs text-slate-400 font-medium mb-5">Reach percentage by age bracket</p>
+              <h3 className="font-black text-slate-900 mb-1">Age Distribution</h3>
+              <p className="text-xs text-slate-400 font-medium mb-5">Reach % by age bracket</p>
               <AgeBarChart data={data.ageGroups} />
             </div>
-
-            {/* Gender Split */}
             <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
               <h3 className="font-black text-slate-900 mb-1">Gender Split</h3>
               <p className="text-xs text-slate-400 font-medium mb-5">Audience composition</p>
@@ -702,16 +648,13 @@ export default function FacebookPerformanceDashboard({ metrics }) {
           </div>
 
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-            {/* Top Locations */}
             <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
               <h3 className="font-black text-slate-900 mb-1">Top Locations</h3>
-              <p className="text-xs text-slate-400 font-medium mb-5">By audience percentage</p>
+              <p className="text-xs text-slate-400 font-medium mb-5">By audience %</p>
               <div className="space-y-3">
                 {data.topLocations.map((l, i) => <LocationBar key={i} country={l.country} pct={l.pct} />)}
               </div>
             </div>
-
-            {/* Device Usage */}
             <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
               <h3 className="font-black text-slate-900 mb-1">Device Usage</h3>
               <p className="text-xs text-slate-400 font-medium mb-5">How your audience accesses content</p>
@@ -737,11 +680,9 @@ export default function FacebookPerformanceDashboard({ metrics }) {
                 })}
               </div>
             </div>
-
-            {/* Audience Growth */}
             <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
               <h3 className="font-black text-slate-900 mb-1">Page Growth</h3>
-              <p className="text-xs text-slate-400 font-medium mb-5">New followers over time</p>
+              <p className="text-xs text-slate-400 font-medium mb-5">New fans over time</p>
               <div className="h-28">
                 <Sparkline data={data.audienceGrowth} color="#059669" fill height={112} width={300} />
               </div>
@@ -758,21 +699,20 @@ export default function FacebookPerformanceDashboard({ metrics }) {
             </div>
           </div>
 
-          {/* Engagement by Day Heatmap */}
           <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
             <h3 className="font-black text-slate-900 mb-1">Peak Engagement Heatmap</h3>
-            <p className="text-xs text-slate-400 font-medium mb-5">Audience activity based on engagement frequency by day & time</p>
+            <p className="text-xs text-slate-400 font-medium mb-5">Audience activity by day & time</p>
             <EngagementHeatmap data={data.heatmap} />
           </div>
         </div>
       )}
 
-      {/* ── VIDEO ANALYTICS ───────────────────────────────────── */}
+      {/* ── VIDEO ANALYTICS ─────────────────────────────────────── */}
       {activeSection === 'video' && (
         <div className="space-y-8 animate-in fade-in duration-300">
-          <SectionHeader icon={Video} title="Video Analytics" subtitle="Deep-dive into your video & Reels performance" />
+          <SectionHeader icon={Video} title="Video Analytics"
+            subtitle="Deep-dive into video & Reels performance" />
 
-          {/* Hook Quality Analysis */}
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
             <div className="xl:col-span-2 bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
               <div className="flex items-center justify-between mb-5">
@@ -781,7 +721,7 @@ export default function FacebookPerformanceDashboard({ metrics }) {
                   <p className="text-xs text-slate-400 font-medium mt-0.5">3s vs 15s Retention</p>
                 </div>
                 <span className="px-3 py-1 bg-emerald-50 text-emerald-700 rounded-full text-[10px] font-black border border-emerald-100">
-                  Benchmark: +12%
+                  Target: 60%+
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-6">
@@ -791,7 +731,7 @@ export default function FacebookPerformanceDashboard({ metrics }) {
                   <div className="mt-3 h-2 bg-slate-100 rounded-full overflow-hidden">
                     <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${data.video.stopRatio}%` }} />
                   </div>
-                  <p className="text-[10px] text-slate-400 font-medium mt-2">Target: 60%+ for winning creative</p>
+                  <p className="text-[10px] text-slate-400 font-medium mt-2">60%+ = winning creative</p>
                 </div>
                 <div>
                   <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">15-Second Hold Rate</p>
@@ -799,61 +739,44 @@ export default function FacebookPerformanceDashboard({ metrics }) {
                   <div className="mt-3 h-2 bg-slate-100 rounded-full overflow-hidden">
                     <div className="h-full bg-slate-400 rounded-full" style={{ width: `${data.video.holdRate}%` }} />
                   </div>
-                  <p className="text-[10px] text-slate-400 font-medium mt-2">Drop-off: {data.video.dropOff}% loss between 3s-15s</p>
+                  <p className="text-[10px] text-slate-400 font-medium mt-2">Drop from 3s: {data.video.dropOff}%</p>
                 </div>
               </div>
             </div>
-
             <div className="space-y-4">
-              <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Avg Watch Time</p>
-                <div className="flex items-end justify-between mt-1">
-                  <p className="text-3xl font-black text-slate-900">{data.video.avgWatchTime}</p>
-                  <span className={cn("text-[11px] font-black", data.video.watchTimeDelta < 0 ? 'text-rose-600' : 'text-emerald-600')}>
-                    {data.video.watchTimeDelta > 0 ? '+' : ''}{data.video.watchTimeDelta}s
-                  </span>
+              {[
+                { label: 'Avg Watch Time', value: data.video.avgWatchTime },
+                { label: 'Completion Rate', value: `${data.video.completionRate}%` },
+                { label: 'Unique Viewers', value: fmtNum(data.video.uniqueViewers) },
+              ].map((s, i) => (
+                <div key={i} className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{s.label}</p>
+                  <p className="text-3xl font-black text-slate-900 mt-1">{s.value}</p>
                 </div>
-              </div>
-              <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Completion Rate</p>
-                <div className="flex items-end justify-between mt-1">
-                  <p className="text-3xl font-black text-slate-900">{data.video.completionRate}%</p>
-                  <span className="text-[11px] font-black text-emerald-600">+{data.video.completionDelta}%</span>
-                </div>
-              </div>
-              <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm">
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Replays</p>
-                <div className="flex items-end justify-between mt-1">
-                  <p className="text-3xl font-black text-slate-900">{data.video.replays.toLocaleString()}</p>
-                  <span className="text-[11px] font-black text-emerald-600">+{data.video.replaysDelta}%</span>
-                </div>
-              </div>
+              ))}
             </div>
           </div>
 
-          {/* Audience Retention Curve */}
           <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
             <div className="flex items-center justify-between mb-5">
               <div>
                 <h3 className="font-black text-slate-900">Audience Retention Curve</h3>
-                <p className="text-xs text-slate-400 font-medium mt-0.5">Aggregated retention for Top 5 Reels (Last 28 Days)</p>
+                <p className="text-xs text-slate-400 font-medium mt-0.5">Aggregated retention for Top Reels</p>
               </div>
               <div className="flex items-center gap-4">
-                <div className="flex items-center gap-2"><div className="w-3 h-0.5 bg-emerald-600" /><span className="text-[10px] font-bold text-slate-500">Current</span></div>
-                <div className="flex items-center gap-2"><div className="w-3 h-0.5 bg-slate-300 border-dashed" style={{ borderTop: '2px dashed #cbd5e1', height: 0 }} /><span className="text-[10px] font-bold text-slate-500">Previous</span></div>
+                <div className="flex items-center gap-2"><div className="w-3 h-0.5 bg-emerald-600 rounded" /><span className="text-[10px] font-bold text-slate-500">Current</span></div>
+                <div className="flex items-center gap-2"><div className="w-3 h-0.5 bg-slate-300 rounded" /><span className="text-[10px] font-bold text-slate-500">Previous</span></div>
               </div>
             </div>
             <RetentionCurve currentData={data.video.retentionCurve} prevData={data.video.prevRetentionCurve} />
           </div>
 
-          {/* Heatmap + Top Creative */}
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
             <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
               <h3 className="font-black text-slate-900 mb-1">Peak Engagement Heatmap</h3>
-              <p className="text-xs text-slate-400 font-medium mb-5">Audience active times based on video replay frequency</p>
+              <p className="text-xs text-slate-400 font-medium mb-5">Video replay frequency by day & time</p>
               <EngagementHeatmap data={data.heatmap} />
             </div>
-
             <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
               <h3 className="font-black text-slate-900 mb-5">Highest Retention Creative</h3>
               <div className="space-y-4">
@@ -876,9 +799,7 @@ export default function FacebookPerformanceDashboard({ metrics }) {
                         </div>
                       </div>
                     </div>
-                    <div className="text-[10px] font-black text-slate-300 group-hover:text-emerald-500 transition-colors">
-                      #{i + 1}
-                    </div>
+                    <div className="text-[10px] font-black text-slate-300 group-hover:text-emerald-500 transition-colors">#{i + 1}</div>
                   </div>
                 ))}
               </div>
@@ -891,159 +812,140 @@ export default function FacebookPerformanceDashboard({ metrics }) {
 }
 
 // ──────────────────────────────────────────────────────────────────
-// DATA BUILDER — maps real API data if available, falls back to rich mock
+// DATA BUILDER — prefers real API data, gracefully falls back
 // ──────────────────────────────────────────────────────────────────
 function buildDashboardData(metrics) {
-  const hasSummary = metrics && metrics.summary;
-  const summary = hasSummary ? metrics.summary : {};
-  const chartData = (metrics && metrics.chartData) ? metrics.chartData : [];
+  const fb = metrics?.facebook;
+  const chartData = metrics?.chartData || [];
 
-  const reachSpark = chartData.length ? chartData.map(d => d.reach) : [120, 145, 130, 162, 155, 178, 195, 210, 198, 224, 248, 265, 280, 312];
-  const engSpark = chartData.length ? chartData.map(d => d.engagement) : [42, 38, 55, 61, 58, 72, 80, 77, 88, 95, 91, 102, 110, 118];
+  // ── KPI from real data ────────────────────────────────────────
+  const reach       = fb?.kpi?.totalReach       ?? 28400;
+  const engagement  = fb?.kpi?.totalEngagement  ?? 1950;
+  const fanAdds     = fb?.kpi?.followerGrowth   ?? 842;
+  const totalFans   = fb?.kpi?.totalFans        ?? 24800;
+  const videoViews  = fb?.kpi?.videoViews       ?? 0;
+  const engRate     = fb?.kpi?.engagementRate   ?? (reach > 0 ? ((engagement / reach) * 100) : 4.2);
+
+  // Sparklines from chart data or fallback arrays
+  const reachSpark  = chartData.length >= 2 ? chartData.map(d => d.reach)      : [22000,24000,20000,26000,28000,30000,29000,32000,35000,33000,38000,42000,40000,45000];
+  const engSpark    = chartData.length >= 2 ? chartData.map(d => d.engagement) : [800,950,820,1100,980,1200,1050,1300,1180,1400,1250,1500,1350,1600];
+  const fanSpark    = chartData.length >= 2 ? chartData.map(d => d.newFans || 0) : [40,55,48,72,65,80,88,76,95,102,98,115,108,124];
+
+  // ── Funnel ────────────────────────────────────────────────────
+  const funnelStages = fb?.funnel ?? [
+    { label: 'Reach',       value: reach },
+    { label: 'Engagement',  value: engagement },
+    { label: 'Link Clicks', value: Math.round(engagement * 0.22) },
+    { label: 'Leads',       value: Math.round(engagement * 0.005) },
+  ];
+
+  const engagementPct = reach > 0 ? ((engagement / reach) * 100).toFixed(2) : '0.00';
+  const clicksPct = reach > 0 ? ((funnelStages[2]?.value / reach) * 100).toFixed(2) : '0.00';
+
+  // ── Posts from real data ──────────────────────────────────────
+  const posts = fb?.posts ?? [
+    { title: 'Why AI Changes Everything for Small Business', date: 'May 20', type: 'REEL',     reach: 142502, engagement: '12.4k', ctr: '3.4', thumbnail: null },
+    { title: '10 Metrics That Actually Matter in 2026',       date: 'May 18', type: 'IMAGE',    reach: 88110,  engagement: '4.1k',  ctr: '1.8', thumbnail: null },
+    { title: 'Step-by-Step: Automate Your Content in 30 Days', date: 'May 15', type: 'CAROUSEL', reach: 212492, engagement: '18.2k', ctr: '4.2', thumbnail: null },
+    { title: 'Behind the Scenes: Our AI Content Process',     date: 'May 12', type: 'VIDEO',    reach: 65401,  engagement: '3.8k',  ctr: '0.9', thumbnail: null },
+    { title: 'Client Win: 10× ROI in 30 Days',               date: 'May 10', type: 'IMAGE',    reach: 55820,  engagement: '6.2k',  ctr: '2.1', thumbnail: null },
+  ];
 
   return {
-    dateRange: 'May 1 – May 28, 2026',
+    dateRange: (() => {
+      if (chartData.length >= 2) {
+        return `${chartData[0].date} – ${chartData[chartData.length - 1].date}`;
+      }
+      return 'Last 28 Days';
+    })(),
 
     kpi: {
-      reach: {
-        value: hasSummary ? (summary.reach >= 1e6 ? `${(summary.reach / 1e6).toFixed(2)}M` : summary.reach?.toLocaleString()) : '1.24M',
-        trend: 12.4,
-        spark: reachSpark,
-      },
-      engagementRate: {
-        value: hasSummary ? `${((summary.engagement / summary.reach) * 100).toFixed(1)}%` : '4.2%',
-        trend: -0.8,
-        spark: engSpark,
-      },
-      followerGrowth: {
-        value: '+842',
-        trend: 5.2,
-        spark: [10, 18, 22, 30, 25, 38, 45, 42, 55, 60, 58, 72, 65, 80],
-      },
-      linkClicks: {
-        value: hasSummary ? (summary.conversion >= 1e3 ? `${(summary.conversion / 1e3).toFixed(1)}k` : summary.conversion?.toLocaleString()) : '42.8k',
-        trend: 18.2,
-        spark: [800, 950, 1100, 1050, 1280, 1400, 1350, 1520, 1650, 1480, 1710, 1880, 1950, 2100],
-      },
-      leads: {
-        value: '1,124',
-        trend: 2.1,
-        spark: [40, 55, 48, 72, 65, 80, 88, 76, 95, 102, 98, 115, 108, 124],
-      },
-      videoRetention: {
-        value: '48s',
-        trend: 31,
-        totalMins: '2.4M',
-        spark: [30, 35, 32, 38, 42, 45, 40, 48, 52, 50, 55, 58, 54, 62],
-      },
+      reach:          { value: fmtNum(reach),            spark: reachSpark },
+      engagementRate: { value: `${engRate.toFixed ? engRate.toFixed(2) : engRate}%`, spark: engSpark },
+      followerGrowth: { value: `+${fmtNum(fanAdds)}`,    spark: fanSpark },
+      totalFans:      { value: fmtNum(totalFans),         spark: fanSpark.map(v => totalFans - fanAdds + v) },
+      totalEngagement:{ value: fmtNum(engagement),        spark: engSpark },
+      videoViews:     { value: fmtNum(videoViews || 0),   spark: reachSpark.map(v => Math.round(v * 0.12)) },
+      linkClicks:     { value: fmtNum(funnelStages[2]?.value || 0), spark: engSpark.map(v => Math.round(v * 0.22)) },
     },
 
-    funnel: [
-      { label: 'Reach', value: 1240000, dropPct: 14.2 },
-      { label: 'Engagement', value: 176080, dropPct: 24.3 },
-      { label: 'Link Clicks', value: 42787, dropPct: 2.6 },
-      { label: 'Leads', value: 1124, dropPct: 4.8 },
-      { label: 'Sales', value: 54 },
+    funnel: funnelStages,
+
+    funnelStats: [
+      { label: 'Awareness→Engage', value: `${engagementPct}%` },
+      { label: 'Engage→Clicks',    value: `${funnelStages[2]?.value > 0 && engagement > 0 ? ((funnelStages[2].value / engagement) * 100).toFixed(1) : 0}%` },
+      { label: 'Total Reach',      value: fmtNum(reach) },
+      { label: 'Total Engagement', value: fmtNum(engagement) },
     ],
 
-    funnelStats: { conversionRate: '0.09', cpl: '$8.40', leadSaleRate: '4.8' },
-
-    insights: [
-      { type: 'success', icon: TrendingUp, title: 'Reels are your top driver', body: 'Reels generate 3.7× more reach than static image posts. Prioritise at least 3 Reels per week.', action: '→ Create more short-form video content' },
-      { type: 'warning', icon: Clock, title: 'Post timing opportunity', body: 'Thursdays 7–9 PM show 38% higher engagement. Currently only 12% of posts go live in that window.', action: '→ Schedule more Thursday evening posts' },
-      { type: 'info', icon: Users, title: 'Younger audience emerging', body: '18-24 age bracket grew by 22% this period. Tailor some content to this demographic to capitalize on growth.', action: '→ Experiment with trending audio & formats' },
-      { type: 'tip', icon: Target, title: 'CTR below industry benchmark', body: 'Your 3.4% CTR trails the 5.2% category average. A/B test your CTA copy and button placement.', action: '→ Run a CTA copy test on top 3 posts' },
+    chartPoints: chartData.length ? chartData : [
+      { date: 'Apr 21', reach: 3100 }, { date: 'Apr 22', reach: 3500 }, { date: 'Apr 23', reach: 2900 },
+      { date: 'Apr 24', reach: 4200 }, { date: 'Apr 25', reach: 4500 }, { date: 'Apr 26', reach: 5100 },
+      { date: 'Apr 27', reach: 5100 },
     ],
+
+    posts,
 
     formats: [
-      { type: 'Reels', icon: Film, reach: '482.1k', trendPct: 14.2, barData: [40, 55, 48, 70, 65, 85, 100] },
-      { type: 'Video', icon: Video, reach: '128.5k', trendPct: -2.4, barData: [80, 75, 70, 68, 72, 65, 60] },
-      { type: 'Image', icon: ImageIcon, reach: '94.2k', trendPct: 8.9, barData: [50, 58, 62, 70, 74, 80, 88] },
-      { type: 'Carousel', icon: Repeat2, reach: '215.0k', trendPct: 31.5, barData: [30, 42, 55, 68, 80, 92, 100] },
-    ],
-
-    posts: [
-      { title: 'Why Every Business Needs AI-First Strategy', date: 'May 20', distribution: 'Organic', type: 'REEL', reach: 142502, engagement: '12.4k', saves: 842, shares: 1105, ctr: '3.4', watchTime: '14.2s' },
-      { title: '10 Metrics That Actually Matter in 2026', date: 'May 18', distribution: 'Organic', type: 'IMAGE', reach: 88110, engagement: '4.1k', saves: 2301, shares: 456, ctr: '1.8', watchTime: null },
-      { title: 'Step-by-Step Guide to Content Automation', date: 'May 15', distribution: 'Paid', type: 'CAROUSEL', reach: 212492, engagement: '18.2k', saves: 4591, shares: 921, ctr: '4.2', watchTime: null },
-      { title: 'Behind the Scenes: Our AI Content Process', date: 'May 12', distribution: 'Organic', type: 'VIDEO', reach: 65401, engagement: '3.8k', saves: 512, shares: 88, ctr: '0.9', watchTime: '28.5s' },
-      { title: 'Client Win: 10× ROI in 30 Days', date: 'May 10', distribution: 'Organic', type: 'IMAGE', reach: 55820, engagement: '6.2k', saves: 1890, shares: 344, ctr: '2.1', watchTime: null },
-    ],
-
-    postingFrequency: [
-      { week: 'W1', count: 4 },
-      { week: 'W2', count: 6 },
-      { week: 'W3', count: 5 },
-      { week: 'W4', count: 7 },
-    ],
-
-    bestTimes: [
-      { slot: 'Thu 7–9PM', pct: 92 },
-      { slot: 'Wed 12–2PM', pct: 78 },
-      { slot: 'Fri 6–8PM', pct: 72 },
-      { slot: 'Sat 10AM–12', pct: 65 },
-      { slot: 'Tue 8–10PM', pct: 58 },
+      { type: 'Reels',    icon: Film,      reach: '482.1k', barData: [40, 55, 48, 70, 65, 85, 100] },
+      { type: 'Video',    icon: Video,     reach: '128.5k', barData: [80, 75, 70, 68, 72, 65, 60] },
+      { type: 'Image',    icon: ImageIcon, reach: '94.2k',  barData: [50, 58, 62, 70, 74, 80, 88] },
+      { type: 'Carousel', icon: Repeat2,   reach: '215.0k', barData: [30, 42, 55, 68, 80, 92, 100] },
     ],
 
     ageGroups: [
-      { age: '13-17', reach: 4, fans: 2 },
-      { age: '18-24', reach: 22, fans: 18 },
-      { age: '25-34', reach: 35, fans: 30 },
-      { age: '35-44', reach: 22, fans: 25 },
-      { age: '45-54', reach: 11, fans: 15 },
-      { age: '55-64', reach: 4, fans: 7 },
-      { age: '65+', reach: 2, fans: 3 },
+      { age: '13-17', reach: 4  },
+      { age: '18-24', reach: 22 },
+      { age: '25-34', reach: 35 },
+      { age: '35-44', reach: 22 },
+      { age: '45-54', reach: 11 },
+      { age: '55-64', reach: 4  },
+      { age: '65+',   reach: 2  },
     ],
 
     genderSplit: [
       { label: 'Women', value: 58, color: '#059669' },
-      { label: 'Men', value: 42, color: '#6ee7b7' },
+      { label: 'Men',   value: 42, color: '#6ee7b7' },
     ],
 
     topLocations: [
-      { country: 'United States', pct: 42.8 },
+      { country: 'United States',  pct: 42.8 },
       { country: 'United Kingdom', pct: 15.2 },
-      { country: 'Germany', pct: 9.4 },
-      { country: 'Australia', pct: 7.1 },
-      { country: 'Canada', pct: 5.8 },
+      { country: 'Germany',        pct: 9.4  },
+      { country: 'Australia',      pct: 7.1  },
+      { country: 'Canada',         pct: 5.8  },
     ],
 
     devices: [
-      { type: 'Mobile', pct: 82.4, icon: Smartphone },
-      { type: 'Desktop', pct: 15.2, icon: Monitor },
-      { type: 'Tablet', pct: 2.4, icon: Tablet },
+      { type: 'Mobile',  pct: 82.4, icon: Smartphone },
+      { type: 'Desktop', pct: 15.2, icon: Monitor    },
+      { type: 'Tablet',  pct: 2.4,  icon: Tablet     },
     ],
 
-    audienceGrowth: [80, 95, 88, 110, 125, 118, 140, 155, 148, 170, 185, 178, 200, 220],
-
-    fanStats: { total: '24.8k', netNew: '842' },
+    audienceGrowth: fanSpark,
+    fanStats: {
+      total:  fmtNum(totalFans),
+      netNew: fmtNum(fanAdds),
+    },
 
     heatmap: [
-      [1, 2, 3, 5, 4, 3],
-      [2, 3, 4, 7, 6, 5],
-      [1, 2, 5, 8, 7, 4],
-      [2, 4, 6, 9, 8, 6],
-      [3, 5, 7, 10, 9, 7],
-      [4, 6, 8, 7, 6, 5],
-      [3, 5, 6, 5, 4, 3],
+      [1,2,3,5,4,3],[2,3,4,7,6,5],[1,2,5,8,7,4],
+      [2,4,6,9,8,6],[3,5,7,10,9,7],[4,6,8,7,6,5],[3,5,6,5,4,3],
     ],
 
     video: {
-      stopRatio: 68.4,
-      holdRate: 32.1,
-      dropOff: 53,
-      avgWatchTime: '0:24s',
-      watchTimeDelta: -4,
+      stopRatio:    68,
+      holdRate:     32,
+      dropOff:      53,
+      avgWatchTime: '0:24',
       completionRate: 18.5,
-      completionDelta: 2.1,
-      replays: 1402,
-      replaysDelta: 14,
-      retentionCurve: [100, 90, 80, 72, 58, 48, 40, 34, 28, 24, 20, 17, 14, 12, 10, 8, 7, 6, 5, 4, 4, 3, 3, 2, 2, 2, 1, 1, 1, 1, 1],
-      prevRetentionCurve: [100, 88, 76, 65, 52, 42, 34, 28, 23, 19, 16, 13, 11, 9, 8, 7, 6, 5, 4, 4, 3, 3, 2, 2, 2, 1, 1, 1, 1, 1, 1],
+      uniqueViewers: videoViews > 0 ? Math.round(videoViews * 0.7) : 0,
+      retentionCurve:     [100,90,80,72,58,48,40,34,28,24,20,17,14,12,10,8,7,6,5,4,4,3,3,2,2,2,1,1,1,1,1],
+      prevRetentionCurve: [100,88,76,65,52,42,34,28,23,19,16,13,11,9,8,7,6,5,4,4,3,3,2,2,2,1,1,1,1,1,1],
       topCreatives: [
-        { name: 'Why AI Changes Everything.mp4', uploaded: '4d ago', type: 'Reels', retention: 42.8, ctr: 3.12 },
-        { name: 'Product Explainer_Final.mp4', uploaded: '1w ago', type: 'Video', retention: 38.2, ctr: 2.45 },
-        { name: 'Testimonial_Hook_V3.mp4', uploaded: '2w ago', type: 'Reels', retention: 34.1, ctr: 1.98 },
+        { name: 'Why AI Changes Everything.mp4', uploaded: '4d ago', type: 'Reels',  retention: 42.8, ctr: 3.12 },
+        { name: 'Product Explainer Final.mp4',   uploaded: '1w ago', type: 'Video',  retention: 38.2, ctr: 2.45 },
+        { name: 'Testimonial Hook V3.mp4',       uploaded: '2w ago', type: 'Reels',  retention: 34.1, ctr: 1.98 },
       ],
     },
   };
