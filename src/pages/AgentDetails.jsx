@@ -210,6 +210,7 @@ export default function AgentDetails() {
   async function fetchMetrics() {
     try {
       setLoadingMetrics(true);
+      setMetrics(null);
       let url = `${import.meta.env.VITE_BACKEND_URL}/metrics/${selectedProvider}?timeRange=${timeRange}&userId=${currentUser.uid}`;
       if (selectedTargetId) {
         url += `&targetId=${encodeURIComponent(selectedTargetId)}`;
