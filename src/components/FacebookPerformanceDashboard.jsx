@@ -486,9 +486,13 @@ function DonutChart({ items }) {
 // ──────────────────────────────────────────────────────────────────
 export default function FacebookPerformanceDashboard({ metrics }) {
   const [activeSection, setActiveSection] = useState('executive');
-  const data = useMemo(() => buildDashboardData(metrics), [metrics]);
+  const [showDemo, setShowDemo] = useState(false);
 
-  const hasLive = !!(metrics?.facebook);
+  const data = useMemo(() => {
+    return buildDashboardData(showDemo ? null : metrics);
+  }, [metrics, showDemo]);
+
+  const hasLive = !!(metrics?.facebook) && !showDemo;
 
   const sections = [
     { id: 'executive', label: 'Executive Summary', icon: BarChart3 },
@@ -499,20 +503,38 @@ export default function FacebookPerformanceDashboard({ metrics }) {
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      {/* Tab Nav */}
-      <div className="flex gap-1 bg-slate-100/60 p-1 rounded-2xl overflow-x-auto">
-        {sections.map(s => (
-          <button key={s.id} id={`fb-perf-tab-${s.id}`} onClick={() => setActiveSection(s.id)}
-            className={cn(
-              "flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap",
-              activeSection === s.id
-                ? "bg-white text-emerald-700 shadow-sm border border-emerald-100/80"
-                : "text-slate-500 hover:text-slate-700"
-            )}>
-            <s.icon size={14} />
-            {s.label}
-          </button>
-        ))}
+      {/* Tab Nav + Toggle */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="flex gap-1 bg-slate-100/60 p-1 rounded-2xl overflow-x-auto">
+          {sections.map(s => (
+            <button key={s.id} id={`fb-perf-tab-${s.id}`} onClick={() => setActiveSection(s.id)}
+              className={cn(
+                "flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all whitespace-nowrap",
+                activeSection === s.id
+                  ? "bg-white text-emerald-700 shadow-sm border border-emerald-100/80"
+                  : "text-slate-500 hover:text-slate-700"
+              )}>
+              <s.icon size={14} />
+              {s.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Demo Mode Toggle */}
+        <div className="flex items-center gap-2 self-end sm:self-auto px-1">
+          <label className="relative inline-flex items-center cursor-pointer">
+            <input 
+              type="checkbox" 
+              checked={showDemo} 
+              onChange={(e) => setShowDemo(e.target.checked)} 
+              className="sr-only peer" 
+            />
+            <div className="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
+            <span className="ml-2 text-[10px] font-black text-slate-400 uppercase tracking-wider select-none">
+              Show Demo Data
+            </span>
+          </label>
+        </div>
       </div>
 
       {/* ── EXECUTIVE SUMMARY ───────────────────────────────────── */}
