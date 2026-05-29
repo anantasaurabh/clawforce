@@ -588,6 +588,33 @@ export default function FacebookPerformanceDashboard({ metrics }) {
             <MetricCard label="Est. Link Clicks"  value={data.kpi.linkClicks.value}      sparkData={data.kpi.linkClicks.spark}      icon={MousePointer2} iconColor="emerald" trendLabel="Estimated from engagement" />
           </div>
 
+          {/* Daily Reach Trend Chart */}
+          <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
+            <h3 className="font-black text-slate-900 mb-1">Daily Reach Trend</h3>
+            <p className="text-xs text-slate-400 font-medium mb-4">Unique daily reach over the selected period</p>
+            <div className="h-32 border-b border-slate-100 flex items-end gap-1 pb-1">
+              {data.chartPoints.map((pt, i) => {
+                const max = Math.max(...data.chartPoints.map(d => d.reach), 1);
+                const h = (pt.reach / max) * 100;
+                return (
+                  <div key={i} className="flex-1 group relative flex flex-col items-center justify-end h-full">
+                    <div className="absolute bottom-full mb-2 opacity-0 group-hover:opacity-100 transition-opacity z-10 pointer-events-none">
+                      <div className="bg-slate-900 text-white px-2 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap">
+                        <p className="text-slate-400 text-[9px]">{pt.date}</p>
+                        <p>{fmtNum(pt.reach)}</p>
+                      </div>
+                    </div>
+                    <div className="w-full bg-emerald-500 rounded-t-sm group-hover:bg-emerald-400 transition-colors" style={{ height: `${Math.max(h, 2)}%` }} />
+                  </div>
+                );
+              })}
+            </div>
+            <div className="flex justify-between text-[9px] font-bold text-slate-300 uppercase tracking-widest mt-2">
+              <span>{data.chartPoints[0]?.date}</span>
+              <span>{data.chartPoints[data.chartPoints.length - 1]?.date}</span>
+            </div>
+          </div>
+
           {/* Conversion Funnel */}
           <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
             <SectionHeader icon={Activity} title="Conversion Funnel"
@@ -650,32 +677,6 @@ export default function FacebookPerformanceDashboard({ metrics }) {
             </div>
           </div>
 
-          {/* Reach chart */}
-          <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-            <h3 className="font-black text-slate-900 mb-1">Daily Reach Trend</h3>
-            <p className="text-xs text-slate-400 font-medium mb-4">Unique daily reach over the selected period</p>
-            <div className="h-32 border-b border-slate-100 flex items-end gap-1 pb-1">
-              {data.chartPoints.map((pt, i) => {
-                const max = Math.max(...data.chartPoints.map(d => d.reach), 1);
-                const h = (pt.reach / max) * 100;
-                return (
-                  <div key={i} className="flex-1 group relative flex flex-col items-center justify-end h-full">
-                    <div className="absolute bottom-full mb-2 opacity-0 group-hover:opacity-100 transition-opacity z-10 pointer-events-none">
-                      <div className="bg-slate-900 text-white px-2 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap">
-                        <p className="text-slate-400 text-[9px]">{pt.date}</p>
-                        <p>{fmtNum(pt.reach)}</p>
-                      </div>
-                    </div>
-                    <div className="w-full bg-emerald-500 rounded-t-sm group-hover:bg-emerald-400 transition-colors" style={{ height: `${Math.max(h, 2)}%` }} />
-                  </div>
-                );
-              })}
-            </div>
-            <div className="flex justify-between text-[9px] font-bold text-slate-300 uppercase tracking-widest mt-2">
-              <span>{data.chartPoints[0]?.date}</span>
-              <span>{data.chartPoints[data.chartPoints.length - 1]?.date}</span>
-            </div>
-          </div>
         </div>
       )}
 
