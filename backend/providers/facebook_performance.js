@@ -98,14 +98,8 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
           access_token: pageToken
         }
       }),
-      // Demographics (lifetime Page User Demographics)
-      axios.get(`${GRAPH}/${pageId}/insights`, {
-        params: {
-          metric: 'page_fans_gender_age,page_fans_country',
-          period: 'lifetime',
-          access_token: pageToken
-        }
-      }),
+      // Demographics (deprecated on NPE, mocked/skipped)
+      Promise.resolve({ data: { data: [] } }),
       // Cumulative followers count (lifetime Page node field)
       axios.get(`${GRAPH}/${pageId}`, {
         params: {
