@@ -686,6 +686,23 @@ export default function FacebookPerformanceDashboard({ metrics }) {
           <SectionHeader icon={Users} title="Audience Insights"
             subtitle="Demographic and behavioural breakdown of your Facebook community" />
 
+          {hasLive && (!data.topLocations || data.topLocations.length === 0) && (
+            <div className="bg-emerald-50/50 border border-emerald-100 rounded-2xl p-5 flex items-start gap-4">
+              <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                <Target size={20} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <h4 className="text-sm font-black text-emerald-900 leading-tight">Meta Graph API Demographic Deprecation Notice</h4>
+                <p className="text-xs text-emerald-700/80 font-medium mt-1.5 leading-relaxed">
+                  As of late 2025, Meta has officially deprecated programmatically querying follower country and city demographics (<code className="bg-emerald-100/50 px-1 py-0.5 rounded font-mono text-[10px]">page_fans_*</code> and <code className="bg-emerald-100/50 px-1 py-0.5 rounded font-mono text-[10px]">page_follows_*</code>) via the Graph API across all versions to protect user privacy. 
+                </p>
+                <p className="text-xs text-emerald-700/80 font-medium mt-1.5 leading-relaxed">
+                  To view live interactive demographic breakdowns of your audience, please visit the native <strong>Meta Business Suite</strong> or the <strong>Facebook Page Professional Dashboard</strong> directly.
+                </p>
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
             <div className="xl:col-span-2 bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
               <h3 className="font-black text-slate-900 mb-1">Age Distribution</h3>
@@ -699,12 +716,32 @@ export default function FacebookPerformanceDashboard({ metrics }) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-6">
+            {/* Top Countries */}
             <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-              <h3 className="font-black text-slate-900 mb-1">Top Locations</h3>
+              <h3 className="font-black text-slate-900 mb-1">Top Countries</h3>
               <p className="text-xs text-slate-400 font-medium mb-5">By audience %</p>
               <div className="space-y-3">
                 {data.topLocations.map((l, i) => <LocationBar key={i} country={l.country} pct={l.pct} />)}
+                {data.topLocations.length === 0 && (
+                  <div className="py-8 text-center text-xs text-slate-400 font-medium">
+                    No country data available.
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Top Cities */}
+            <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
+              <h3 className="font-black text-slate-900 mb-1">Top Cities</h3>
+              <p className="text-xs text-slate-400 font-medium mb-5">By audience %</p>
+              <div className="space-y-3">
+                {data.topCities.map((l, i) => <LocationBar key={i} country={l.city} pct={l.pct} />)}
+                {data.topCities.length === 0 && (
+                  <div className="py-8 text-center text-xs text-slate-400 font-medium">
+                    No city data available.
+                  </div>
+                )}
               </div>
             </div>
             <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
@@ -1012,6 +1049,14 @@ function buildDashboardData(metrics) {
       { country: 'Germany',        pct: 9.4  },
       { country: 'Australia',      pct: 7.1  },
       { country: 'Canada',         pct: 5.8  },
+    ] : []),
+ 
+    topCities: fb?.topCities ?? (isDemo ? [
+      { city: 'Kathmandu, Nepal',  pct: 35.4 },
+      { city: 'New York, US',      pct: 21.2 },
+      { city: 'London, UK',        pct: 12.8 },
+      { city: 'New Delhi, India',  pct: 9.6  },
+      { city: 'Pokhara, Nepal',    pct: 6.2  },
     ] : []),
 
     devices: [

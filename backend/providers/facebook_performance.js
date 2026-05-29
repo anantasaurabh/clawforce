@@ -63,10 +63,11 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
 
     // 3. Helper functions to fetch metrics with dynamic successor/legacy fallbacks (NPE and Classic Page compatible)
     const fetchPageInsights = async () => {
+      // Stage 1: Try both page_total_media_view_unique and page_impressions_unique
       try {
         return await axios.get(`${GRAPH}/${pageId}/insights`, {
           params: {
-            metric: ['page_total_media_view_unique', 'page_post_engagements', 'page_daily_follows', 'page_views_total'].join(','),
+            metric: ['page_total_media_view_unique', 'page_impressions_unique', 'page_post_engagements', 'page_daily_follows', 'page_views_total'].join(','),
             period: periodParam,
             since,
             until,
@@ -74,10 +75,9 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
           }
         });
       } catch (err) {
-        const errCode = err?.response?.data?.error?.code;
-        const errMsg = err?.response?.data?.error?.message || '';
-        if (errCode === 100 || errMsg.includes('valid insights metric') || errMsg.includes('page_total_media_view_unique')) {
-          console.warn('[Facebook Perf] page_total_media_view_unique not supported, falling back to page_impressions_unique...');
+        console.warn('[Facebook Perf] Stage 1 Page Insights failed, trying Stage 2 (legacy only)...');
+        // Stage 2: Legacy only
+        try {
           return await axios.get(`${GRAPH}/${pageId}/insights`, {
             params: {
               metric: ['page_impressions_unique', 'page_post_engagements', 'page_daily_follows', 'page_views_total'].join(','),
@@ -87,25 +87,36 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
               access_token: pageToken
             }
           });
+        } catch (err2) {
+          console.warn('[Facebook Perf] Stage 2 Page Insights failed, trying Stage 3 (successor only)...');
+          // Stage 3: Successor only
+          return await axios.get(`${GRAPH}/${pageId}/insights`, {
+            params: {
+              metric: ['page_total_media_view_unique', 'page_post_engagements', 'page_daily_follows', 'page_views_total'].join(','),
+              period: periodParam,
+              since,
+              until,
+              access_token: pageToken
+            }
+          });
         }
-        throw err;
       }
     };
 
     const fetchPosts = async () => {
+      // Stage 1: Try both post_total_media_view_unique and post_impressions_unique
       try {
         return await axios.get(`${GRAPH}/${pageId}/posts`, {
           params: {
-            fields: 'id,message,created_time,attachments,full_picture,insights.metric(post_total_media_view_unique,post_clicks,post_reactions_like_total,post_reactions_love_total)',
+            fields: 'id,message,created_time,attachments,full_picture,insights.metric(post_total_media_view_unique,post_impressions_unique,post_clicks,post_reactions_like_total,post_reactions_love_total)',
             limit: 100,
             access_token: pageToken
           }
         });
       } catch (err) {
-        const errCode = err?.response?.data?.error?.code;
-        const errMsg = err?.response?.data?.error?.message || '';
-        if (errCode === 100 || errMsg.includes('valid insights metric') || errMsg.includes('post_total_media_view_unique')) {
-          console.warn('[Facebook Perf] post_total_media_view_unique not supported, falling back to post_impressions_unique...');
+        console.warn('[Facebook Perf] Stage 1 Posts failed, trying Stage 2 (legacy only)...');
+        // Stage 2: Legacy only
+        try {
           return await axios.get(`${GRAPH}/${pageId}/posts`, {
             params: {
               fields: 'id,message,created_time,attachments,full_picture,insights.metric(post_impressions_unique,post_clicks,post_reactions_like_total,post_reactions_love_total)',
@@ -113,8 +124,43 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
               access_token: pageToken
             }
           });
+        } catch (err2) {
+          console.warn('[Facebook Perf] Stage 2 Posts failed, trying Stage 3 (successor only)...');
+          // Stage 3: Successor only
+          return await axios.get(`${GRAPH}/${pageId}/posts`, {
+            params: {
+              fields: 'id,message,created_time,attachments,full_picture,insights.metric(post_total_media_view_unique,post_clicks,post_reactions_like_total,post_reactions_love_total)',
+              limit: 100,
+              access_token: pageToken
+            }
+          });
         }
-        throw err;
+      }
+    };
+
+    const fetchDemographics = async () => {
+      try {
+        return await axios.get(`${GRAPH}/${pageId}/insights`, {
+          params: {
+            metric: 'page_follows_country,page_follows_city',
+            period: 'lifetime',
+            access_token: pageToken
+          }
+        });
+      } catch (err) {
+        console.warn('[Facebook Perf] page_follows_country,page_follows_city failed, trying legacy...');
+        try {
+          return await axios.get(`${GRAPH}/${pageId}/insights`, {
+            params: {
+              metric: 'page_fans_country,page_fans_city',
+              period: 'lifetime',
+              access_token: pageToken
+            }
+          });
+        } catch (err2) {
+          console.warn('[Facebook Perf] Demographics API completely failed.');
+          return null;
+        }
       }
     };
 
@@ -133,14 +179,8 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
           access_token: pageToken
         }
       }),
-      // Demographics (page_follows_country is the active successor)
-      axios.get(`${GRAPH}/${pageId}/insights`, {
-        params: {
-          metric: 'page_follows_country',
-          period: 'lifetime',
-          access_token: pageToken
-        }
-      }),
+      // Demographics (page_follows_country/city are the active successors)
+      fetchDemographics(),
       // Cumulative followers count (lifetime Page node field)
       axios.get(`${GRAPH}/${pageId}`, {
         params: {
@@ -210,15 +250,16 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
       });
     }
 
-    // 8. Process demographics insights
     let ageGroups = null;
     let genderSplit = null;
     let topLocations = null;
+    let topCities = null;
 
     if (demoRes.status === 'fulfilled' && demoRes.value?.data?.data?.length > 0) {
       const demoElements = demoRes.value.data.data || [];
       const genderAgeData = demoElements.find(m => m.name === 'page_fans_gender_age' || m.name === 'page_follows_gender_age')?.values?.[0]?.value || {};
       const countryData = demoElements.find(m => m.name === 'page_follows_country' || m.name === 'page_fans_country')?.values?.[0]?.value || {};
+      const cityData = demoElements.find(m => m.name === 'page_follows_city' || m.name === 'page_fans_city')?.values?.[0]?.value || {};
 
       let femaleTotal = 0;
       let maleTotal = 0;
@@ -278,6 +319,19 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
           .slice(0, 5);
       } else {
         topLocations = [];
+      }
+
+      const totalCity = Object.values(cityData).reduce((s, v) => s + v, 0);
+      if (totalCity > 0) {
+        topCities = Object.entries(cityData)
+          .map(([city, val]) => ({
+            city,
+            pct: parseFloat(((val / totalCity) * 100).toFixed(1))
+          }))
+          .sort((a, b) => b.pct - a.pct)
+          .slice(0, 5);
+      } else {
+        topCities = [];
       }
     }
 
@@ -435,6 +489,7 @@ export async function fetchMetrics(timeRange, targetId, userId, db, startDate, e
         ageGroups,
         genderSplit,
         topLocations,
+        topCities,
 
         // Funnel
         funnel: [
