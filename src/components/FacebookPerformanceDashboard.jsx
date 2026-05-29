@@ -991,7 +991,7 @@ function buildDashboardData(metrics) {
       { type: 'Carousel', icon: Repeat2,   reach: '215.0k', barData: [30, 42, 55, 68, 80, 92, 100] },
     ] : liveFormats,
 
-    ageGroups: (fb?.ageGroups && fb.ageGroups.length > 0) ? fb.ageGroups : [
+    ageGroups: fb?.ageGroups ?? (isDemo ? [
       { age: '13-17', reach: 4  },
       { age: '18-24', reach: 22 },
       { age: '25-34', reach: 35 },
@@ -999,25 +999,25 @@ function buildDashboardData(metrics) {
       { age: '45-54', reach: 11 },
       { age: '55-64', reach: 4  },
       { age: '65+',   reach: 2  },
-    ],
+    ] : []),
 
-    genderSplit: (fb?.genderSplit && fb.genderSplit.length > 0) ? fb.genderSplit : [
+    genderSplit: fb?.genderSplit ?? (isDemo ? [
       { label: 'Women', value: 58, color: '#059669' },
       { label: 'Men',   value: 42, color: '#6ee7b7' },
-    ],
+    ] : []),
 
-    topLocations: (fb?.topLocations && fb.topLocations.length > 0) ? fb.topLocations : [
+    topLocations: fb?.topLocations ?? (isDemo ? [
       { country: 'United States',  pct: 42.8 },
       { country: 'United Kingdom', pct: 15.2 },
       { country: 'Germany',        pct: 9.4  },
       { country: 'Australia',      pct: 7.1  },
       { country: 'Canada',         pct: 5.8  },
-    ],
+    ] : []),
 
     devices: [
-      { type: 'Mobile',  pct: 82.4, icon: Smartphone },
-      { type: 'Desktop', pct: 15.2, icon: Monitor    },
-      { type: 'Tablet',  pct: 2.4,  icon: Tablet     },
+      { type: 'Mobile',  pct: isDemo ? 82.4 : 0, icon: Smartphone },
+      { type: 'Desktop', pct: isDemo ? 15.2 : 0, icon: Monitor    },
+      { type: 'Tablet',  pct: isDemo ? 2.4 : 0,  icon: Tablet     },
     ],
 
     audienceGrowth: fanSpark,
