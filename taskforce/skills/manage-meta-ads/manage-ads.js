@@ -405,7 +405,10 @@ function computeBudget(amount, budgetType, currency) {
       const targeting = {
         geo_locations: { countries },
         age_min: ageMin,
-        age_max: ageMax
+        age_max: ageMax,
+        // OUTCOME_LEADS (ODAX v21): Meta requires Advantage+ Audience ENABLED (1).
+        // Our interests/age/geo still serve as signals; Meta AI expands from there.
+        targeting_automation: { advantage_audience: 1 }
       };
       if (genders && genders.length > 0) targeting.genders = genders;
       if (resolvedInterests.length > 0) {
@@ -425,15 +428,11 @@ function computeBudget(amount, budgetType, currency) {
         billing_event: billingEvent,
         targeting: JSON.stringify(targeting),
         status: 'PAUSED',
-        start_time: String(startTimeUnix),  // Required by Meta API v21
-        // Required by Meta API v21: Advantage+ Audience flag must be declared
-        // as a TOP-LEVEL field on the ad set, not just inside the targeting JSON.
-        // 0 = use our manual targeting, 1 = let Meta AI expand the audience
-        targeting_automation: JSON.stringify({ advantage_audience: 0 })
+        start_time: String(startTimeUnix)  // Required by Meta API v21
       };
 
-      console.error(`[Meta Ads] Ad Set payload targeting_automation: ${adSetPayload.targeting_automation}`);
-      console.error(`[Meta Ads] Ad Set targeting JSON: ${adSetPayload.targeting}`);
+      // Debug: log exact targeting JSON being sent to Meta API
+      console.error(`[Meta Ads] Targeting JSON being sent: ${adSetPayload.targeting}`);
 
       // end_time required at ad set level when using lifetime budget
       if (budgetType === 'lifetime') {
