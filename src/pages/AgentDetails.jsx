@@ -895,13 +895,41 @@ export default function AgentDetails() {
 
 
                   {loadingMetrics && !metrics ? (
-                    selectedProvider === 'facebook' ? (
-                      <FacebookPerformanceDashboard metrics={null} />
-                    ) : (
-                    <div className="flex items-center justify-center py-20">
+                    <div className="flex flex-col items-center justify-center py-20 space-y-4">
                       <Loader2 className="animate-spin text-brand-primary" size={40} />
+                      <p className="text-slate-400 text-xs font-medium">Fetching real-time performance insights...</p>
                     </div>
-                    )
+                  ) : metrics?.error === 'Authorization Required' ? (
+                    <div className="py-20 text-center space-y-6">
+                      <div className="w-16 h-16 bg-brand-primary/10 rounded-full flex items-center justify-center mx-auto text-brand-primary">
+                        <ShieldCheck size={32} />
+                      </div>
+                      <div className="space-y-2">
+                        <p className="text-slate-900 font-black uppercase tracking-widest text-sm">Authorization Required</p>
+                        <p className="text-slate-400 text-xs font-medium max-w-xs mx-auto">
+                          To view real-time performance metrics, you need to authorize the analytics product.
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => {
+                          const providerId = metrics.provider || selectedProvider;
+                          const stateObj = { userId: currentUser.uid, agentId: id };
+                          const stateStr = btoa(JSON.stringify(stateObj));
+                          window.location.href = `${import.meta.env.VITE_BACKEND_URL}/auth/${providerId}?state=${stateStr}`;
+                        }}
+                        className="px-8 py-3 bg-brand-primary text-white rounded-xl text-xs font-black uppercase tracking-widest shadow-lg shadow-brand-primary/20 hover:scale-105 transition-all"
+                      >
+                        Connect Analytics
+                      </button>
+                    </div>
+                  ) : metrics?.error ? (
+                    <div className="py-20 text-center space-y-4">
+                      <div className="w-16 h-16 bg-rose-50 text-rose-600 rounded-full flex items-center justify-center mx-auto">
+                        <AlertCircle size={32} />
+                      </div>
+                      <p className="text-slate-900 font-black uppercase tracking-widest text-sm">Integration Status</p>
+                      <p className="text-slate-400 text-xs font-medium max-w-md mx-auto">{metrics.error}</p>
+                    </div>
                   ) : (metrics && metrics.summary) ? (
                     <>
                     {selectedProvider === 'facebook' ? (
@@ -1016,37 +1044,10 @@ export default function AgentDetails() {
                     </div>
                     )}
                     </>
-                  ) : metrics?.error === 'Authorization Required' ? (
-                    <div className="py-20 text-center space-y-6">
-                      <div className="w-16 h-16 bg-brand-primary/10 rounded-full flex items-center justify-center mx-auto text-brand-primary">
-                        <ShieldCheck size={32} />
-                      </div>
-                      <div className="space-y-2">
-                        <p className="text-slate-900 font-black uppercase tracking-widest text-sm">Authorization Required</p>
-                        <p className="text-slate-400 text-xs font-medium max-w-xs mx-auto">
-                          To view real-time performance metrics, you need to authorize the analytics product.
-                        </p>
-                      </div>
-                      <button
-                        onClick={() => {
-                          const providerId = metrics.provider || selectedProvider;
-                          const stateObj = { userId: currentUser.uid, agentId: id };
-                          const stateStr = btoa(JSON.stringify(stateObj));
-                          window.location.href = `${import.meta.env.VITE_BACKEND_URL}/auth/${providerId}?state=${stateStr}`;
-                        }}
-                        className="px-8 py-3 bg-brand-primary text-white rounded-xl text-xs font-black uppercase tracking-widest shadow-lg shadow-brand-primary/20 hover:scale-105 transition-all"
-                      >
-                        Connect Analytics
-                      </button>
-                    </div>
                   ) : (
-                    selectedProvider === 'facebook' ? (
-                      <FacebookPerformanceDashboard metrics={null} />
-                    ) : (
                     <div className="py-20 text-center">
                       <p className="text-slate-400 font-medium">No metrics data available for this provider.</p>
                     </div>
-                    )
                   )}
 
                 </div>
