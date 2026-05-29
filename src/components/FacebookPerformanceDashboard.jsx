@@ -490,13 +490,23 @@ export default function FacebookPerformanceDashboard({ metrics }) {
 
     const prevRetentionCurve = retentionCurve.map(v => Math.max(0, Math.round(v * 0.9)));
 
-    const topCreatives = slicedVideos.slice(0, 3).map(v => ({
-      name: v.title || 'Untitled Reel/Video',
-      uploaded: 'Active',
-      type: 'Reels',
-      retention: parseFloat(((v.retention["20"] || 0) * 100).toFixed(1)),
-      ctr: parseFloat(((v.plays / (v.reach || 1)) * 100).toFixed(1))
-    }));
+    const sortedForTop = [...slicedVideos].sort((a, b) => {
+      const aRet = a.retention?.["20"] || 0;
+      const bRet = b.retention?.["20"] || 0;
+      return bRet - aRet;
+    });
+
+    const topCreatives = sortedForTop.slice(0, 3).map(v => {
+      const matchingPost = data.posts?.find(p => p.id === v.id);
+      const postCtr = matchingPost ? parseFloat(matchingPost.ctr) : parseFloat(((v.plays / (v.reach || 1)) * 100).toFixed(1));
+      return {
+        name: v.title || 'Untitled Reel/Video',
+        uploaded: 'Active',
+        type: 'Reels',
+        retention: parseFloat(((v.retention["20"] || 0) * 100).toFixed(1)),
+        ctr: typeof v.ctr === 'number' ? v.ctr : postCtr
+      };
+    });
 
     return {
       stopRatio,

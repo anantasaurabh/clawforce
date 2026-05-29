@@ -231,7 +231,7 @@ export default function Taskforce() {
               )}
               {!accessible && isComingSoon && (
                 <div className="absolute top-0 right-0 w-32 h-32 overflow-hidden rounded-tr-2xl z-30">
-                  <div className="absolute top-5 right-[-40px] w-48 py-1.5 bg-rose-600 text-white text-[9px] font-black uppercase tracking-[0.15em] text-center rotate-45 shadow-lg">
+                  <div className="absolute top-[42px] right-[-40px] w-48 py-1.5 bg-rose-600 text-white text-[9px] font-black uppercase tracking-[0.15em] text-center rotate-45 shadow-lg">
                     {agent.releaseStatus}
                   </div>
                 </div>
