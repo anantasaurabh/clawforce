@@ -370,47 +370,7 @@ function RetentionCurve({ currentData, prevData }) {
   );
 }
 
-// ──────────────────────────────────────────────────────────────────
-// Engagement Heatmap
-// ──────────────────────────────────────────────────────────────────
-function EngagementHeatmap({ data }) {
-  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const hours = ['12AM', '4AM', '8AM', '12PM', '4PM', '8PM', '12AM'];
-  const max = Math.max(...(data || []).flat(), 1);
-  const getColor = (v) => {
-    if (!v) return 'bg-slate-50';
-    const r = v / max;
-    if (r > 0.8) return 'bg-emerald-600';
-    if (r > 0.6) return 'bg-emerald-400';
-    if (r > 0.4) return 'bg-emerald-300';
-    if (r > 0.2) return 'bg-emerald-200';
-    return 'bg-emerald-100';
-  };
-  return (
-    <div className="w-full overflow-x-auto">
-      <div className="min-w-[360px]">
-        <div className="flex items-center mb-1 pl-10">
-          {hours.map((h, i) => <div key={i} className="flex-1 text-[9px] font-bold text-slate-400 text-center">{h}</div>)}
-        </div>
-        {days.map((day, di) => (
-          <div key={day} className="flex items-center gap-1 mb-1">
-            <span className="w-9 text-[10px] font-bold text-slate-400 text-right pr-1">{day}</span>
-            {(data?.[di] || Array(6).fill(0)).map((v, hi) => (
-              <div key={hi} className={cn("flex-1 h-7 rounded transition-all cursor-default hover:opacity-80", getColor(v))} title={`${day} ${hours[hi]}`} />
-            ))}
-          </div>
-        ))}
-        <div className="flex items-center gap-2 mt-3 justify-end">
-          <span className="text-[9px] font-bold text-slate-400">Less</span>
-          {['bg-slate-50', 'bg-emerald-100', 'bg-emerald-200', 'bg-emerald-300', 'bg-emerald-400', 'bg-emerald-600'].map((c, i) => (
-            <div key={i} className={cn("w-5 h-4 rounded", c, i > 0 && "border border-white")} />
-          ))}
-          <span className="text-[9px] font-bold text-slate-400">More</span>
-        </div>
-      </div>
-    </div>
-  );
-}
+
 
 // ──────────────────────────────────────────────────────────────────
 // Age Group Bar Chart
@@ -780,11 +740,6 @@ export default function FacebookPerformanceDashboard({ metrics }) {
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-            <h3 className="font-black text-slate-900 mb-1">Peak Engagement Heatmap</h3>
-            <p className="text-xs text-slate-400 font-medium mb-5">Audience activity by day & time</p>
-            <EngagementHeatmap data={data.heatmap} />
-          </div>
         </div>
       )}
 
@@ -865,38 +820,31 @@ export default function FacebookPerformanceDashboard({ metrics }) {
             <RetentionCurve currentData={data.video.retentionCurve} prevData={data.video.prevRetentionCurve} />
           </div>
 
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-            <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-              <h3 className="font-black text-slate-900 mb-1">Peak Engagement Heatmap</h3>
-              <p className="text-xs text-slate-400 font-medium mb-5">Video replay frequency by day & time</p>
-              <EngagementHeatmap data={data.heatmap} />
-            </div>
-            <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-              <h3 className="font-black text-slate-900 mb-5">Highest Retention Creative</h3>
-              <div className="space-y-4">
-                {data.video.topCreatives.map((c, i) => (
-                  <div key={i} className="flex items-center gap-4 p-4 rounded-xl bg-slate-50/60 hover:bg-emerald-50/20 transition-colors group">
-                    <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-slate-700 to-slate-900 flex items-center justify-center text-white shrink-0">
-                      <PlayCircle size={22} />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-black text-slate-900 truncate">{c.name}</p>
-                      <p className="text-[10px] text-slate-400 font-medium mt-0.5">{c.uploaded} • {c.type}</p>
-                      <div className="flex items-center gap-4 mt-2">
-                        <div>
-                          <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Retention</p>
-                          <p className="text-sm font-black text-emerald-600">{c.retention}%</p>
-                        </div>
-                        <div>
-                          <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">CTR</p>
-                          <p className="text-sm font-black text-emerald-600">{c.ctr}%</p>
-                        </div>
+          <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
+            <h3 className="font-black text-slate-900 mb-5">Highest Retention Creative</h3>
+            <div className="space-y-4">
+              {data.video.topCreatives.map((c, i) => (
+                <div key={i} className="flex items-center gap-4 p-4 rounded-xl bg-slate-50/60 hover:bg-emerald-50/20 transition-colors group">
+                  <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-slate-700 to-slate-900 flex items-center justify-center text-white shrink-0">
+                    <PlayCircle size={22} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-black text-slate-900 truncate">{c.name}</p>
+                    <p className="text-[10px] text-slate-400 font-medium mt-0.5">{c.uploaded} • {c.type}</p>
+                    <div className="flex items-center gap-4 mt-2">
+                      <div>
+                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Retention</p>
+                        <p className="text-sm font-black text-emerald-600">{c.retention}%</p>
+                      </div>
+                      <div>
+                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">CTR</p>
+                        <p className="text-sm font-black text-emerald-600">{c.ctr}%</p>
                       </div>
                     </div>
-                    <div className="text-[10px] font-black text-slate-300 group-hover:text-emerald-500 transition-colors">#{i + 1}</div>
                   </div>
-                ))}
-              </div>
+                  <div className="text-[10px] font-black text-slate-300 group-hover:text-emerald-500 transition-colors">#{i + 1}</div>
+                </div>
+              ))}
             </div>
           </div>
         </div>
