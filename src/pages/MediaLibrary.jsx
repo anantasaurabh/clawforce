@@ -391,8 +391,10 @@ export default function MediaLibrary() {
             {!showImageCreatorForm ? (
               <div className="flex-1 flex flex-col items-center justify-center text-center py-6 animate-in fade-in duration-300">
                 <div className="flex flex-col items-center max-w-sm w-full">
-                  <div className="w-52 h-64 rounded-3xl bg-slate-200 border border-slate-300/40 flex items-center justify-center text-slate-500 font-bold text-4xl overflow-hidden flex-shrink-0 mb-5 animate-in fade-in zoom-in-95 duration-500 shadow-md">
-                    {imageCreatorAgent?.avatar ? (
+                  <div className="w-44 h-56 rounded-3xl bg-slate-200 border border-slate-300/40 flex items-center justify-center text-slate-500 font-bold text-4xl overflow-hidden flex-shrink-0 mb-4 animate-in fade-in zoom-in-95 duration-500 shadow-md">
+                    {imageCreatorAgent?.imageUrl ? (
+                      <img src={imageCreatorAgent.imageUrl} alt="Pictor" className="w-full h-full object-cover" />
+                    ) : imageCreatorAgent?.avatar ? (
                       <img src={imageCreatorAgent.avatar} alt="Pictor" className="w-full h-full object-cover" />
                     ) : (
                       <img src="https://api.dicebear.com/7.x/bottts/svg?seed=image-creator" alt="Pictor" className="w-full h-full object-cover" />
@@ -402,7 +404,7 @@ export default function MediaLibrary() {
                   <h3 className="text-xl font-black text-slate-900 mb-2">Pictor</h3>
                   <p className="text-xs text-slate-500 font-bold uppercase tracking-wider mb-4">AI Image Creator</p>
 
-                  <p className="text-sm text-slate-600 leading-relaxed mb-8 font-medium">
+                  <p className="text-sm text-slate-600 leading-relaxed mb-6 font-medium">
                     Hey, I am Pictor! I will create a pixel-perfect image, just let me know your preferred style. You may also attach a reference image and I will modify or improve it.
                   </p>
 
@@ -437,7 +439,9 @@ export default function MediaLibrary() {
                 <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-100">
                   <div className="flex items-center gap-2.5 flex-1">
                     <div className="w-9 h-9 rounded-full bg-slate-200 border border-slate-300/40 flex items-center justify-center overflow-hidden flex-shrink-0 shadow-sm">
-                      {imageCreatorAgent?.avatar ? (
+                      {imageCreatorAgent?.imageUrl ? (
+                        <img src={imageCreatorAgent.imageUrl} alt="Pictor" className="w-full h-full object-cover" />
+                      ) : imageCreatorAgent?.avatar ? (
                         <img src={imageCreatorAgent.avatar} alt="Pictor" className="w-full h-full object-cover" />
                       ) : (
                         <img src="https://api.dicebear.com/7.x/bottts/svg?seed=image-creator" alt="Pictor" className="w-full h-full object-cover" />
