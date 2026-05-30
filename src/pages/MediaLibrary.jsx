@@ -204,39 +204,44 @@ export default function MediaLibrary() {
   ];
 
   return (
-    <div className="space-y-2">
-      <header className="space-y-4">
-        <h1 className="text-5xl font-black text-slate-900 flex items-center gap-3">
-          <ImageIcon className="text-brand-primary" /> Media Library
-        </h1>
-        <p className="text-slate-400 text-lg max-w-3xl font-medium leading-relaxed">
-          Create AI-generated visuals, upload your own media, and manage your CDN storage.
-        </p>
-      </header>
+    <div className="space-y-4">
+      <header className="flex flex-col md:flex-row md:items-start justify-between gap-4 pb-4 border-b border-slate-200">
+        <div className="space-y-1.5">
+          <h1 className="text-4xl md:text-5xl font-black text-slate-900 flex items-center gap-3">
+            <ImageIcon className="text-brand-primary" /> Media Library
+          </h1>
+          <p className="text-slate-400 text-sm md:text-base max-w-2xl font-medium leading-relaxed">
+            Create AI-generated visuals, upload your own media, and manage your CDN storage.
+          </p>
+        </div>
 
-      {/* Storage Usage Bar */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-2">
-            <HardDrive size={16} className="text-slate-400" />
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Storage</span>
+        {/* Subtle, space-saving Storage Indicator */}
+        <div className="flex flex-col w-full md:w-56 bg-slate-50 border border-slate-200/60 rounded-xl p-3 flex-shrink-0">
+          <div className="flex items-center justify-between text-xs mb-1.5">
+            <div className="flex items-center gap-1.5 text-slate-500 font-bold">
+              <HardDrive size={13} className="text-slate-400" />
+              <span>STORAGE</span>
+            </div>
+            <span className="font-extrabold text-slate-800">
+              {usage.usedMB < 1 ? `${Math.round(usage.usedMB * 1024)} KB` : `${usage.usedMB} MB`}
+              <span className="text-slate-300 font-medium mx-0.5">/</span>
+              {usage.maxMB >= 1000 ? `${(usage.maxMB / 1000).toFixed(1)} GB` : `${usage.maxMB} MB`}
+            </span>
           </div>
-          <span className="text-sm font-black text-slate-800">
-            {usage.usedMB < 1 ? `${Math.round(usage.usedMB * 1024)} KB` : `${usage.usedMB} MB`}
-            <span className="text-slate-400 font-medium"> / </span>
-            {usage.maxMB >= 1000 ? `${(usage.maxMB / 1000).toFixed(1)} GB` : `${usage.maxMB} MB`}
-          </span>
+          <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all duration-500 ${getUsageColor()}`}
+              style={{ width: `${Math.min(usage.percentUsed, 100)}%` }}
+            />
+          </div>
+          <div className="flex justify-between items-center mt-1 text-[9px] text-slate-400 font-bold">
+            <span>{usage.percentUsed.toFixed(1)}% used</span>
+            {usage.maxMB - usage.usedMB > 0 && (
+              <span>{(usage.maxMB - usage.usedMB).toFixed(0)} MB free</span>
+            )}
+          </div>
         </div>
-        <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-          <div
-            className={`h-full rounded-full transition-all duration-500 ${getUsageColor()}`}
-            style={{ width: `${Math.min(usage.percentUsed, 100)}%` }}
-          />
-        </div>
-        <p className="text-[10px] text-slate-400 mt-1 text-right font-medium">
-          {usage.percentUsed.toFixed(1)}% used
-        </p>
-      </div>
+      </header>
 
       {/* Status Toast */}
       {generationStatus && (
@@ -256,7 +261,7 @@ export default function MediaLibrary() {
       )}
 
       {/* Main Two-Panel Layout */}
-      <div className="flex flex-col lg:flex-row h-[calc(100vh-340px)] bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <div className="flex flex-col lg:flex-row h-[calc(100vh-240px)] bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         {/* Left Panel — AI Image Creator */}
         <div className="w-full lg:w-[380px] lg:min-w-[340px] lg:max-w-[420px] border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col bg-gradient-to-b from-slate-50 to-white">
           <div className="px-5 py-4 border-b border-slate-200 bg-white/80 backdrop-blur-sm flex items-center gap-2">
