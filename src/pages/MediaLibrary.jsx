@@ -7,7 +7,7 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import {
   ImageIcon, Upload, Trash2, Search, RefreshCw, Sparkles, X,
   Grid, List, FolderOpen, HardDrive, Film, Check, AlertCircle,
-  Download, Copy, ChevronLeft, Eye, Wand2, Ratio
+  Download, Copy, ChevronLeft, Eye, Wand2, Ratio, Plus
 } from 'lucide-react';
 
 // Format bytes to human-readable
