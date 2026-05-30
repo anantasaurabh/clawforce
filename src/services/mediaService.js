@@ -6,6 +6,22 @@
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL;
 
 /**
+ * Helper to handle HTTP responses (JSON vs Plain Text errors)
+ */
+async function handleResponse(res, errorPrefix) {
+  const contentType = res.headers.get('content-type');
+  if (contentType && contentType.includes('application/json')) {
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `${errorPrefix}: ${res.statusText}`);
+    return data;
+  } else {
+    const text = await res.text();
+    if (!res.ok) throw new Error(text || `${errorPrefix}: ${res.statusText}`);
+    return text;
+  }
+}
+
+/**
  * List files in a user's CDN folder
  */
 export async function listFiles(userId, token, folder = '') {
@@ -13,8 +29,7 @@ export async function listFiles(userId, token, folder = '') {
   if (folder) params.append('folder', folder);
 
   const res = await fetch(`${BACKEND_URL}/api/media/list?${params.toString()}`);
-  if (!res.ok) throw new Error(`Failed to list media: ${res.statusText}`);
-  return res.json();
+  return handleResponse(res, 'Failed to list media');
 }
 
 /**
@@ -23,18 +38,15 @@ export async function listFiles(userId, token, folder = '') {
 export async function uploadFile(userId, token, file, folder = '') {
   const formData = new FormData();
   formData.append('file', file);
-  formData.append('userId', userId);
-  formData.append('token', token);
   if (folder) formData.append('folder', folder);
 
-  const res = await fetch(`${BACKEND_URL}/api/media/upload`, {
+  const params = new URLSearchParams({ userId, token });
+  const res = await fetch(`${BACKEND_URL}/api/media/upload?${params.toString()}`, {
     method: 'POST',
     body: formData
   });
 
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || `Upload failed: ${res.statusText}`);
-  return data;
+  return handleResponse(res, 'Upload failed');
 }
 
 /**
@@ -47,9 +59,7 @@ export async function deleteFile(userId, token, filepath) {
     body: JSON.stringify({ userId, token, filepath })
   });
 
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || `Delete failed: ${res.statusText}`);
-  return data;
+  return handleResponse(res, 'Delete failed');
 }
 
 /**
@@ -58,8 +68,7 @@ export async function deleteFile(userId, token, filepath) {
 export async function getUsage(userId, token) {
   const params = new URLSearchParams({ userId, token });
   const res = await fetch(`${BACKEND_URL}/api/media/usage?${params.toString()}`);
-  if (!res.ok) throw new Error(`Failed to get usage: ${res.statusText}`);
-  return res.json();
+  return handleResponse(res, 'Failed to get usage');
 }
 
 /**
