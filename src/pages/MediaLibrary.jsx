@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { taskService, configService } from '../services/firestore';
+import { taskService, configService, catalogService } from '../services/firestore';
 import * as mediaService from '../services/mediaService';
 import { db } from '../firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
@@ -48,6 +48,10 @@ export default function MediaLibrary() {
   const [generationTaskId, setGenerationTaskId] = useState(null);
   const [generationStatus, setGenerationStatus] = useState(null); // { status, message }
   
+  // Onboarding / two-stage Image Creator state
+  const [showImageCreatorForm, setShowImageCreatorForm] = useState(false);
+  const [imageCreatorAgent, setImageCreatorAgent] = useState(null);
+  
   // Reference Image state
   const [refImageUrl, setRefImageUrl] = useState('');
   const [isUploadingRef, setIsUploadingRef] = useState(false);
@@ -85,6 +89,22 @@ export default function MediaLibrary() {
       setToken(t);
     });
   }, [currentUser?.uid]);
+
+  // Fetch image-creator agent metadata on mount
+  useEffect(() => {
+    async function loadAgent() {
+      try {
+        const agents = await catalogService.getAgents();
+        const agent = agents.find(a => a.id === 'image-creator');
+        if (agent) {
+          setImageCreatorAgent(agent);
+        }
+      } catch (err) {
+        console.error("Failed to load image creator agent metadata:", err);
+      }
+    }
+    loadAgent();
+  }, []);
 
   // Fetch files and usage when token is ready
   useEffect(() => {
@@ -367,122 +387,192 @@ export default function MediaLibrary() {
             <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">AI Image Creator</h3>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-5 space-y-5">
-            {/* Prompt Input */}
-            <div className="space-y-2">
-              <label className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 ml-1 flex items-center gap-1.5">
-                <Wand2 size={10} />
-                Describe your image
-              </label>
-              <textarea
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                placeholder="E.g., A modern, minimalist product showcase for a SaaS dashboard with gradient backgrounds and floating UI elements..."
-                className="w-full h-28 p-3 text-sm bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary resize-none shadow-inner outline-none transition-all"
-              />
-            </div>
-
-            {/* Product Reference Image (Optional) */}
-            <div className="space-y-2">
-              <label className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 ml-1 flex items-center gap-1.5">
-                <ImageIcon className="text-slate-400" size={10} />
-                Product Reference Image (Optional)
-              </label>
-
-              {refImageUrl ? (
-                /* Uploaded State */
-                <div className="relative flex items-center gap-3 p-3 bg-white border border-slate-200 rounded-xl shadow-sm">
-                  <div className="w-12 h-12 rounded-lg overflow-hidden border border-slate-100 bg-slate-50 flex-shrink-0">
-                    <img src={refImageUrl} alt="Reference product" className="w-full h-full object-cover" />
+          <div className="flex-1 overflow-y-auto p-5 flex flex-col">
+            {!showImageCreatorForm ? (
+              <div className="flex-1 flex flex-col items-center justify-center text-center py-6 animate-in fade-in duration-300">
+                <div className="flex flex-col items-center max-w-sm w-full">
+                  <div className="w-52 h-64 rounded-3xl bg-slate-200 border border-slate-300/40 flex items-center justify-center text-slate-500 font-bold text-4xl overflow-hidden flex-shrink-0 mb-5 animate-in fade-in zoom-in-95 duration-500 shadow-md">
+                    {imageCreatorAgent?.avatar ? (
+                      <img src={imageCreatorAgent.avatar} alt="Pictor" className="w-full h-full object-cover" />
+                    ) : (
+                      <img src="https://api.dicebear.com/7.x/bottts/svg?seed=image-creator" alt="Pictor" className="w-full h-full object-cover" />
+                    )}
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-bold text-slate-700 truncate">{refImageName || 'product-reference.png'}</p>
-                    <p className="text-[9px] text-emerald-600 font-bold uppercase tracking-wider">Ready as guide</p>
-                  </div>
+                  
+                  <h3 className="text-xl font-black text-slate-900 mb-2">Pictor</h3>
+                  <p className="text-xs text-slate-500 font-bold uppercase tracking-wider mb-4">AI Image Creator</p>
+
+                  <p className="text-sm text-slate-600 leading-relaxed mb-8 font-medium">
+                    Hey, I am Pictor! I will create a pixel-perfect image, just let me know your preferred style. You may also attach a reference image and I will modify or improve it.
+                  </p>
+
+                  <style>{`
+                    @keyframes borderGlow {
+                      0% { background-position: 0% 50%; }
+                      50% { background-position: 100% 50%; }
+                      100% { background-position: 0% 50%; }
+                    }
+                  `}</style>
+
                   <button
-                    onClick={() => { setRefImageUrl(''); setRefImageName(''); }}
-                    className="p-1.5 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-lg transition-all"
-                    title="Remove reference"
+                    onClick={() => setShowImageCreatorForm(true)}
+                    className="relative group overflow-hidden p-[2px] rounded-2xl shadow-[0_0_20px_rgba(16,185,129,0.2)] hover:shadow-[0_0_35px_rgba(16,185,129,0.4)] transition-all duration-500"
                   >
-                    <X size={14} />
+                    <div
+                      className="absolute inset-0 bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-600 rounded-2xl"
+                      style={{
+                        backgroundSize: '200% 200%',
+                        animation: 'borderGlow 3s ease infinite'
+                      }}
+                    />
+                    <div className="relative px-8 py-3.5 bg-white text-emerald-600 font-black rounded-[14px] uppercase tracking-widest text-xs flex items-center gap-2 group-hover:bg-emerald-50/90 transition-all duration-300">
+                      <Plus size={16} className="stroke-[3px]" />
+                      Create Image
+                    </div>
                   </button>
                 </div>
-              ) : (
-                /* Upload Prompt State */
-                <>
-                  <button
-                    onClick={() => refFileInputRef.current?.click()}
-                    disabled={isUploadingRef}
-                    className="w-full py-4 border border-dashed border-slate-200 hover:border-brand-primary rounded-xl bg-white hover:bg-brand-primary/[0.02] flex flex-col items-center justify-center gap-1.5 transition-all text-slate-400 hover:text-brand-primary shadow-sm"
-                  >
-                    {isUploadingRef ? (
-                      <RefreshCw size={18} className="animate-spin text-brand-primary" />
-                    ) : (
-                      <Upload size={18} />
-                    )}
-                    <span className="text-xs font-bold">{isUploadingRef ? 'Uploading photo...' : 'Upload product photo'}</span>
-                    <span className="text-[9px] font-medium opacity-70">PNG, JPG up to 10MB</span>
-                  </button>
-                  <p className="text-[9px] text-slate-400 text-center font-medium mt-1">
-                    Tip: Or hover/click any gallery image on the right and select the ✨ icon!
-                  </p>
-                </>
-              )}
-              <input
-                ref={refFileInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => handleRefImageUpload(e.target.files?.[0])}
-              />
-            </div>
-
-            {/* Aspect Ratio Selection */}
-            <div className="space-y-2">
-              <label className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 ml-1 flex items-center gap-1.5">
-                <Ratio size={10} />
-                Aspect Ratio
-              </label>
-              <div className="grid grid-cols-4 gap-2">
-                {aspectRatios.map(ar => (
-                  <button
-                    key={ar.value}
-                    onClick={() => setAspectRatio(ar.value)}
-                    className={`flex flex-col items-center gap-1 p-2.5 rounded-xl border text-xs font-bold transition-all ${
-                      aspectRatio === ar.value
-                        ? 'bg-brand-primary/10 border-brand-primary text-brand-primary shadow-sm'
-                        : 'bg-white border-slate-200 text-slate-500 hover:border-slate-300'
-                    }`}
-                  >
-                    <span className="text-sm font-black">{ar.label}</span>
-                    <span className="text-[9px] font-medium opacity-70">{ar.desc}</span>
-                  </button>
-                ))}
               </div>
-            </div>
+            ) : (
+              <div className="space-y-5 animate-in fade-in slide-in-from-left-5 duration-300 w-full">
+                <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-100">
+                  <div className="flex items-center gap-2.5 flex-1">
+                    <div className="w-9 h-9 rounded-full bg-slate-200 border border-slate-300/40 flex items-center justify-center overflow-hidden flex-shrink-0 shadow-sm">
+                      {imageCreatorAgent?.avatar ? (
+                        <img src={imageCreatorAgent.avatar} alt="Pictor" className="w-full h-full object-cover" />
+                      ) : (
+                        <img src="https://api.dicebear.com/7.x/bottts/svg?seed=image-creator" alt="Pictor" className="w-full h-full object-cover" />
+                      )}
+                    </div>
+                    <div>
+                      <p className="text-xs font-black text-slate-800">Pictor</p>
+                      <p className="text-[10px] text-slate-400 font-bold">Image Details & Style</p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setShowImageCreatorForm(false)}
+                    className="text-[10px] font-black text-slate-400 hover:text-slate-600 uppercase tracking-widest transition-colors flex-shrink-0 pt-2"
+                  >
+                    Back
+                  </button>
+                </div>
 
-            {/* Generate Button */}
-            <button
-              onClick={handleGenerate}
-              disabled={isGenerating || !prompt.trim()}
-              className="w-full py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl font-bold flex items-center justify-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-emerald-600/20"
-            >
-              {isGenerating ? (
-                <RefreshCw size={18} className="animate-spin" />
-              ) : (
-                <Sparkles size={18} />
-              )}
-              {isGenerating ? 'Creating Task...' : 'Generate Image'}
-            </button>
+                {/* Prompt Input */}
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 ml-1 flex items-center gap-1.5">
+                    <Wand2 size={10} />
+                    Describe your image
+                  </label>
+                  <textarea
+                    value={prompt}
+                    onChange={(e) => setPrompt(e.target.value)}
+                    placeholder="E.g., A modern, minimalist product showcase for a SaaS dashboard with gradient backgrounds and floating UI elements..."
+                    className="w-full h-28 p-3 text-sm bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary resize-none shadow-inner outline-none transition-all"
+                  />
+                </div>
 
-            {/* Info Note */}
-            <div className="bg-slate-50 rounded-xl p-3 border border-slate-100">
-              <p className="text-[10px] text-slate-400 leading-relaxed">
-                <span className="font-bold text-slate-500">How it works:</span> Your prompt creates a task for the AI Image Creator agent. 
-                The generated image will automatically appear in the <span className="font-bold">AI Generated</span> folder. 
-                Check the <span className="font-bold">Taskboard</span> for real-time progress.
-              </p>
-            </div>
+                {/* Product Reference Image (Optional) */}
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 ml-1 flex items-center gap-1.5">
+                    <ImageIcon className="text-slate-400" size={10} />
+                    Product Reference Image (Optional)
+                  </label>
+
+                  {refImageUrl ? (
+                    /* Uploaded State */
+                    <div className="relative flex items-center gap-3 p-3 bg-white border border-slate-200 rounded-xl shadow-sm">
+                      <div className="w-12 h-12 rounded-lg overflow-hidden border border-slate-100 bg-slate-50 flex-shrink-0">
+                        <img src={refImageUrl} alt="Reference product" className="w-full h-full object-cover" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-bold text-slate-700 truncate">{refImageName || 'product-reference.png'}</p>
+                        <p className="text-[9px] text-emerald-600 font-bold uppercase tracking-wider">Ready as guide</p>
+                      </div>
+                      <button
+                        onClick={() => { setRefImageUrl(''); setRefImageName(''); }}
+                        className="p-1.5 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-lg transition-all"
+                        title="Remove reference"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  ) : (
+                    /* Upload Prompt State */
+                    <>
+                      <button
+                        onClick={() => refFileInputRef.current?.click()}
+                        disabled={isUploadingRef}
+                        className="w-full py-4 border border-dashed border-slate-200 hover:border-brand-primary rounded-xl bg-white hover:bg-brand-primary/[0.02] flex flex-col items-center justify-center gap-1.5 transition-all text-slate-400 hover:text-brand-primary shadow-sm"
+                      >
+                        {isUploadingRef ? (
+                          <RefreshCw size={18} className="animate-spin text-brand-primary" />
+                        ) : (
+                          <Upload size={18} />
+                        )}
+                        <span className="text-xs font-bold">{isUploadingRef ? 'Uploading photo...' : 'Upload product photo'}</span>
+                        <span className="text-[9px] font-medium opacity-70">PNG, JPG up to 10MB</span>
+                      </button>
+                      <p className="text-[9px] text-slate-400 text-center font-medium mt-1">
+                        Tip: Or hover/click any gallery image on the right and select the ✨ icon!
+                      </p>
+                    </>
+                  )}
+                  <input
+                    ref={refFileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => handleRefImageUpload(e.target.files?.[0])}
+                  />
+                </div>
+
+                {/* Aspect Ratio Selection */}
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 ml-1 flex items-center gap-1.5">
+                    <Ratio size={10} />
+                    Aspect Ratio
+                  </label>
+                  <div className="grid grid-cols-4 gap-2">
+                    {aspectRatios.map(ar => (
+                      <button
+                        key={ar.value}
+                        onClick={() => setAspectRatio(ar.value)}
+                        className={`flex flex-col items-center gap-1 p-2.5 rounded-xl border text-xs font-bold transition-all ${
+                          aspectRatio === ar.value
+                            ? 'bg-brand-primary/10 border-brand-primary text-brand-primary shadow-sm'
+                            : 'bg-white border-slate-200 text-slate-500 hover:border-slate-300'
+                        }`}
+                      >
+                        <span className="text-sm font-black">{ar.label}</span>
+                        <span className="text-[9px] font-medium opacity-70">{ar.desc}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Generate Button */}
+                <button
+                  onClick={handleGenerate}
+                  disabled={isGenerating || !prompt.trim()}
+                  className="w-full py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl font-bold flex items-center justify-center gap-2 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-emerald-600/20"
+                >
+                  {isGenerating ? (
+                    <RefreshCw size={18} className="animate-spin" />
+                  ) : (
+                    <Sparkles size={18} />
+                  )}
+                  {isGenerating ? 'Creating Task...' : 'Generate Image'}
+                </button>
+
+                {/* Info Note */}
+                <div className="bg-slate-50 rounded-xl p-3 border border-slate-100">
+                  <p className="text-[10px] text-slate-400 leading-relaxed">
+                    <span className="font-bold text-slate-500">How it works:</span> Your prompt creates a task for the AI Image Creator agent. 
+                    The generated image will automatically appear in the <span className="font-bold">AI Generated</span> folder. 
+                    Check the <span className="font-bold">Taskboard</span> for real-time progress.
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
