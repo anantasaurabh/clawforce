@@ -22,7 +22,8 @@ import {
   Rocket,
   Server,
   ShieldCheck,
-  Activity
+  Activity,
+  Image as ImageSquare
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -36,6 +37,7 @@ const navItems = [
   { icon: Rocket, label: 'Command Center', path: '/command-center' },
   { icon: Grid, label: 'Taskforce', path: '/taskforce' },
   { icon: ClipboardList, label: 'Taskboard', path: '/taskboard' },
+  { icon: ImageSquare, label: 'Media Library', path: '/media' },
   { icon: ShieldCheck, label: 'Review Center', path: '/review' },
 ];
 
@@ -105,7 +107,11 @@ export default function DashboardLayout() {
     'global-vars': 'Global Protocol Variables',
     'settings': 'System Settings',
     'help': 'Support Center',
-    'usage': 'Operational Usage'
+    'usage': 'Operational Usage',
+    'command-center': 'Command Center',
+    'command-center-config': 'Command Center Config',
+    'review': 'Review Center',
+    'media': 'Media Library'
   };
 
   async function handleLogout() {

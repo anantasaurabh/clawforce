@@ -85,6 +85,11 @@ function postJson(backendUrl, path, payload) {
         const userId = env.USER_ID || process.env.USER_ID || 'shared';
         const password = env.CDN_PASSWORD || env.CDN_PASSWWORD || process.env.CDN_PASSWORD || process.env.CDN_PASSWWORD;
 
+        // Determine subfolder — auto-route AI agent uploads to 'ai-generated'
+        const agentId = env.AGENT_ID || process.env.AGENT_ID || '';
+        const isAiAgent = agentId === 'image-creator' || (params.source === 'media-library');
+        const subfolder = params.subfolder || (isAiAgent ? 'ai-generated' : '');
+
         if (!server) {
             console.log(JSON.stringify({ status: "error", message: "CDN_SERVER environment variable not set." }));
             process.exit(1);
@@ -97,12 +102,14 @@ function postJson(backendUrl, path, payload) {
             filename = `img_${Date.now()}_${hash}${ext}`;
         }
 
-        // Prepare User Folder
-        const userFolder = `${baseFolder.replace(/\/$/, '')}/${userId}`;
+        // Prepare User Folder (with optional subfolder)
+        const userFolderBase = `${baseFolder.replace(/\/$/, '')}/${userId}`;
+        const userFolder = subfolder ? `${userFolderBase}/${subfolder}` : userFolderBase;
         
         // Helper to update DB and exit
         const updateDbAndExit = async () => {
-            const mediaUrl = `${urlPrefix.replace(/\/$/, '')}/${userId}/${filename}`;
+            const relPath = subfolder ? `${userId}/${subfolder}/${filename}` : `${userId}/${filename}`;
+            const mediaUrl = `${urlPrefix.replace(/\/$/, '')}/${relPath}`;
 
             // Skip Firestore update if skipDbUpdate is set or no postId provided (e.g. ad campaigns)
             if (skipDbUpdate) {

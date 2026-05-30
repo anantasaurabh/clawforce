@@ -11,7 +11,8 @@ import {
  Layers,
  Check,
  Zap,
- ChevronRight
+ ChevronRight,
+ HardDrive
 } from 'lucide-react';
 import { catalogService } from '../services/firestore';
 import { useAuth } from '../contexts/AuthContext';
@@ -132,7 +133,7 @@ export default function Packages() {
        </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 mb-8">
+      <div className="grid grid-cols-3 gap-4 mb-8">
        <div className="bg-slate-50 p-4 rounded-3xl border border-slate-100">
         <div className="flex items-center gap-2 text-slate-400 mb-1">
          <Zap size={14} className="text-amber-500" />
@@ -146,6 +147,13 @@ export default function Packages() {
          <span className="text-[10px] font-bold uppercase tracking-wider">Access Envelope</span>
         </div>
         <p className="text-2xl font-black text-slate-800">{pkg.allowedAgentIds?.length || 0} Agents</p>
+       </div>
+       <div className="bg-slate-50 p-4 rounded-3xl border border-slate-100">
+        <div className="flex items-center gap-2 text-slate-400 mb-1">
+         <HardDrive size={14} className="text-violet-500" />
+         <span className="text-[10px] font-bold uppercase tracking-wider">Storage</span>
+        </div>
+        <p className="text-2xl font-black text-slate-800">{pkg.maxStorageMB >= 1000 ? `${(pkg.maxStorageMB / 1000).toFixed(1)} GB` : `${pkg.maxStorageMB || 500} MB`}</p>
        </div>
       </div>
 
@@ -191,6 +199,7 @@ function PackageModal({ pkg, agents, onClose, onSuccess }) {
   id: pkg?.id || '',
   name: pkg?.name || '',
   maxConcurrentTasks: pkg?.maxConcurrentTasks || 2,
+  maxStorageMB: pkg?.maxStorageMB || 500,
   allowedAgentIds: pkg?.allowedAgentIds || []
  });
 
@@ -210,6 +219,7 @@ function PackageModal({ pkg, agents, onClose, onSuccess }) {
    const data = {
     name: formData.name,
     maxConcurrentTasks: Number(formData.maxConcurrentTasks),
+    maxStorageMB: Number(formData.maxStorageMB),
     allowedAgentIds: formData.allowedAgentIds
    };
 
@@ -281,6 +291,21 @@ function PackageModal({ pkg, agents, onClose, onSuccess }) {
          />
          <div className="w-16 h-12 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center font-black text-emerald-800">
           {formData.maxConcurrentTasks}
+         </div>
+        </div>
+       </div>
+
+       <div className="space-y-2">
+        <label className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 ml-1">Storage Quota (MB)</label>
+        <div className="flex items-center gap-4">
+         <input 
+          type="range" min="100" max="20000" step="100"
+          value={formData.maxStorageMB}
+          className="flex-1 accent-violet-600 h-1.5 bg-slate-100 rounded-lg appearance-none cursor-pointer"
+          onChange={(e) => setFormData({...formData, maxStorageMB: e.target.value})}
+         />
+         <div className="w-24 h-12 rounded-2xl bg-violet-50 border border-violet-100 flex items-center justify-center font-black text-violet-800 text-sm">
+          {formData.maxStorageMB >= 1000 ? `${(formData.maxStorageMB / 1000).toFixed(1)} GB` : `${formData.maxStorageMB} MB`}
          </div>
         </div>
        </div>

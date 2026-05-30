@@ -4,9 +4,14 @@ import axios from 'axios';
 import dotenv from 'dotenv';
 import admin from 'firebase-admin';
 import path from 'path';
+import fs from 'fs';
+import os from 'os';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { COLLECTIONS, getUserConfigPath, getUserAuthsPath } from './constants.js';
 import { PROVIDERS, PERFORMANCE } from './providers/index.js';
+import multer from 'multer';
+import { Client as SSHClient } from 'ssh2';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1352,6 +1357,384 @@ app.get('/metrics/:provider', async (req, res) => {
 });
 
 
+
+// ═══════════════════════════════════════════════════════════════════════
+// Media Library API — CDN File Management via SFTP
+// ═══════════════════════════════════════════════════════════════════════
+
+// Multer config — store uploads in OS temp dir, validate file type & size
+const ALLOWED_MIME_TYPES = [
+  'image/png', 'image/jpeg', 'image/jpg', 'image/gif', 'image/webp', 'image/svg+xml',
+  'video/mp4', 'video/webm', 'video/quicktime', 'video/x-msvideo'
+];
+const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50 MB per file
+
+const upload = multer({
+  dest: os.tmpdir(),
+  limits: { fileSize: MAX_FILE_SIZE },
+  fileFilter: (req, file, cb) => {
+    if (ALLOWED_MIME_TYPES.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error(`File type "${file.mimetype}" is not allowed. Accepted: images and videos only.`));
+    }
+  }
+});
+
+/**
+ * Helper: Create an SFTP connection to the CDN server
+ * Returns { sftp, conn } — caller MUST call conn.end() when done.
+ */
+function createSFTPConnection() {
+  return new Promise((resolve, reject) => {
+    const conn = new SSHClient();
+    const config = {
+      host: process.env.CDN_SERVER,
+      port: parseInt(process.env.CDN_PORT || '22', 10),
+      username: process.env.CDN_USER || 'root'
+    };
+
+    // Support password auth (from .env CDN_PASSWORD or CDN_PASSWWORD — note: typo matches existing env)
+    const password = process.env.CDN_PASSWORD || process.env.CDN_PASSWWORD;
+    if (password) {
+      config.password = password;
+    }
+
+    conn.on('ready', () => {
+      conn.sftp((err, sftp) => {
+        if (err) { conn.end(); return reject(err); }
+        resolve({ sftp, conn });
+      });
+    });
+    conn.on('error', reject);
+    conn.connect(config);
+  });
+}
+
+/**
+ * Helper: Recursively list files in an SFTP directory
+ */
+async function sftpListDir(sftp, dirPath) {
+  return new Promise((resolve, reject) => {
+    sftp.readdir(dirPath, (err, list) => {
+      if (err) {
+        // Directory might not exist yet
+        if (err.code === 2) return resolve([]);
+        return reject(err);
+      }
+      resolve(list || []);
+    });
+  });
+}
+
+/**
+ * Helper: Get stat of a file/dir via SFTP
+ */
+async function sftpStat(sftp, filePath) {
+  return new Promise((resolve, reject) => {
+    sftp.stat(filePath, (err, stats) => {
+      if (err) return reject(err);
+      resolve(stats);
+    });
+  });
+}
+
+/**
+ * Helper: Recursively calculate total size of a directory
+ */
+async function sftpDirSize(sftp, dirPath) {
+  let totalSize = 0;
+  try {
+    const list = await sftpListDir(sftp, dirPath);
+    for (const item of list) {
+      const fullPath = `${dirPath}/${item.filename}`;
+      if (item.attrs.isDirectory()) {
+        totalSize += await sftpDirSize(sftp, fullPath);
+      } else {
+        totalSize += item.attrs.size || 0;
+      }
+    }
+  } catch (e) {
+    // Ignore errors for directories that don't exist
+  }
+  return totalSize;
+}
+
+/**
+ * Helper: Ensure a directory exists on SFTP
+ */
+async function sftpMkdir(sftp, dirPath) {
+  return new Promise((resolve) => {
+    sftp.mkdir(dirPath, (err) => {
+      // Ignore error if directory already exists
+      resolve();
+    });
+  });
+}
+
+/**
+ * GET /api/media/list
+ * Lists files in a user's CDN folder via SFTP.
+ * Query: userId, token, folder (optional subfolder like 'ai-generated')
+ */
+app.get('/api/media/list', validateReviewToken, async (req, res) => {
+  const userId = req.verifiedUserId || req.query.userId;
+  const subfolder = req.query.folder || '';
+
+  if (!userId) {
+    return res.status(400).json({ error: 'Missing userId' });
+  }
+
+  // Security: sanitize subfolder to prevent traversal
+  const safeSub = subfolder ? path.basename(subfolder) : '';
+  const baseFolder = (process.env.CDN_FOLDER || '/var/www/cdn').replace(/\/$/, '');
+  const userDir = safeSub
+    ? `${baseFolder}/${userId}/${safeSub}`
+    : `${baseFolder}/${userId}`;
+  const urlPrefix = (process.env.CDN_URL_PREFIX || '').replace(/\/$/, '');
+
+  let conn;
+  try {
+    const { sftp, conn: connection } = await createSFTPConnection();
+    conn = connection;
+
+    const rawList = await sftpListDir(sftp, userDir);
+
+    const files = rawList.map(item => {
+      const isDir = item.attrs.isDirectory();
+      const relativePath = safeSub ? `${safeSub}/${item.filename}` : item.filename;
+      return {
+        name: item.filename,
+        path: relativePath,
+        size: item.attrs.size || 0,
+        modifiedAt: item.attrs.mtime ? new Date(item.attrs.mtime * 1000).toISOString() : null,
+        isDirectory: isDir,
+        url: isDir ? null : `${urlPrefix}/${userId}/${relativePath}`,
+        type: isDir ? 'folder' : (item.filename.match(/\.(mp4|webm|mov|avi)$/i) ? 'video' : 'image')
+      };
+    });
+
+    // Sort: directories first, then by modified date descending
+    files.sort((a, b) => {
+      if (a.isDirectory && !b.isDirectory) return -1;
+      if (!a.isDirectory && b.isDirectory) return 1;
+      return (new Date(b.modifiedAt) - new Date(a.modifiedAt));
+    });
+
+    conn.end();
+    res.json({ files });
+  } catch (err) {
+    if (conn) conn.end();
+    console.error('[MediaList] Failure:', err.message);
+    res.json({ files: [] }); // Return empty list if directory doesn't exist
+  }
+});
+
+/**
+ * POST /api/media/upload
+ * Uploads a file to the user's CDN folder via SFTP.
+ * Body (multipart): file, userId, token, folder (optional)
+ */
+app.post('/api/media/upload', validateReviewToken, upload.single('file'), async (req, res) => {
+  const userId = req.verifiedUserId || req.body.userId;
+  const subfolder = req.body.folder || '';
+
+  if (!userId) {
+    return res.status(400).json({ error: 'Missing userId' });
+  }
+
+  if (!req.file) {
+    return res.status(400).json({ error: 'No file provided' });
+  }
+
+  // Security: Generate a unique, unpredictable filename
+  const ext = path.extname(req.file.originalname).toLowerCase() || '.bin';
+  const safeExt = ext.match(/^\.[a-z0-9]{1,6}$/i) ? ext : '.bin';
+  const uniqueName = `${crypto.randomBytes(12).toString('hex')}${safeExt}`;
+
+  // Security: sanitize subfolder
+  const safeSub = subfolder ? path.basename(subfolder) : '';
+  const baseFolder = (process.env.CDN_FOLDER || '/var/www/cdn').replace(/\/$/, '');
+  const userDir = `${baseFolder}/${userId}`;
+  const targetDir = safeSub ? `${userDir}/${safeSub}` : userDir;
+  const remotePath = `${targetDir}/${uniqueName}`;
+  const urlPrefix = (process.env.CDN_URL_PREFIX || '').replace(/\/$/, '');
+
+  let conn;
+  try {
+    // Check storage quota
+    const userProfileRef = db.collection(COLLECTIONS.USERS).doc(userId);
+    const userSnap = await userProfileRef.get();
+    const packageId = userSnap.exists ? userSnap.data().packageId : null;
+    let maxStorageMB = 500; // Default
+
+    if (packageId) {
+      const pkgRef = db.collection(COLLECTIONS.PACKAGES).doc(packageId);
+      const pkgSnap = await pkgRef.get();
+      if (pkgSnap.exists) {
+        maxStorageMB = pkgSnap.data().maxStorageMB || 500;
+      }
+    }
+
+    const { sftp, conn: connection } = await createSFTPConnection();
+    conn = connection;
+
+    // Calculate current usage
+    const currentUsage = await sftpDirSize(sftp, userDir);
+    const maxBytes = maxStorageMB * 1024 * 1024;
+    const newTotalBytes = currentUsage + req.file.size;
+
+    if (newTotalBytes > maxBytes) {
+      conn.end();
+      // Clean up temp file
+      fs.unlink(req.file.path, () => {});
+      return res.status(413).json({
+        error: 'Storage quota exceeded',
+        usedMB: Math.round(currentUsage / (1024 * 1024) * 100) / 100,
+        maxMB: maxStorageMB,
+        fileSizeMB: Math.round(req.file.size / (1024 * 1024) * 100) / 100
+      });
+    }
+
+    // Ensure directories exist
+    await sftpMkdir(sftp, userDir);
+    if (safeSub) {
+      await sftpMkdir(sftp, targetDir);
+    }
+
+    // Upload file
+    await new Promise((resolve, reject) => {
+      sftp.fastPut(req.file.path, remotePath, (err) => {
+        if (err) return reject(err);
+        resolve();
+      });
+    });
+
+    conn.end();
+
+    // Clean up temp file
+    fs.unlink(req.file.path, () => {});
+
+    const relPath = safeSub ? `${safeSub}/${uniqueName}` : uniqueName;
+    const mediaUrl = `${urlPrefix}/${userId}/${relPath}`;
+
+    console.log(`[MediaUpload] Success: ${uniqueName} uploaded for user ${userId} (${req.file.size} bytes)`);
+    res.json({
+      success: true,
+      mediaUrl,
+      filename: uniqueName,
+      originalName: req.file.originalname,
+      size: req.file.size,
+      type: req.file.mimetype
+    });
+  } catch (err) {
+    if (conn) conn.end();
+    // Clean up temp file on error
+    if (req.file && req.file.path) fs.unlink(req.file.path, () => {});
+    console.error('[MediaUpload] Failure:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/**
+ * POST /api/media/delete
+ * Deletes a file from the user's CDN folder via SFTP.
+ * Body: userId, token, filepath (relative to user's folder, e.g. "ai-generated/img_xxx.png")
+ */
+app.post('/api/media/delete', validateReviewToken, async (req, res) => {
+  const userId = req.verifiedUserId || req.body.userId;
+  const { filepath } = req.body;
+
+  if (!userId || !filepath) {
+    return res.status(400).json({ error: 'Missing userId or filepath' });
+  }
+
+  // Security: prevent path traversal — resolve and verify it stays within user's folder
+  const baseFolder = (process.env.CDN_FOLDER || '/var/www/cdn').replace(/\/$/, '');
+  const userDir = `${baseFolder}/${userId}`;
+  const normalizedPath = path.posix.normalize(filepath);
+  const fullPath = path.posix.join(userDir, normalizedPath);
+
+  // Verify the resolved path is within the user's directory
+  if (!fullPath.startsWith(userDir + '/')) {
+    return res.status(403).json({ error: 'Forbidden: path traversal detected' });
+  }
+
+  let conn;
+  try {
+    const { sftp, conn: connection } = await createSFTPConnection();
+    conn = connection;
+
+    await new Promise((resolve, reject) => {
+      sftp.unlink(fullPath, (err) => {
+        if (err) return reject(err);
+        resolve();
+      });
+    });
+
+    conn.end();
+    console.log(`[MediaDelete] Success: ${filepath} deleted for user ${userId}`);
+    res.json({ success: true });
+  } catch (err) {
+    if (conn) conn.end();
+    console.error('[MediaDelete] Failure:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/**
+ * GET /api/media/usage
+ * Returns storage usage stats for a user.
+ * Query: userId, token
+ */
+app.get('/api/media/usage', validateReviewToken, async (req, res) => {
+  const userId = req.verifiedUserId || req.query.userId;
+
+  if (!userId) {
+    return res.status(400).json({ error: 'Missing userId' });
+  }
+
+  const baseFolder = (process.env.CDN_FOLDER || '/var/www/cdn').replace(/\/$/, '');
+  const userDir = `${baseFolder}/${userId}`;
+
+  let conn;
+  try {
+    // Get max storage from user's package
+    const userProfileRef = db.collection(COLLECTIONS.USERS).doc(userId);
+    const userSnap = await userProfileRef.get();
+    const packageId = userSnap.exists ? userSnap.data().packageId : null;
+    let maxStorageMB = 500;
+
+    if (packageId) {
+      const pkgRef = db.collection(COLLECTIONS.PACKAGES).doc(packageId);
+      const pkgSnap = await pkgRef.get();
+      if (pkgSnap.exists) {
+        maxStorageMB = pkgSnap.data().maxStorageMB || 500;
+      }
+    }
+
+    const { sftp, conn: connection } = await createSFTPConnection();
+    conn = connection;
+
+    const usedBytes = await sftpDirSize(sftp, userDir);
+    conn.end();
+
+    const usedMB = Math.round(usedBytes / (1024 * 1024) * 100) / 100;
+    const percentUsed = maxStorageMB > 0 ? Math.round((usedMB / maxStorageMB) * 10000) / 100 : 0;
+
+    res.json({
+      usedBytes,
+      usedMB,
+      maxMB: maxStorageMB,
+      percentUsed: Math.min(percentUsed, 100)
+    });
+  } catch (err) {
+    if (conn) conn.end();
+    console.error('[MediaUsage] Failure:', err.message);
+    // Return defaults if CDN folder doesn't exist yet
+    res.json({ usedBytes: 0, usedMB: 0, maxMB: 500, percentUsed: 0 });
+  }
+});
 
 
 const PORT = process.env.PORT || 5000;

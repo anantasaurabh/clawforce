@@ -17,6 +17,7 @@ import Settings from './pages/Settings';
 import CommandCenter from './pages/CommandCenter';
 import CommandCenterConfig from './pages/CommandCenterConfig';
 import ReviewCenter from './pages/ReviewCenter';
+import MediaLibrary from './pages/MediaLibrary';
 
 function App() {
  return (
@@ -37,6 +38,7 @@ function App() {
       <Route path="agent/:id" element={<AgentDetails />} />
       <Route path="taskboard" element={<Taskboard />} />
       <Route path="usage" element={<Taskboard />} />
+      <Route path="media" element={<MediaLibrary />} />
       <Route path="users" element={<Users />} />
       <Route path="agents" element={<Agents />} />
       <Route path="command-center-config" element={<CommandCenterConfig />} />

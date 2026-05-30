@@ -27,7 +27,7 @@ This path contains shared data managed by the SuperAdmin and operational data fo
 
 
 ### **1.3 `packages` Collection**
-* **Fields:** `name`, `allowedAgentIds` (array), `maxConcurrentTasks` (number).
+* **Fields:** `name`, `allowedAgentIds` (array), `maxConcurrentTasks` (number), `maxStorageMB` (number, default: 500).
 
 ### **1.4 `categories` Collection**
 * **Fields:** `label`, `color`.

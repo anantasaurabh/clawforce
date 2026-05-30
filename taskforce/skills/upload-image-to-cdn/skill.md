@@ -17,6 +17,7 @@ This tool uploads a local image file to the configured CDN server via SCP and up
 - **localPath** (string, required): The absolute path to the image file on the local system.
 - **postId** (string, optional): The Firestore document ID of the post in `pending_posts` to update. Omit for ad campaigns.
 - **filename** (string, optional): The name to save the file as on the CDN. If not provided, a unique name will be generated.
+- **subfolder** (string, optional): Subfolder within the user's CDN directory (e.g., `ai-generated`). When called by an AI agent, this defaults to `ai-generated`.
 - **skipDbUpdate** (boolean, optional): If true (or if postId is omitted), skips the Firestore pending_posts update and returns only the CDN URL. Use this for Meta Ad campaigns where no pending post document exists.
 
 ## Required Environment Variables (Injected from GlobalVars)
