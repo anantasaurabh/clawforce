@@ -344,19 +344,24 @@ export default function MediaLibrary() {
                 </div>
               ) : (
                 /* Upload Prompt State */
-                <button
-                  onClick={() => refFileInputRef.current?.click()}
-                  disabled={isUploadingRef}
-                  className="w-full py-4 border border-dashed border-slate-200 hover:border-brand-primary rounded-xl bg-white hover:bg-brand-primary/[0.02] flex flex-col items-center justify-center gap-1.5 transition-all text-slate-400 hover:text-brand-primary shadow-sm"
-                >
-                  {isUploadingRef ? (
-                    <RefreshCw size={18} className="animate-spin text-brand-primary" />
-                  ) : (
-                    <Upload size={18} />
-                  )}
-                  <span className="text-xs font-bold">{isUploadingRef ? 'Uploading photo...' : 'Upload product photo'}</span>
-                  <span className="text-[9px] font-medium opacity-70">PNG, JPG up to 10MB</span>
-                </button>
+                <>
+                  <button
+                    onClick={() => refFileInputRef.current?.click()}
+                    disabled={isUploadingRef}
+                    className="w-full py-4 border border-dashed border-slate-200 hover:border-brand-primary rounded-xl bg-white hover:bg-brand-primary/[0.02] flex flex-col items-center justify-center gap-1.5 transition-all text-slate-400 hover:text-brand-primary shadow-sm"
+                  >
+                    {isUploadingRef ? (
+                      <RefreshCw size={18} className="animate-spin text-brand-primary" />
+                    ) : (
+                      <Upload size={18} />
+                    )}
+                    <span className="text-xs font-bold">{isUploadingRef ? 'Uploading photo...' : 'Upload product photo'}</span>
+                    <span className="text-[9px] font-medium opacity-70">PNG, JPG up to 10MB</span>
+                  </button>
+                  <p className="text-[9px] text-slate-400 text-center font-medium mt-1">
+                    Tip: Or hover/click any gallery image on the right and select the ✨ icon!
+                  </p>
+                </>
               )}
               <input
                 ref={refFileInputRef}
@@ -582,6 +587,19 @@ export default function MediaLibrary() {
                           </span>
                           <div className="flex gap-1">
                             <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setRefImageUrl(file.url);
+                                setRefImageName(file.name);
+                                setGenerationStatus({ status: 'success', message: 'Set as generation reference!' });
+                                setTimeout(() => setGenerationStatus(null), 2000);
+                              }}
+                              className="p-1.5 bg-white/90 rounded-lg text-brand-primary hover:bg-white transition-colors"
+                              title="Use as Reference"
+                            >
+                              <Wand2 size={10} />
+                            </button>
+                            <button
                               onClick={(e) => { e.stopPropagation(); copyUrl(file.url); }}
                               className="p-1.5 bg-white/90 rounded-lg text-slate-700 hover:bg-white transition-colors"
                               title="Copy URL"
@@ -638,6 +656,19 @@ export default function MediaLibrary() {
                     </div>
                     {!file.isDirectory && (
                       <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setRefImageUrl(file.url);
+                            setRefImageName(file.name);
+                            setGenerationStatus({ status: 'success', message: 'Set as generation reference!' });
+                            setTimeout(() => setGenerationStatus(null), 2000);
+                          }}
+                          className="p-1.5 text-slate-400 hover:text-brand-primary hover:bg-brand-primary/10 rounded-lg transition-colors"
+                          title="Use as Reference"
+                        >
+                          <Wand2 size={14} />
+                        </button>
                         <button
                           onClick={(e) => { e.stopPropagation(); copyUrl(file.url); }}
                           className="p-1.5 text-slate-400 hover:text-brand-primary hover:bg-brand-primary/10 rounded-lg transition-colors"
@@ -709,6 +740,19 @@ export default function MediaLibrary() {
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-xs text-slate-400 font-medium">{formatBytes(previewFile.size)}</span>
+                <button
+                  onClick={() => {
+                    setRefImageUrl(previewFile.url);
+                    setRefImageName(previewFile.name);
+                    setPreviewFile(null);
+                    setGenerationStatus({ status: 'success', message: 'Set as generation reference!' });
+                    setTimeout(() => setGenerationStatus(null), 2000);
+                  }}
+                  className="p-2 text-slate-400 hover:text-brand-primary hover:bg-slate-50 rounded-lg transition-colors"
+                  title="Use as Reference"
+                >
+                  <Wand2 size={16} />
+                </button>
                 <button
                   onClick={() => copyUrl(previewFile.url)}
                   className="p-2 text-slate-400 hover:text-brand-primary hover:bg-slate-50 rounded-lg transition-colors"
