@@ -33,6 +33,7 @@ if (!rawInput || !rawInput.trim()) {
 
     const prompt = params.prompt;
     let aspectRatio = params.aspectRatio || '1:1';
+    const refImageUrl = params.refImageUrl || env.REF_IMAGE_URL || process.env.REF_IMAGE_URL || '';
 
     if (!prompt || typeof prompt !== 'string' || !prompt.trim()) {
       console.log(JSON.stringify({ status: "error", message: "Missing or invalid prompt parameter." }));
@@ -194,6 +195,43 @@ if (!rawInput || !rawInput.trim()) {
         // Use Gemini generateContent API (e.g. Nano Banana / Nano Banana Pro / Nano Banana 2)
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${imagenModel}:generateContent`;
         console.error(`[generate-image] Invoking Gemini generateContent (${imagenModel})...`);
+        // Build multimodal parts array
+        const parts = [
+          { text: `${finalPrompt} (Aspect Ratio: ${aspectRatio})` }
+        ];
+
+        if (refImageUrl) {
+          try {
+            console.error(`[generate-image] Downloading reference image: ${refImageUrl}`);
+            const refRes = await fetch(refImageUrl);
+            if (refRes.ok) {
+              const arrayBuffer = await refRes.arrayBuffer();
+              const refBuffer = Buffer.from(arrayBuffer);
+              
+              let refMime = 'image/png';
+              if (refImageUrl.toLowerCase().endsWith('.jpg') || refImageUrl.toLowerCase().endsWith('.jpeg')) {
+                refMime = 'image/jpeg';
+              } else if (refImageUrl.toLowerCase().endsWith('.webp')) {
+                refMime = 'image/webp';
+              } else if (refImageUrl.toLowerCase().endsWith('.gif')) {
+                refMime = 'image/gif';
+              }
+
+              parts.push({
+                inlineData: {
+                  mimeType: refMime,
+                  data: refBuffer.toString('base64')
+                }
+              });
+              console.error(`[generate-image] Successfully attached reference image guide!`);
+            } else {
+              console.error(`[generate-image] Failed to download reference image: status ${refRes.status}`);
+            }
+          } catch (err) {
+            console.error(`[generate-image] Failed to download reference image: ${err.message}`);
+          }
+        }
+
         const response = await fetch(`${url}?key=${geminiApiKey}`, {
           method: 'POST',
           headers: {
@@ -202,11 +240,7 @@ if (!rawInput || !rawInput.trim()) {
           body: JSON.stringify({
             contents: [
               {
-                parts: [
-                  {
-                    text: `${finalPrompt} (Aspect Ratio: ${aspectRatio})`
-                  }
-                ]
+                parts: parts
               }
             ]
           })

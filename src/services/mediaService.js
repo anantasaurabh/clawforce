@@ -74,11 +74,15 @@ export async function getUsage(userId, token) {
 /**
  * Create an image generation task for the image-creator agent
  */
-export async function createImageTask(taskService, userId, prompt, aspectRatio = '1:1') {
-  return taskService.createOperation(userId, 'image-creator', `Generate Image: ${prompt.substring(0, 60)}...`, prompt, {
+export async function createImageTask(taskService, userId, prompt, aspectRatio = '1:1', refImageUrl = '') {
+  const metadata = {
     prompt,
     aspectRatio,
     source: 'media-library',
     saveToLibrary: true
-  });
+  };
+  if (refImageUrl) {
+    metadata.refImageUrl = refImageUrl;
+  }
+  return taskService.createOperation(userId, 'image-creator', `Generate Image: ${prompt.substring(0, 60)}...`, prompt, metadata);
 }

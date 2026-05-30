@@ -45,6 +45,12 @@ export default function MediaLibrary() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationTaskId, setGenerationTaskId] = useState(null);
   const [generationStatus, setGenerationStatus] = useState(null); // { status, message }
+  
+  // Reference Image state
+  const [refImageUrl, setRefImageUrl] = useState('');
+  const [isUploadingRef, setIsUploadingRef] = useState(false);
+  const [refImageName, setRefImageName] = useState('');
+  const refFileInputRef = useRef(null);
 
   // Media Gallery state
   const [files, setFiles] = useState([]);
@@ -145,6 +151,31 @@ export default function MediaLibrary() {
     }
   };
 
+  // Handle uploading product reference image
+  const handleRefImageUpload = async (file) => {
+    if (!file) return;
+    setIsUploadingRef(true);
+    setRefImageName(file.name);
+    setGenerationStatus({ status: 'processing', message: `Uploading reference image: ${file.name}...` });
+
+    try {
+      // Upload directly to a dedicated 'ref-images' folder on the CDN
+      const res = await mediaService.uploadFile(currentUser.uid, token, file, 'ref-images');
+      setRefImageUrl(res.mediaUrl);
+      setGenerationStatus({ status: 'success', message: 'Reference image uploaded successfully!' });
+      setTimeout(() => setGenerationStatus(null), 3000);
+      await loadUsage(); // update usage
+    } catch (err) {
+      console.error('Reference image upload failed:', err);
+      setRefImageName('');
+      setRefImageUrl('');
+      setGenerationStatus({ status: 'error', message: `Reference upload failed: ${err.message}` });
+      setTimeout(() => setGenerationStatus(null), 5000);
+    } finally {
+      setIsUploadingRef(false);
+    }
+  };
+
   // Handle AI image generation
   const handleGenerate = async () => {
     if (!prompt.trim()) return;
@@ -153,11 +184,13 @@ export default function MediaLibrary() {
 
     try {
       const taskId = await mediaService.createImageTask(
-        taskService, currentUser.uid, prompt, aspectRatio
+        taskService, currentUser.uid, prompt, aspectRatio, refImageUrl
       );
       setGenerationTaskId(taskId);
       setGenerationStatus({ status: 'processing', message: 'Task created. The AI agent is generating your image...' });
       setPrompt('');
+      setRefImageUrl('');
+      setRefImageName('');
     } catch (err) {
       console.error('Generation failed:', err);
       setGenerationStatus({ status: 'error', message: 'Failed to create generation task.' });
@@ -281,6 +314,56 @@ export default function MediaLibrary() {
                 onChange={(e) => setPrompt(e.target.value)}
                 placeholder="E.g., A modern, minimalist product showcase for a SaaS dashboard with gradient backgrounds and floating UI elements..."
                 className="w-full h-28 p-3 text-sm bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary resize-none shadow-inner outline-none transition-all"
+              />
+            </div>
+
+            {/* Product Reference Image (Optional) */}
+            <div className="space-y-2">
+              <label className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400 ml-1 flex items-center gap-1.5">
+                <ImageIcon className="text-slate-400" size={10} />
+                Product Reference Image (Optional)
+              </label>
+
+              {refImageUrl ? (
+                /* Uploaded State */
+                <div className="relative flex items-center gap-3 p-3 bg-white border border-slate-200 rounded-xl shadow-sm">
+                  <div className="w-12 h-12 rounded-lg overflow-hidden border border-slate-100 bg-slate-50 flex-shrink-0">
+                    <img src={refImageUrl} alt="Reference product" className="w-full h-full object-cover" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-bold text-slate-700 truncate">{refImageName || 'product-reference.png'}</p>
+                    <p className="text-[9px] text-emerald-600 font-bold uppercase tracking-wider">Ready as guide</p>
+                  </div>
+                  <button
+                    onClick={() => { setRefImageUrl(''); setRefImageName(''); }}
+                    className="p-1.5 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-lg transition-all"
+                    title="Remove reference"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              ) : (
+                /* Upload Prompt State */
+                <button
+                  onClick={() => refFileInputRef.current?.click()}
+                  disabled={isUploadingRef}
+                  className="w-full py-4 border border-dashed border-slate-200 hover:border-brand-primary rounded-xl bg-white hover:bg-brand-primary/[0.02] flex flex-col items-center justify-center gap-1.5 transition-all text-slate-400 hover:text-brand-primary shadow-sm"
+                >
+                  {isUploadingRef ? (
+                    <RefreshCw size={18} className="animate-spin text-brand-primary" />
+                  ) : (
+                    <Upload size={18} />
+                  )}
+                  <span className="text-xs font-bold">{isUploadingRef ? 'Uploading photo...' : 'Upload product photo'}</span>
+                  <span className="text-[9px] font-medium opacity-70">PNG, JPG up to 10MB</span>
+                </button>
+              )}
+              <input
+                ref={refFileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => handleRefImageUpload(e.target.files?.[0])}
               />
             </div>
 
