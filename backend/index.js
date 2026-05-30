@@ -444,6 +444,52 @@ app.post('/api/:agentId/approve', validateReviewToken, async (req, res) => {
 });
 
 /**
+ * POST /api/media/delete
+ * Deletes a file from the user's CDN folder via SFTP.
+ * Body: userId, token, filepath (relative to user's folder, e.g. "ai-generated/img_xxx.png")
+ */
+app.post('/api/media/delete', validateReviewToken, async (req, res) => {
+  const userId = req.verifiedUserId || req.body.userId;
+  const { filepath } = req.body;
+
+  if (!userId || !filepath) {
+    return res.status(400).json({ error: 'Missing userId or filepath' });
+  }
+
+  // Security: prevent path traversal — resolve and verify it stays within user's folder
+  const baseFolder = (process.env.CDN_FOLDER || '/var/www/cdn').replace(/\/$/, '');
+  const userDir = `${baseFolder}/${userId}`;
+  const normalizedPath = path.posix.normalize(filepath);
+  const fullPath = path.posix.join(userDir, normalizedPath);
+
+  // Verify the resolved path is within the user's directory
+  if (!fullPath.startsWith(userDir + '/')) {
+    return res.status(403).json({ error: 'Forbidden: path traversal detected' });
+  }
+
+  let conn;
+  try {
+    const { sftp, conn: connection } = await createSFTPConnection();
+    conn = connection;
+
+    await new Promise((resolve, reject) => {
+      sftp.unlink(fullPath, (err) => {
+        if (err) return reject(err);
+        resolve();
+      });
+    });
+
+    conn.end();
+    console.log(`[MediaDelete] Success: ${filepath} deleted for user ${userId}`);
+    res.json({ success: true });
+  } catch (err) {
+    if (conn) conn.end();
+    console.error('[MediaDelete] Failure:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/**
  * Delete Post Endpoint
  */
 app.post('/api/:agentId/delete', validateReviewToken, async (req, res) => {
@@ -1632,52 +1678,6 @@ app.post('/api/media/upload', validateReviewToken, upload.single('file'), async 
     // Clean up temp file on error
     if (req.file && req.file.path) fs.unlink(req.file.path, () => {});
     console.error('[MediaUpload] Failure:', err.message);
-    res.status(500).json({ error: err.message });
-  }
-});
-
-/**
- * POST /api/media/delete
- * Deletes a file from the user's CDN folder via SFTP.
- * Body: userId, token, filepath (relative to user's folder, e.g. "ai-generated/img_xxx.png")
- */
-app.post('/api/media/delete', validateReviewToken, async (req, res) => {
-  const userId = req.verifiedUserId || req.body.userId;
-  const { filepath } = req.body;
-
-  if (!userId || !filepath) {
-    return res.status(400).json({ error: 'Missing userId or filepath' });
-  }
-
-  // Security: prevent path traversal — resolve and verify it stays within user's folder
-  const baseFolder = (process.env.CDN_FOLDER || '/var/www/cdn').replace(/\/$/, '');
-  const userDir = `${baseFolder}/${userId}`;
-  const normalizedPath = path.posix.normalize(filepath);
-  const fullPath = path.posix.join(userDir, normalizedPath);
-
-  // Verify the resolved path is within the user's directory
-  if (!fullPath.startsWith(userDir + '/')) {
-    return res.status(403).json({ error: 'Forbidden: path traversal detected' });
-  }
-
-  let conn;
-  try {
-    const { sftp, conn: connection } = await createSFTPConnection();
-    conn = connection;
-
-    await new Promise((resolve, reject) => {
-      sftp.unlink(fullPath, (err) => {
-        if (err) return reject(err);
-        resolve();
-      });
-    });
-
-    conn.end();
-    console.log(`[MediaDelete] Success: ${filepath} deleted for user ${userId}`);
-    res.json({ success: true });
-  } catch (err) {
-    if (conn) conn.end();
-    console.error('[MediaDelete] Failure:', err.message);
     res.status(500).json({ error: err.message });
   }
 });
