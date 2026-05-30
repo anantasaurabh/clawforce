@@ -1741,3 +1741,4 @@ const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log(`📡 Multi-Provider OAuth Backend listening on port ${PORT}`);
 });
+// Watcher reload trigger: CDN configs updated.
