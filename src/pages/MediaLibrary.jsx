@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { taskService, configService } from '../services/firestore';
 import * as mediaService from '../services/mediaService';
+import { db } from '../firebase';
+import { doc, onSnapshot } from 'firebase/firestore';
 import {
   ImageIcon, Upload, Trash2, Search, RefreshCw, Sparkles, X,
   Grid, List, FolderOpen, HardDrive, Film, Check, AlertCircle,
@@ -114,6 +116,69 @@ export default function MediaLibrary() {
       console.error('Failed to load usage:', err);
     }
   }, [token, currentUser?.uid]);
+
+  // Listen to AI image generation task status in real-time
+  useEffect(() => {
+    if (!generationTaskId) return;
+
+    console.log(`[MediaLibrary] Listening to task document: ${generationTaskId}`);
+    const taskDocRef = doc(db, 'artifacts/clwhq-001/public/data/tasks', generationTaskId);
+    
+    const unsubscribe = onSnapshot(taskDocRef, async (docSnap) => {
+      if (!docSnap.exists()) return;
+      
+      const taskData = docSnap.data();
+      console.log(`[MediaLibrary] Task update received: status=${taskData.status}, progress=${taskData.progress}%`);
+      
+      if (taskData.status === 'completed') {
+        console.log('[MediaLibrary] Task completed! Automatically switching to ai-generated folder...');
+        
+        // Hide the status toast
+        setGenerationStatus(null);
+        setGenerationTaskId(null);
+
+        // Switch to the ai-generated folder
+        setCurrentFolder('ai-generated');
+        
+        // Fetch files inside 'ai-generated' folder
+        setIsLoadingFiles(true);
+        try {
+          const data = await mediaService.listFiles(currentUser.uid, token, 'ai-generated');
+          const fetchedFiles = data.files || [];
+          setFiles(fetchedFiles);
+          
+          // Find the newly generated image (it should be the most recently modified file in the list)
+          const nonDirFiles = fetchedFiles.filter(f => !f.isDirectory && f.url);
+          if (nonDirFiles.length > 0) {
+            // Sort by modified date to find the newest
+            nonDirFiles.sort((a, b) => new Date(b.modifiedAt) - new Date(a.modifiedAt));
+            const newestFile = nonDirFiles[0];
+            
+            // Automatically open preview modal with the generated image
+            console.log('[MediaLibrary] Automatically selecting generated image for preview:', newestFile.name);
+            setPreviewFile(newestFile);
+          }
+        } catch (err) {
+          console.error('Failed to reload files after task completion:', err);
+        } finally {
+          setIsLoadingFiles(false);
+          loadUsage(); // Update storage usage
+        }
+      } else if (taskData.status === 'failed') {
+        console.error('[MediaLibrary] Task failed!');
+        setGenerationStatus({
+          status: 'error',
+          message: `Generation failed: ${taskData.metadata?.error || 'AI agent execution failed.'}`
+        });
+        setGenerationTaskId(null);
+        setTimeout(() => setGenerationStatus(null), 8000);
+      }
+    }, (err) => {
+      console.error('[MediaLibrary] Task listener error:', err);
+    });
+
+    return () => unsubscribe();
+  }, [generationTaskId, token, currentUser?.uid, loadUsage]);
 
   // Handle file upload
   const handleUpload = async (fileList) => {
