@@ -173,7 +173,7 @@ export default function CommandCenter() {
         commentInput,
         currentUser?.displayName || currentUser?.email
       );
-      
+
       // Automatically transition to Planning if the mission was Waiting or Failed
       const upToDateMission = missions.find(m => m.id === selectedMission.id) || selectedMission;
       const currentStatus = upToDateMission.status;
@@ -206,6 +206,7 @@ export default function CommandCenter() {
       case 'Waiting': return 'text-orange-500 bg-orange-50';
       case 'Assigning': return 'text-indigo-500 bg-indigo-50';
       case 'In-Progress': return 'text-blue-500 bg-blue-50';
+      case 'Scheduled': return 'text-sky-500 bg-sky-50 border border-sky-100';
       case 'Completed': return 'text-green-500 bg-green-50';
       case 'Rejected': return 'text-red-500 bg-red-50';
       case 'Failed': return 'text-rose-500 bg-rose-50';
@@ -220,7 +221,7 @@ export default function CommandCenter() {
   const activeTabMissions = missions.filter(m => m.tab_id === activeTab?.id || (m.tab_slug && m.tab_slug === activeTab?.slug));
 
   return (
-    <div className="flex flex-col h-[calc(100vh-144px)] space-y-6">
+    <div className="flex flex-col space-y-6 flex-grow-1">
       <header className="space-y-2 shrink-0">
         <h1 className="text-5xl font-black text-slate-900 flex items-center gap-3">
           <Rocket className="text-brand-primary" /> Command Center
@@ -304,7 +305,7 @@ export default function CommandCenter() {
                           </span>
                         </div>
                       )}
-                      <div className={`max-w-[90%] px-3 py-2 rounded-xl text-sm leading-relaxed ${comment.role === 'user'
+                      <div className={`overflow-x-auto max-w-[90%] px-3 py-2 rounded-xl text-sm leading-relaxed ${comment.role === 'user'
                         ? 'bg-brand-primary text-white rounded-br-sm'
                         : 'bg-white border border-slate-200 text-slate-800 rounded-bl-sm shadow-sm'
                         }`}>

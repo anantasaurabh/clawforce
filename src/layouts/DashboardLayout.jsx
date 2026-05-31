@@ -323,9 +323,9 @@ export default function DashboardLayout() {
         </header>
 
         {/* Page Content */}
-        <div className="flex-1 overflow-y-auto pt-6 bg-[#F8FAFC]">
+        <div className="flex-1 overflow-y-auto pt-0 bg-[#F8FAFC]">
           <GlobalAlert />
-          <div className="px-10 pb-10">
+          <div className="flex px-10 pb-2">
             <Outlet />
           </div>
         </div>

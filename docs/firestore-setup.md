@@ -53,6 +53,8 @@ Both collections share the same schema. `silent_tasks` are used for background p
 Used for scheduled social media content.
 * **Fields:**
     * `content`, `mediaUrl`, `agentId`, `ownerId`.
+    * `taskId`: (string) Optional. ID of the task that created this post.
+    * `parent_mission_id`: (string) Optional. ID of the mission this post belongs to.
     * `status`: `pending`, `approved`, `completed`, `failed`.
     * `scheduledAt`, `publishedAt`, `updatedAt`, `lastError`.
     * `targetUrn`, `targetName`, `targetPic`.

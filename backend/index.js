@@ -726,6 +726,12 @@ app.post('/api/posts/batch-create-by-task', async (req, res) => {
   try {
     const ownerId = await verifyTaskAndGetOwner(taskId, collectionName);
     
+    // Fetch the task to retrieve the parent_mission_id
+    const taskColl = collectionName || 'artifacts/clwhq-001/public/data/silent_tasks';
+    const taskSnap = await db.collection(taskColl).doc(taskId).get();
+    const taskData = taskSnap.exists ? taskSnap.data() : {};
+    const parentMissionId = taskData.metadata?.parent_mission_id || taskData.missionId || null;
+    
     const postsRef = db.collection(`artifacts/clwhq-001/public/data/pending_posts`);
     const batch = db.batch();
     const createdIds = [];
@@ -735,6 +741,8 @@ app.post('/api/posts/batch-create-by-task', async (req, res) => {
       const postData = {
         agentId: post.agentId || 'linkedin-manager',
         ownerId: ownerId,
+        taskId: taskId,
+        parent_mission_id: parentMissionId,
         content: post.content,
         mediaUrl: post.mediaUrl || null,
         status: post.status || 'pending',
@@ -773,10 +781,11 @@ app.post('/api/posts/batch-create-by-task', async (req, res) => {
         await taskRef.set({
           metadata: {
             targetName: firstPost.targetName,
-            targetUrn: firstPost.targetUrn || null
+            targetUrn: firstPost.targetUrn || null,
+            has_posts: true
           }
         }, { merge: true });
-        console.log(`[BatchCreateByTask] Updated task ${taskId} metadata with targetName: ${firstPost.targetName}`);
+        console.log(`[BatchCreateByTask] Updated task ${taskId} metadata with targetName: ${firstPost.targetName} and has_posts: true`);
       } catch (err) {
         console.error(`[BatchCreateByTask] Failed to update task metadata:`, err.message);
       }
@@ -835,6 +844,35 @@ app.post('/api/posts/update-by-task', async (req, res) => {
     if (updateData.content !== undefined) sanitizedUpdate.content = updateData.content;
     if (updateData.mediaUrl !== undefined) {
       sanitizedUpdate.mediaUrl = updateData.mediaUrl;
+      
+      // Propagate mediaUrl to the executing child task document so it has direct access to the generated asset URL
+      if (taskId && taskId !== postId) {
+        try {
+          const taskColl = collectionName || 'artifacts/clwhq-001/public/data/tasks';
+          const executingTaskRef = db.collection(taskColl).doc(taskId);
+          await executingTaskRef.update({
+            mediaUrl: updateData.mediaUrl,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+          });
+          console.log(`[UpdateByTask] Successfully propagated mediaUrl to executing task ${taskId}`);
+        } catch (propErr) {
+          try {
+            // Fallback to alternate collection name
+            const alternateColl = collectionName === 'artifacts/clwhq-001/public/data/silent_tasks'
+              ? 'artifacts/clwhq-001/public/data/tasks'
+              : 'artifacts/clwhq-001/public/data/silent_tasks';
+            const executingTaskRef = db.collection(alternateColl).doc(taskId);
+            await executingTaskRef.update({
+              mediaUrl: updateData.mediaUrl,
+              updatedAt: admin.firestore.FieldValue.serverTimestamp()
+            });
+            console.log(`[UpdateByTask] Successfully propagated mediaUrl to executing alternate task ${taskId}`);
+          } catch (e) {
+            console.error(`[UpdateByTask] Failed to propagate mediaUrl to executing task ${taskId}:`, e.message);
+          }
+        }
+      }
+
       if (isTaskOrMission) {
         try {
           await docRef.collection('comments').add({

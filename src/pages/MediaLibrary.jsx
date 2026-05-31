@@ -47,11 +47,11 @@ export default function MediaLibrary() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationTaskId, setGenerationTaskId] = useState(null);
   const [generationStatus, setGenerationStatus] = useState(null); // { status, message }
-  
+
   // Onboarding / two-stage Image Creator state
   const [showImageCreatorForm, setShowImageCreatorForm] = useState(false);
   const [imageCreatorAgent, setImageCreatorAgent] = useState(null);
-  
+
   // Reference Image state
   const [refImageUrl, setRefImageUrl] = useState('');
   const [isUploadingRef, setIsUploadingRef] = useState(false);
@@ -143,37 +143,37 @@ export default function MediaLibrary() {
 
     console.log(`[MediaLibrary] Listening to task document: ${generationTaskId}`);
     const taskDocRef = doc(db, 'artifacts/clwhq-001/public/data/tasks', generationTaskId);
-    
+
     const unsubscribe = onSnapshot(taskDocRef, async (docSnap) => {
       if (!docSnap.exists()) return;
-      
+
       const taskData = docSnap.data();
       console.log(`[MediaLibrary] Task update received: status=${taskData.status}, progress=${taskData.progress}%`);
-      
+
       if (taskData.status === 'completed') {
         console.log('[MediaLibrary] Task completed! Automatically switching to ai-generated folder...');
-        
+
         // Hide the status toast
         setGenerationStatus(null);
         setGenerationTaskId(null);
 
         // Switch to the ai-generated folder
         setCurrentFolder('ai-generated');
-        
+
         // Fetch files inside 'ai-generated' folder
         setIsLoadingFiles(true);
         try {
           const data = await mediaService.listFiles(currentUser.uid, token, 'ai-generated');
           const fetchedFiles = data.files || [];
           setFiles(fetchedFiles);
-          
+
           // Find the newly generated image (it should be the most recently modified file in the list)
           const nonDirFiles = fetchedFiles.filter(f => !f.isDirectory && f.url);
           if (nonDirFiles.length > 0) {
             // Sort by modified date to find the newest
             nonDirFiles.sort((a, b) => new Date(b.modifiedAt) - new Date(a.modifiedAt));
             const newestFile = nonDirFiles[0];
-            
+
             // Automatically open preview modal with the generated image
             console.log('[MediaLibrary] Automatically selecting generated image for preview:', newestFile.name);
             setPreviewFile(newestFile);
@@ -326,7 +326,7 @@ export default function MediaLibrary() {
       <header className="flex flex-col md:flex-row md:items-start justify-between gap-4 pb-4 border-b border-slate-200">
         <div className="space-y-1.5">
           <h1 className="text-4xl md:text-5xl font-black text-slate-900 flex items-center gap-3">
-            <ImageIcon className="text-brand-primary" /> Media Library
+            <ImageIcon className="text-brand-primary" /> Media Center
           </h1>
           <p className="text-slate-400 text-sm md:text-base max-w-2xl font-medium leading-relaxed">
             Create AI-generated visuals, upload your own media, and manage your CDN storage.
@@ -363,11 +363,10 @@ export default function MediaLibrary() {
 
       {/* Status Toast */}
       {generationStatus && (
-        <div className={`rounded-xl px-4 py-3 text-sm font-bold flex items-center gap-2 animate-in fade-in duration-300 ${
-          generationStatus.status === 'error' ? 'bg-red-50 text-red-700 border border-red-200' :
+        <div className={`rounded-xl px-4 py-3 text-sm font-bold flex items-center gap-2 animate-in fade-in duration-300 ${generationStatus.status === 'error' ? 'bg-red-50 text-red-700 border border-red-200' :
           generationStatus.status === 'success' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
-          'bg-blue-50 text-blue-700 border border-blue-200'
-        }`}>
+            'bg-blue-50 text-blue-700 border border-blue-200'
+          }`}>
           {generationStatus.status === 'processing' && <RefreshCw size={14} className="animate-spin" />}
           {generationStatus.status === 'error' && <AlertCircle size={14} />}
           {generationStatus.status === 'success' && <Check size={14} />}
@@ -387,11 +386,11 @@ export default function MediaLibrary() {
             <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">AI Image Creator</h3>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-5 flex flex-col">
+          <div className="flex-1 overflow-y-auto px-5 flex flex-col">
             {!showImageCreatorForm ? (
-              <div className="flex-1 flex flex-col items-center justify-center text-center py-6 animate-in fade-in duration-300">
+              <div className="flex-1 flex flex-col items-center justify-center text-center animate-in fade-in duration-300">
                 <div className="flex flex-col items-center max-w-sm w-full">
-                  <div className="w-44 h-56 rounded-3xl bg-slate-200 border border-slate-300/40 flex items-center justify-center text-slate-500 font-bold text-4xl overflow-hidden flex-shrink-0 mb-4 animate-in fade-in zoom-in-95 duration-500 shadow-md">
+                  <div className="w-44 h-56">
                     {imageCreatorAgent?.imageUrl ? (
                       <img src={imageCreatorAgent.imageUrl} alt="Pictor" className="w-full h-full object-cover" />
                     ) : imageCreatorAgent?.avatar ? (
@@ -400,12 +399,11 @@ export default function MediaLibrary() {
                       <img src="https://api.dicebear.com/7.x/bottts/svg?seed=image-creator" alt="Pictor" className="w-full h-full object-cover" />
                     )}
                   </div>
-                  
+
                   <h3 className="text-xl font-black text-slate-900 mb-2">Pictor</h3>
-                  <p className="text-xs text-slate-500 font-bold uppercase tracking-wider mb-4">AI Image Creator</p>
 
                   <p className="text-sm text-slate-600 leading-relaxed mb-6 font-medium">
-                    Hey, I am Pictor! I will create a pixel-perfect image, just let me know your preferred style. You may also attach a reference image and I will modify or improve it.
+                    Hey, I am Pictor! I will create a pixel-perfect image, just let me know your preferred style. You may attach a reference image and I will modify or improve it.
                   </p>
 
                   <style>{`
@@ -540,11 +538,10 @@ export default function MediaLibrary() {
                       <button
                         key={ar.value}
                         onClick={() => setAspectRatio(ar.value)}
-                        className={`flex flex-col items-center gap-1 p-2.5 rounded-xl border text-xs font-bold transition-all ${
-                          aspectRatio === ar.value
-                            ? 'bg-brand-primary/10 border-brand-primary text-brand-primary shadow-sm'
-                            : 'bg-white border-slate-200 text-slate-500 hover:border-slate-300'
-                        }`}
+                        className={`flex flex-col items-center gap-1 p-2.5 rounded-xl border text-xs font-bold transition-all ${aspectRatio === ar.value
+                          ? 'bg-brand-primary/10 border-brand-primary text-brand-primary shadow-sm'
+                          : 'bg-white border-slate-200 text-slate-500 hover:border-slate-300'
+                          }`}
                       >
                         <span className="text-sm font-black">{ar.label}</span>
                         <span className="text-[9px] font-medium opacity-70">{ar.desc}</span>
@@ -570,8 +567,8 @@ export default function MediaLibrary() {
                 {/* Info Note */}
                 <div className="bg-slate-50 rounded-xl p-3 border border-slate-100">
                   <p className="text-[10px] text-slate-400 leading-relaxed">
-                    <span className="font-bold text-slate-500">How it works:</span> Your prompt creates a task for the AI Image Creator agent. 
-                    The generated image will automatically appear in the <span className="font-bold">AI Generated</span> folder. 
+                    <span className="font-bold text-slate-500">How it works:</span> Your prompt creates a task for the AI Image Creator agent.
+                    The generated image will automatically appear in the <span className="font-bold">AI Generated</span> folder.
                     Check the <span className="font-bold">Taskboard</span> for real-time progress.
                   </p>
                 </div>

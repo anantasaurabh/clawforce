@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Check, FileText, Activity, List, Play, Terminal, Copy, Trash2, CheckCircle2, Clock, AlertCircle, Zap, MessageSquare, Send, RotateCcw, StopCircle, Loader2 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
-import { collection, onSnapshot, query, orderBy, serverTimestamp } from 'firebase/firestore';
+import { collection, onSnapshot, query, orderBy, serverTimestamp, where } from 'firebase/firestore';
 import { db } from '../firebase';
 import { COLLECTIONS } from '../constants/dbPaths';
 import { missionService, taskService } from '../services/firestore';
@@ -27,6 +27,97 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
 
   // Detail Modal State for selected Task
   const [selectedTask, setSelectedTask] = useState(null);
+
+  const [missionPosts, setMissionPosts] = useState([]);
+
+  // Subscribe to mission posts
+  useEffect(() => {
+    if (!mission?.id) return;
+    const postsRef = collection(db, 'artifacts/clwhq-001/public/data/pending_posts');
+    const q = query(postsRef, where('parent_mission_id', '==', mission.id));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      setMissionPosts(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
+    }, (error) => {
+      console.error("Error subscribing to mission posts:", error);
+    });
+    return () => unsubscribe();
+  }, [mission?.id]);
+
+  // Reactive Auto-Completion & Scheduled Transition Trigger
+  useEffect(() => {
+    if (!mission?.id || !tasks.length || isUpdating) return;
+    
+    const activeStatuses = ['In-Progress', 'Scheduled', 'Approved'];
+    if (!activeStatuses.includes(mission.status)) return;
+    
+    // Check if all child tasks are completed
+    const allTasksCompleted = tasks.every(t => t.status === 'completed');
+    if (!allTasksCompleted) return;
+
+    // Filter posts for this mission
+    // Active scheduled posts have status !== 'completed'
+    const activePosts = missionPosts.filter(p => p.status !== 'completed');
+
+    if (activePosts.length === 0) {
+      // Transition mission to Completed automatically!
+      const autoCompleted = async () => {
+        setIsUpdating(true);
+        try {
+          console.log(`Auto-completing mission ${mission.id} because all tasks are done and no active scheduled posts remain.`);
+          await missionService.updateMission(mission.id, { status: 'Completed' });
+          if (onUpdate) {
+            onUpdate({ ...mission, status: 'Completed' });
+          }
+        } catch (err) {
+          console.error("Auto-completion failed:", err);
+        } finally {
+          setIsUpdating(false);
+        }
+      };
+      autoCompleted();
+    } else if (mission.status !== 'Scheduled') {
+      // If there are future active scheduled posts and the mission is not yet marked as Scheduled, transition to Scheduled!
+      const markAsScheduled = async () => {
+        setIsUpdating(true);
+        try {
+          console.log(`Transitioning mission ${mission.id} to Scheduled because posts are scheduled in the future.`);
+          await missionService.updateMission(mission.id, { status: 'Scheduled' });
+          if (onUpdate) {
+            onUpdate({ ...mission, status: 'Scheduled' });
+          }
+        } catch (err) {
+          console.error("Transition to Scheduled failed:", err);
+        } finally {
+          setIsUpdating(false);
+        }
+      };
+      markAsScheduled();
+    }
+  }, [tasks, missionPosts, mission?.status, mission?.id, isUpdating]);
+
+  const getScheduledCountdown = () => {
+    if (!missionPosts.length) return '';
+    const futurePosts = missionPosts
+      .filter(p => p.status !== 'completed' && p.scheduledAt)
+      .map(p => {
+        const sec = p.scheduledAt.seconds ? p.scheduledAt.seconds * 1000 : new Date(p.scheduledAt).getTime();
+        return sec;
+      })
+      .filter(t => t > Date.now())
+      .sort((a, b) => a - b);
+
+    if (futurePosts.length === 0) return '';
+    const nextPostTime = futurePosts[0];
+    const diffMs = nextPostTime - Date.now();
+    const diffHours = Math.ceil(diffMs / (1000 * 60 * 60));
+    const diffDays = Math.floor(diffHours / 24);
+
+    if (diffDays > 0) {
+      return `Starts in ${diffDays} day${diffDays > 1 ? 's' : ''}`;
+    } else {
+      return `Starts in ${diffHours} hour${diffHours > 1 ? 's' : ''}`;
+    }
+  };
 
   // Subscribe to agents
   useEffect(() => {
@@ -68,11 +159,39 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
       case 'Waiting': return 'text-orange-500 bg-orange-50 border border-orange-200';
       case 'Assigning': return 'text-indigo-500 bg-indigo-50 border border-indigo-200';
       case 'In-Progress': return 'text-blue-500 bg-blue-50 border border-blue-200';
+      case 'Scheduled': return 'text-sky-500 bg-sky-50 border border-sky-200';
       case 'Completed': return 'text-green-500 bg-green-50 border border-green-200';
       case 'Rejected': return 'text-red-500 bg-red-50 border border-red-200';
       case 'Failed': return 'text-rose-500 bg-rose-50 border border-rose-200';
       default: return 'text-slate-500 bg-slate-50 border border-slate-200';
     }
+  };
+
+  const getTaskAssetBadge = (task) => {
+    const agentId = task.agentId?.toLowerCase() || '';
+    
+    if (agentId.includes('creator') || agentId.includes('generator') || agentId === 'pictor') {
+      let label = 'Asset Created';
+      let icon = FileText;
+      
+      if (agentId.includes('image') || agentId === 'pictor') {
+        label = 'Image Generated';
+      } else if (agentId.includes('video')) {
+        label = 'Video Generated';
+      }
+      
+      const mediaUrl = task.mediaUrl || task.metadata?.mediaUrl || task.metadata?.refImageUrl || null;
+      
+      return {
+        label,
+        icon,
+        linkText: mediaUrl ? 'View Asset ↗' : 'Media Library ↗',
+        linkUrl: mediaUrl || '/media',
+        isExternal: mediaUrl !== null
+      };
+    }
+    
+    return null;
   };
 
   const handleSavePlan = async () => {
@@ -243,7 +362,7 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
       )}
 
       {/* Header */}
-      <div className="p-6 border-b border-slate-100 flex items-start justify-between bg-slate-50">
+      <div className="p-3 pb-1 border-b border-slate-100 flex items-start justify-between bg-slate-50">
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-3">
             <h2 className="font-bold text-xl text-slate-900">{mission.title}</h2>
@@ -252,6 +371,14 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
                 mission.status === 'Assigning' ? 'Assigning (Task Mode)' :
                   mission.status}
             </span>
+            {mission.status === 'Scheduled' && (() => {
+              const cd = getScheduledCountdown();
+              return cd ? (
+                <span className="px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider bg-sky-50 text-sky-600 border border-sky-200 flex items-center gap-1 animate-pulse">
+                  ⏳ {cd}
+                </span>
+              ) : null;
+            })()}
             {isFailed && (
               <button
                 onClick={handleRestart}
@@ -271,7 +398,7 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
               </button>
             )}
           </div>
-          <div className="flex items-center gap-4 text-xs font-medium text-slate-500">
+          <div className="hidden flex items-center gap-4 text-xs font-medium text-slate-500">
             <span className="bg-white px-2 py-1 border border-slate-200 rounded">Budget: ${mission.budget_cap}</span>
             <span className="bg-white px-2 py-1 border border-slate-200 rounded">Auto-Pilot: {mission.autoPilotMode ? 'ON' : 'OFF'}</span>
           </div>
@@ -319,7 +446,7 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
       </div>
 
       {/* Content */}
-      <div className="flex-1 overflow-y-auto p-6 bg-slate-50/50">
+      <div className="flex-1 overflow-y-auto p-0 bg-slate-50/50">
         {activeTab === 'plan' && (
           <div className="flex flex-col gap-6 max-w-4xl mx-auto w-full">
             {mission.status === 'WaitingApproval' && (
@@ -362,13 +489,13 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
               </div>
             )}
 
-            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="bg-white  border border-slate-200 shadow-sm overflow-hidden">
               {isEditingPlan ? (
                 <div className="bg-slate-50/50 border-b border-slate-200/60 flex items-center px-6 py-3 justify-between">
                   <span className="text-xs text-slate-500 font-bold uppercase tracking-wider">Strategic Plan Editor (Markdown Support)</span>
                 </div>
               ) : null}
-              <div className={`p-8 ${isEditingPlan ? 'p-0' : ''}`}>
+              <div className={`p-6 ${isEditingPlan ? 'p-0' : ''}`}>
                 {isEditingPlan ? (
                   <textarea
                     value={planContent}
@@ -438,7 +565,7 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
         )}
 
         {activeTab === 'tasks' && (
-          <div className="max-w-4xl mx-auto w-full py-4">
+          <div className="max-w-4xl mx-auto w-full p-4">
             {tasks.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20 text-slate-400 space-y-4">
                 <div className="w-16 h-16 rounded-2xl bg-white border border-slate-200 flex items-center justify-center shadow-sm">
@@ -450,9 +577,10 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
                 </div>
               </div>
             ) : (
-              <div className="relative pl-6 border-l-2 border-slate-200 space-y-8 py-2">
+              <div className="relative pl-6 pr-2 border-l-2 border-slate-200 space-y-8 py-2">
                 {tasks.map((task, idx) => {
                   const agentInfo = agents[task.agentId] || {};
+                  const taskPost = missionPosts.find(p => p.taskId === task.id);
 
                   // Status config
                   const statusConfigs = {
@@ -470,8 +598,8 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
                     <div key={task.id} className="relative group">
                       {/* Timeline Node Connector */}
                       <span className={`absolute -left-[33px] top-4 w-4 h-4 rounded-full border-4 border-white shadow-sm transition-all duration-300 z-10 ${status === 'completed' ? 'bg-emerald-500 scale-110 shadow-emerald-500/20' :
-                          status === 'in-progress' ? 'bg-amber-500 scale-125 shadow-amber-500/20 animate-ping' :
-                            status === 'failed' ? 'bg-red-500 shadow-red-500/20' : 'bg-slate-300'
+                        status === 'in-progress' ? 'bg-amber-500 scale-125 shadow-amber-500/20 animate-ping' :
+                          status === 'failed' ? 'bg-red-500 shadow-red-500/20' : 'bg-slate-300'
                         }`} />
 
                       {status === 'in-progress' && (
@@ -484,7 +612,7 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
                         className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md hover:border-indigo-500/40 cursor-pointer transition-all duration-300 flex items-start gap-4"
                       >
                         {/* Agent Avatar / Platform Icon */}
-                        <div className="w-12 h-12 rounded-xl border border-slate-100 flex items-center justify-center shrink-0 shadow-sm overflow-hidden bg-slate-50 relative group-hover:scale-105 transition-transform duration-300">
+                        <div className="w-12 h-16 rounded-xl border-0 border-slate-100 flex items-center justify-center shrink-0 overflow-hidden bg-slate-50 relative group-hover:scale-105 transition-transform duration-300">
                           {agentInfo.imageUrl ? (
                             <img src={agentInfo.imageUrl} className="w-full h-full object-cover" alt="Agent" />
                           ) : (
@@ -517,27 +645,100 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
                                 Channel: {task.metadata.targetName}
                               </span>
                             )}
-                            {task.tokenUsage ? (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-[10px] font-black text-slate-600 uppercase tracking-widest">
-                                <Activity size={11} className="text-slate-500" />
-                                {task.tokenUsage.total_tokens?.toLocaleString() || task.tokenUsage.total_tokens || 0} LLM Tokens
-                                <span className="text-slate-300">|</span>
-                                <span className="text-slate-400 font-bold">P: {task.tokenUsage.prompt_tokens?.toLocaleString() || 0}</span>
-                                <span className="text-slate-300">|</span>
-                                <span className="text-slate-400 font-bold">C: {task.tokenUsage.completion_tokens?.toLocaleString() || 0}</span>
-                              </span>
-                            ) : (
-                              status === 'completed' && (
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                                  No token usage recorded
-                                </span>
-                              )
-                            )}
+                            
+                            {/* Dynamic Task State Badges */}
+                            {task.status === 'completed' && (() => {
+                              const isPostTask =
+                                taskPost !== undefined ||
+                                task.metadata?.has_posts === true ||
+                                ((task.agentId?.toLowerCase().includes('manager') || task.agentId?.toLowerCase().includes('publisher')) &&
+                                 !task.agentId?.toLowerCase().includes('strategic') &&
+                                 !task.agentId?.toLowerCase().includes('campaign')) ||
+                                (!!task.metadata?.targetName && 
+                                 !(task.agentId?.toLowerCase().includes('creator') || task.agentId?.toLowerCase().includes('generator') || task.agentId?.toLowerCase() === 'pictor'));
+                              const assetBadge = getTaskAssetBadge(task);
+
+                              if (isPostTask) {
+                                if (taskPost) {
+                                  if (taskPost.status === 'completed') {
+                                    return (
+                                      <div className="inline-flex items-center gap-2">
+                                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[10px] font-black text-emerald-700 uppercase tracking-widest shadow-sm">
+                                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                          Published
+                                        </span>
+                                        <a
+                                          href={taskPost.livePostUrl || "#"}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          onClick={(e) => e.stopPropagation()}
+                                          className="text-[10px] font-black text-indigo-600 hover:text-indigo-800 uppercase tracking-widest transition-all hover:underline"
+                                        >
+                                          View Post ↗
+                                        </a>
+                                      </div>
+                                    );
+                                  } else {
+                                    const reviewUrl = `/review/${taskPost.agentId}?postId=${taskPost.id}`;
+                                    return (
+                                      <div className="inline-flex items-center gap-2">
+                                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-[10px] font-black text-sky-700 uppercase tracking-widest shadow-sm">
+                                          <Clock size={11} className="text-sky-500" />
+                                          Scheduled
+                                        </span>
+                                        <a
+                                          href={reviewUrl}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            window.location.href = reviewUrl;
+                                          }}
+                                          className="text-[10px] font-black text-indigo-600 hover:text-indigo-800 uppercase tracking-widest transition-all hover:underline"
+                                        >
+                                          Review ↗
+                                        </a>
+                                      </div>
+                                    );
+                                  }
+                                } else {
+                                  return (
+                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-[10px] font-black text-rose-700 uppercase tracking-widest shadow-sm">
+                                      <AlertCircle size={11} className="text-rose-500" />
+                                      Post Deleted
+                                    </span>
+                                  );
+                                }
+                              } else if (assetBadge) {
+                                const AssetIcon = assetBadge.icon;
+                                return (
+                                  <div className="inline-flex items-center gap-2">
+                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-[10px] font-black text-amber-700 uppercase tracking-widest shadow-sm">
+                                      <AssetIcon size={11} className="text-amber-500" />
+                                      {assetBadge.label}
+                                    </span>
+                                    <a
+                                      href={assetBadge.linkUrl}
+                                      target={assetBadge.isExternal ? "_blank" : undefined}
+                                      rel={assetBadge.isExternal ? "noopener noreferrer" : undefined}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        if (!assetBadge.isExternal) {
+                                          window.location.href = assetBadge.linkUrl;
+                                        }
+                                      }}
+                                      className="text-[10px] font-black text-indigo-600 hover:text-indigo-800 uppercase tracking-widest transition-all hover:underline"
+                                    >
+                                      {assetBadge.linkText}
+                                    </a>
+                                  </div>
+                                );
+                              }
+                              return null;
+                            })()}
                           </div>
                         </div>
 
                         {/* Right Status Badge */}
-                        <div className="flex flex-col items-end gap-2 shrink-0">
+                        <div className="flex flex-col items-end gap-1.5 shrink-0">
                           <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest border ${sConf.bg}`}>
                             <StatusIcon size={12} strokeWidth={2.5} />
                             {sConf.text}
@@ -546,6 +747,15 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
                           {task.startTime && (
                             <span className="text-[9px] font-bold text-slate-400">
                               {new Date(task.startTime.seconds ? task.startTime.seconds * 1000 : task.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          )}
+
+                          {task.tokenUsage && (
+                            <span 
+                              className="text-[9px] font-medium text-slate-400 font-mono tracking-tight text-right cursor-help mt-0.5"
+                              title={`Prompt: ${task.tokenUsage.prompt_tokens?.toLocaleString() || 0} | Completion: ${task.tokenUsage.completion_tokens?.toLocaleString() || 0}`}
+                            >
+                              {task.tokenUsage.total_tokens?.toLocaleString() || task.tokenUsage.total_tokens || 0} tokens
                             </span>
                           )}
                         </div>
@@ -558,7 +768,7 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
           </div>
         )}
         {activeTab === 'logs' && (
-          <div className="flex flex-col h-[500px] bg-slate-900 rounded-2xl overflow-hidden border border-slate-800 shadow-2xl max-w-4xl mx-auto w-full">
+          <div className="flex flex-col h-[500px] bg-slate-900 overflow-hidden border border-slate-800 shadow-2xl max-w-4xl mx-auto w-full">
             <div className="px-4 py-2 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
               <span className="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
                 <Terminal size={12} className="text-emerald-400" /> Execution Stream
