@@ -220,8 +220,8 @@ export default function CommandCenter() {
   const activeTabMissions = missions.filter(m => m.tab_id === activeTab?.id || (m.tab_slug && m.tab_slug === activeTab?.slug));
 
   return (
-    <div className="space-y-2">
-      <header className="space-y-4">
+    <div className="flex flex-col h-[calc(100vh-144px)] space-y-6">
+      <header className="space-y-2 shrink-0">
         <h1 className="text-5xl font-black text-slate-900 flex items-center gap-3">
           <Rocket className="text-brand-primary" /> Command Center
         </h1>
@@ -230,7 +230,7 @@ export default function CommandCenter() {
         </p>
       </header>
 
-      <div className="flex flex-col h-full bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+      <div className="flex flex-col flex-1 min-h-0 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         {/* Tabs Header */}
         <div className="flex items-center gap-2 px-6 pt-2 border-b border-slate-200 bg-slate-50 overflow-x-auto">
           <div className="flex gap-1 flex-1 whitespace-nowrap">

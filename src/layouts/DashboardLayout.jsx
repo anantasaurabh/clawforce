@@ -37,7 +37,7 @@ const navItems = [
   { icon: Rocket, label: 'Command Center', path: '/command-center' },
   { icon: Grid, label: 'Taskforce', path: '/taskforce' },
   { icon: ClipboardList, label: 'Taskboard', path: '/taskboard' },
-  { icon: ImageSquare, label: 'Media Library', path: '/media' },
+  { icon: ImageSquare, label: 'Media Center', path: '/media' },
   { icon: ShieldCheck, label: 'Review Center', path: '/review' },
 ];
 
@@ -124,13 +124,13 @@ export default function DashboardLayout() {
   }
 
   return (
-    <div className="flex h-screen bg-slate-50 overflow-hidden">
+    <div className="flex h-screen w-screen bg-slate-50 overflow-hidden fixed inset-0">
       {/* Sidebar */}
       <aside className={cn(
         "bg-white border-r border-slate-200 transition-all duration-300 flex flex-col",
         isSidebarOpen ? "w-64" : "w-20"
       )}>
-        <div className="p-6 flex items-center gap-3">
+        <div className="p-6 flex items-center gap-3 shrink-0">
           <div className="w-20 h-20 flex items-center justify-center text-white shrink-0">
             {/* <Bot size={24} /> */}
             <img src="/clawforce-logo.png" alt="logo" />
@@ -143,7 +143,7 @@ export default function DashboardLayout() {
           )}
         </div>
 
-        <nav className="flex-1 px-4 space-y-1 mt-4">
+        <nav className="flex-1 px-4 space-y-1 mt-4 overflow-y-auto">
           {navItems.map((item) => (
             <NavLink
               key={item.path}
@@ -188,7 +188,7 @@ export default function DashboardLayout() {
           )}
         </nav>
 
-        <div className="p-4 border-t border-slate-100 space-y-1">
+        <div className="p-4 border-t border-slate-100 space-y-1 shrink-0">
           {bottomItems.map((item) => {
             const isActive = item.path === '/settings'
               ? location.pathname === '/settings' && location.hash !== '#auth-providers'
