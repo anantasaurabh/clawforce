@@ -688,10 +688,8 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
                                         </span>
                                         <a
                                           href={reviewUrl}
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            window.location.href = reviewUrl;
-                                          }}
+                                          target="_review"
+                                          onClick={(e) => e.stopPropagation()}
                                           className="text-[10px] font-black text-indigo-600 hover:text-indigo-800 uppercase tracking-widest transition-all hover:underline"
                                         >
                                           Review ↗
@@ -717,14 +715,9 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
                                     </span>
                                     <a
                                       href={assetBadge.linkUrl}
-                                      target={assetBadge.isExternal ? "_blank" : undefined}
+                                      target="_media"
                                       rel={assetBadge.isExternal ? "noopener noreferrer" : undefined}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        if (!assetBadge.isExternal) {
-                                          window.location.href = assetBadge.linkUrl;
-                                        }
-                                      }}
+                                      onClick={(e) => e.stopPropagation()}
                                       className="text-[10px] font-black text-indigo-600 hover:text-indigo-800 uppercase tracking-widest transition-all hover:underline"
                                     >
                                       {assetBadge.linkText}
