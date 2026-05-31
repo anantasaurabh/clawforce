@@ -628,6 +628,12 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
                             <span className="text-[9px] font-black text-slate-400 tracking-wider uppercase">#OP-{task.id.slice(-4).toUpperCase()}</span>
                             <span className="w-1.5 h-1.5 rounded-full bg-slate-200" />
                             <span className="text-[10px] font-black text-indigo-600 uppercase tracking-widest">{agentInfo.name || task.agentId}</span>
+                            {task.metadata?.targetName && (
+                              <>
+                                <span className="w-1.5 h-1.5 rounded-full bg-slate-200" />
+                                <span className="text-[10px] font-black text-indigo-700 uppercase tracking-widest">{task.metadata.targetName}</span>
+                              </>
+                            )}
                           </div>
 
                           <div className="space-y-1">
@@ -639,12 +645,6 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
 
                           {/* Metadata / Token & Target Details */}
                           <div className="flex flex-wrap items-center gap-3 pt-2">
-                            {task.metadata?.targetName && (
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-indigo-50 border border-indigo-100 text-[10px] font-black text-indigo-700 uppercase tracking-widest">
-                                <Zap size={11} className="text-indigo-500 fill-indigo-100" />
-                                Channel: {task.metadata.targetName}
-                              </span>
-                            )}
                             
                             {/* Dynamic Task State Badges */}
                             {task.status === 'completed' && (() => {
@@ -744,18 +744,18 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
                             {sConf.text}
                           </span>
 
-                          {task.startTime && (
-                            <span className="text-[9px] font-bold text-slate-400">
-                              {new Date(task.startTime.seconds ? task.startTime.seconds * 1000 : task.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                            </span>
-                          )}
-
                           {task.tokenUsage && (
                             <span 
                               className="text-[9px] font-medium text-slate-400 font-mono tracking-tight text-right cursor-help mt-0.5"
                               title={`Prompt: ${task.tokenUsage.prompt_tokens?.toLocaleString() || 0} | Completion: ${task.tokenUsage.completion_tokens?.toLocaleString() || 0}`}
                             >
                               {task.tokenUsage.total_tokens?.toLocaleString() || task.tokenUsage.total_tokens || 0} tokens
+                            </span>
+                          )}
+
+                          {task.startTime && (
+                            <span className="text-[9px] font-bold text-slate-400">
+                              {new Date(task.startTime.seconds ? task.startTime.seconds * 1000 : task.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                             </span>
                           )}
                         </div>
