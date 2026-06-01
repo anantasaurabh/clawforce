@@ -134,7 +134,7 @@ const InstructionsSection = React.memo(({ value, onChange, isExpanded, onToggleE
           Operational Instructions
           <span className="text-[8px] font-bold text-slate-300">(System Parameters)</span>
         </label>
-        <button 
+        <button
           type="button"
           onClick={onToggleExpand}
           className="p-1 px-2 hover:bg-slate-100 rounded text-slate-400 hover:text-emerald-600 transition-colors flex items-center gap-1 text-[10px] font-bold"
@@ -278,7 +278,7 @@ const AuthorizationSection = React.memo(({ authGroups, authApps, requiredAuths, 
           </div>
         </div>
       ))}
-      
+
       {otherAuths.length > 0 && (
         <div className="space-y-2">
           <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Other</div>
@@ -397,7 +397,7 @@ export default function Agents() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 flex-grow-1">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <h1 className="text-4xl font-black text-slate-900 flex items-center gap-3">
@@ -789,8 +789,8 @@ function AgentModal({ agent, categories, authApps, authGroups, onClose, onSucces
                     value={formData.category}
                     className="w-full bg-slate-100 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 font-bold text-slate-900 text-[11px] appearance-none"
                     onChange={(e) => {
-                        const val = e.target.value;
-                        setFormData(prev => ({ ...prev, category: val }));
+                      const val = e.target.value;
+                      setFormData(prev => ({ ...prev, category: val }));
                     }}
                   >
                     {categories.map(c => (
@@ -850,12 +850,12 @@ function AgentModal({ agent, categories, authApps, authGroups, onClose, onSucces
                     onChange={(e) => {
                       const newName = e.target.value;
                       setFormData(prev => {
-                          const newId = isEdit ? prev.id : (prev.id === prev.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '') ? newName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '') : prev.id);
-                          return {
-                            ...prev,
-                            name: newName,
-                            id: newId
-                          };
+                        const newId = isEdit ? prev.id : (prev.id === prev.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '') ? newName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '') : prev.id);
+                        return {
+                          ...prev,
+                          name: newName,
+                          id: newId
+                        };
                       });
                     }}
                   />
@@ -870,8 +870,8 @@ function AgentModal({ agent, categories, authApps, authGroups, onClose, onSucces
                       value={formData.id}
                       className="w-full border-b border-slate-100 py-2 focus:outline-none focus:border-emerald-600 transition-colors font-mono text-xs text-slate-500 bg-slate-50 px-2 rounded-t-lg"
                       onChange={(e) => {
-                          const val = e.target.value;
-                          setFormData(prev => ({ ...prev, id: val }));
+                        const val = e.target.value;
+                        setFormData(prev => ({ ...prev, id: val }));
                       }}
                     />
                   </div>
@@ -886,8 +886,8 @@ function AgentModal({ agent, categories, authApps, authGroups, onClose, onSucces
                   value={formData.description}
                   className="w-full border-b border-slate-100 focus:outline-none focus:border-emerald-600 transition-colors font-medium text-slate-600 text-sm resize-none"
                   onChange={(e) => {
-                      const val = e.target.value;
-                      setFormData(prev => ({ ...prev, description: val }));
+                    const val = e.target.value;
+                    setFormData(prev => ({ ...prev, description: val }));
                   }}
                 />
               </div>
@@ -899,8 +899,8 @@ function AgentModal({ agent, categories, authApps, authGroups, onClose, onSucces
                   value={formData.releaseStatus || ''}
                   className="w-full border-b border-slate-100 py-2 focus:outline-none focus:border-emerald-600 transition-colors font-medium text-slate-700 text-sm"
                   onChange={(e) => {
-                      const val = e.target.value;
-                      setFormData(prev => ({ ...prev, releaseStatus: val }));
+                    const val = e.target.value;
+                    setFormData(prev => ({ ...prev, releaseStatus: val }));
                   }}
                 />
               </div>
@@ -929,9 +929,9 @@ function AgentModal({ agent, categories, authApps, authGroups, onClose, onSucces
               />
 
               {isExpanded && (
-                <div 
-                  className="fixed inset-0 bg-slate-900/80 z-[55] animate-in fade-in duration-200" 
-                  onClick={() => setIsExpanded(false)} 
+                <div
+                  className="fixed inset-0 bg-slate-900/80 z-[55] animate-in fade-in duration-200"
+                  onClick={() => setIsExpanded(false)}
                 />
               )}
             </div>

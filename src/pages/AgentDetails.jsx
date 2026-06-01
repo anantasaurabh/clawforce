@@ -216,7 +216,7 @@ export default function AgentDetails() {
           if (selectedProvider === 'facebook' && creds.FACEBOOK_PAGE_LIST) return JSON.parse(creds.FACEBOOK_PAGE_LIST).length > 0;
           if (selectedProvider === 'instagram' && creds.INSTAGRAM_PAGE_LIST) return JSON.parse(creds.INSTAGRAM_PAGE_LIST).length > 0;
           if (selectedProvider === 'linkedin_social') return !!(creds.LINKEDIN_PAGE_URN || creds.LINKEDIN_PERSONAL_INFO);
-        } catch (e) {}
+        } catch (e) { }
         return false;
       })();
 
@@ -560,16 +560,16 @@ export default function AgentDetails() {
     });
 
   return (
-    <div className="max-w-7xl mx-auto space-y-10">
+    <div className="max-w-7xl mx-auto space-y-10 flex-grow-1">
 
 
       {/* Consolidated Profile Card */}
       <div className=" relative group">
-        {/* Background Visual */}
+        {/* Background Visual
         <div className="absolute top-0 right-0 w-1/3 h-full bg-slate-50 opacity-50 -skew-x-12 translate-x-1/2 pointer-events-none" />
         <div className="absolute top-1/2 right-20 -translate-y-1/2 text-[180px] font-black text-slate-50 pointer-events-none select-none">
           {agent.id.substring(0, 2).toUpperCase()}
-        </div>
+        </div> */}
 
         <div className="relative flex flex-col md:flex-row gap-12 items-center md:items-start text-center md:text-left">
           {/* Avatar Area */}
@@ -968,117 +968,117 @@ export default function AgentDetails() {
                     </div>
                   ) : (metrics && metrics.summary) ? (
                     <>
-                    {selectedProvider === 'facebook' ? (
-                      <FacebookPerformanceDashboard metrics={metrics} />
-                    ) : (
-                    <div className="space-y-10 animate-in fade-in duration-500">
-                      {/* Summary Cards */}
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        <div className="bg-white p-8 rounded-3xl border border-slate-100 shadow-sm space-y-4 hover:border-brand-primary/20 transition-all group">
-                          <div className="flex items-center justify-between">
-                            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center group-hover:scale-110 transition-transform">
-                              <Users size={20} />
-                            </div>
-                            <span className="text-emerald-500 text-[10px] font-black uppercase">+12.5%</span>
-                          </div>
-                          <div>
-                            <h5 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Estimated Reach</h5>
-                            <p className="text-3xl font-black text-slate-900 mt-1">{metrics.summary.reach.toLocaleString()}</p>
-                          </div>
-                        </div>
-
-                        <div className="bg-white p-8 rounded-3xl border border-slate-100 shadow-sm space-y-4 hover:border-brand-primary/20 transition-all group">
-                          <div className="flex items-center justify-between">
-                            <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center group-hover:scale-110 transition-transform">
-                              <TrendingUp size={20} />
-                            </div>
-                            <span className="text-emerald-500 text-[10px] font-black uppercase">+8.2%</span>
-                          </div>
-                          <div>
-                            <h5 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Engagement Score</h5>
-                            <p className="text-3xl font-black text-slate-900 mt-1">{metrics.summary.engagement.toLocaleString()}</p>
-                          </div>
-                        </div>
-
-                        <div className="bg-white p-8 rounded-3xl border border-slate-100 shadow-sm space-y-4 hover:border-brand-primary/20 transition-all group">
-                          <div className="flex items-center justify-between">
-                            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center group-hover:scale-110 transition-transform">
-                              <MousePointer2 size={20} />
-                            </div>
-                            <span className="text-emerald-500 text-[10px] font-black uppercase">+2.1%</span>
-                          </div>
-                          <div>
-                            <h5 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Conversion Events</h5>
-                            <p className="text-3xl font-black text-slate-900 mt-1">{metrics.summary.conversion.toLocaleString()}</p>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Main Chart */}
-                      <div className="bg-white p-10 rounded-3xl border border-slate-100 shadow-sm">
-                        <div className="flex items-center justify-between mb-12">
-                          <div>
-                            <h4 className="text-sm font-black text-slate-900 uppercase tracking-widest">Performance Over Time</h4>
-                            <p className="text-xs text-slate-400 font-medium mt-1">Daily reach and engagement tracking</p>
-                          </div>
-                          <div className="flex items-center gap-6">
-                            <div className="flex items-center gap-2">
-                              <div className="w-3 h-3 rounded-full bg-brand-primary" />
-                              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Reach</span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <div className="w-3 h-3 rounded-full bg-brand-primary/20" />
-                              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Engagement</span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="h-72 flex items-end gap-3 px-4 border-b border-slate-100 pb-2">
-                          {metrics.chartData.map((day, i) => {
-                            const maxReach = Math.max(...metrics.chartData.map(d => d.reach));
-                            const heightReach = (day.reach / maxReach) * 100;
-                            const heightEng = (day.engagement / maxReach) * 300;
-
-                            return (
-                              <div key={i} className="flex-1 group relative flex flex-col items-center justify-end h-full">
-                                {/* Tooltip */}
-                                <div className="absolute bottom-full mb-4 opacity-0 group-hover:opacity-100 transition-opacity z-10 pointer-events-none translate-y-2 group-hover:translate-y-0">
-                                  <div className="bg-slate-900 text-white p-3 rounded-xl shadow-xl text-[10px] font-black uppercase tracking-widest min-w-[140px]">
-                                    <p className="text-slate-400 mb-2 border-b border-white/10 pb-1">{day.date}</p>
-                                    <div className="flex justify-between gap-4 mb-1">
-                                      <span>Reach</span>
-                                      <span className="text-brand-primary">{day.reach.toLocaleString()}</span>
-                                    </div>
-                                    <div className="flex justify-between gap-4">
-                                      <span>Engage</span>
-                                      <span className="text-emerald-400">{day.engagement.toLocaleString()}</span>
-                                    </div>
-                                  </div>
-                                  <div className="w-2 h-2 bg-slate-900 rotate-45 mx-auto -mt-1" />
+                      {selectedProvider === 'facebook' ? (
+                        <FacebookPerformanceDashboard metrics={metrics} />
+                      ) : (
+                        <div className="space-y-10 animate-in fade-in duration-500">
+                          {/* Summary Cards */}
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div className="bg-white p-8 rounded-3xl border border-slate-100 shadow-sm space-y-4 hover:border-brand-primary/20 transition-all group">
+                              <div className="flex items-center justify-between">
+                                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                  <Users size={20} />
                                 </div>
-
-                                <div
-                                  className="w-full bg-brand-primary/10 rounded-t-md group-hover:bg-brand-primary/20 transition-all absolute bottom-0"
-                                  style={{ height: `${Math.min(heightEng, 100)}%` }}
-                                />
-                                <div
-                                  className="w-full bg-brand-primary rounded-t-md group-hover:brightness-110 transition-all relative z-0"
-                                  style={{ height: `${heightReach}%` }}
-                                />
-                                <span className="text-[8px] font-black text-slate-400 mt-3 uppercase tracking-tighter absolute -bottom-8">
-                                  {day.date.split('-').slice(1).join('/')}
-                                </span>
+                                <span className="text-emerald-500 text-[10px] font-black uppercase">+12.5%</span>
                               </div>
-                            );
-                          })}
+                              <div>
+                                <h5 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Estimated Reach</h5>
+                                <p className="text-3xl font-black text-slate-900 mt-1">{metrics.summary.reach.toLocaleString()}</p>
+                              </div>
+                            </div>
+
+                            <div className="bg-white p-8 rounded-3xl border border-slate-100 shadow-sm space-y-4 hover:border-brand-primary/20 transition-all group">
+                              <div className="flex items-center justify-between">
+                                <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                  <TrendingUp size={20} />
+                                </div>
+                                <span className="text-emerald-500 text-[10px] font-black uppercase">+8.2%</span>
+                              </div>
+                              <div>
+                                <h5 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Engagement Score</h5>
+                                <p className="text-3xl font-black text-slate-900 mt-1">{metrics.summary.engagement.toLocaleString()}</p>
+                              </div>
+                            </div>
+
+                            <div className="bg-white p-8 rounded-3xl border border-slate-100 shadow-sm space-y-4 hover:border-brand-primary/20 transition-all group">
+                              <div className="flex items-center justify-between">
+                                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                  <MousePointer2 size={20} />
+                                </div>
+                                <span className="text-emerald-500 text-[10px] font-black uppercase">+2.1%</span>
+                              </div>
+                              <div>
+                                <h5 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Conversion Events</h5>
+                                <p className="text-3xl font-black text-slate-900 mt-1">{metrics.summary.conversion.toLocaleString()}</p>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Main Chart */}
+                          <div className="bg-white p-10 rounded-3xl border border-slate-100 shadow-sm">
+                            <div className="flex items-center justify-between mb-12">
+                              <div>
+                                <h4 className="text-sm font-black text-slate-900 uppercase tracking-widest">Performance Over Time</h4>
+                                <p className="text-xs text-slate-400 font-medium mt-1">Daily reach and engagement tracking</p>
+                              </div>
+                              <div className="flex items-center gap-6">
+                                <div className="flex items-center gap-2">
+                                  <div className="w-3 h-3 rounded-full bg-brand-primary" />
+                                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Reach</span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <div className="w-3 h-3 rounded-full bg-brand-primary/20" />
+                                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Engagement</span>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="h-72 flex items-end gap-3 px-4 border-b border-slate-100 pb-2">
+                              {metrics.chartData.map((day, i) => {
+                                const maxReach = Math.max(...metrics.chartData.map(d => d.reach));
+                                const heightReach = (day.reach / maxReach) * 100;
+                                const heightEng = (day.engagement / maxReach) * 300;
+
+                                return (
+                                  <div key={i} className="flex-1 group relative flex flex-col items-center justify-end h-full">
+                                    {/* Tooltip */}
+                                    <div className="absolute bottom-full mb-4 opacity-0 group-hover:opacity-100 transition-opacity z-10 pointer-events-none translate-y-2 group-hover:translate-y-0">
+                                      <div className="bg-slate-900 text-white p-3 rounded-xl shadow-xl text-[10px] font-black uppercase tracking-widest min-w-[140px]">
+                                        <p className="text-slate-400 mb-2 border-b border-white/10 pb-1">{day.date}</p>
+                                        <div className="flex justify-between gap-4 mb-1">
+                                          <span>Reach</span>
+                                          <span className="text-brand-primary">{day.reach.toLocaleString()}</span>
+                                        </div>
+                                        <div className="flex justify-between gap-4">
+                                          <span>Engage</span>
+                                          <span className="text-emerald-400">{day.engagement.toLocaleString()}</span>
+                                        </div>
+                                      </div>
+                                      <div className="w-2 h-2 bg-slate-900 rotate-45 mx-auto -mt-1" />
+                                    </div>
+
+                                    <div
+                                      className="w-full bg-brand-primary/10 rounded-t-md group-hover:bg-brand-primary/20 transition-all absolute bottom-0"
+                                      style={{ height: `${Math.min(heightEng, 100)}%` }}
+                                    />
+                                    <div
+                                      className="w-full bg-brand-primary rounded-t-md group-hover:brightness-110 transition-all relative z-0"
+                                      style={{ height: `${heightReach}%` }}
+                                    />
+                                    <span className="text-[8px] font-black text-slate-400 mt-3 uppercase tracking-tighter absolute -bottom-8">
+                                      {day.date.split('-').slice(1).join('/')}
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                            <div className="pt-14 flex justify-between text-[10px] font-black text-slate-300 uppercase tracking-[0.2em] italic">
+                              <span>Historical Baseline</span>
+                              <span>Projected Growth</span>
+                            </div>
+                          </div>
                         </div>
-                        <div className="pt-14 flex justify-between text-[10px] font-black text-slate-300 uppercase tracking-[0.2em] italic">
-                          <span>Historical Baseline</span>
-                          <span>Projected Growth</span>
-                        </div>
-                      </div>
-                    </div>
-                    )}
+                      )}
                     </>
                   ) : (
                     <div className="py-20 text-center">

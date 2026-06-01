@@ -354,7 +354,7 @@ export default function Taskboard() {
   ];
 
   return (
-    <div className="p-10 space-y-2 max-w-[1600px] mx-auto">
+    <div className="space-y-2 max-w-[1600px] mx-auto flex-grow-1">
       {/* Header */}
       <header className="flex items-end justify-between">
         <div className="space-y-1">
@@ -598,7 +598,7 @@ export default function Taskboard() {
               </h3>
               <p className="text-[10px] text-slate-500 font-medium">Across all completed tasks to date.</p>
             </div>
-            
+
             <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-2 relative overflow-hidden group hover:shadow-md transition-all">
               <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:scale-110 transition-transform">
                 <Activity size={80} className="text-slate-900" />
@@ -644,7 +644,7 @@ export default function Taskboard() {
                 <h3 className="text-lg font-black text-slate-900 uppercase tracking-tight">Token Consumption Trend</h3>
                 <p className="text-xs text-slate-400 font-medium">Interactive operational resource tracking timeline.</p>
               </div>
-              
+
               {/* Period Selector Toggle */}
               <div className="flex bg-slate-100 p-1 rounded-xl">
                 <button
@@ -664,7 +664,7 @@ export default function Taskboard() {
 
             {/* Custom Interactive SVG Chart Component */}
             <div className="relative border border-slate-100/50 rounded-xl p-4 bg-slate-50/20">
-              <TokenUsageChart 
+              <TokenUsageChart
                 data={(() => {
                   if (chartPeriod === 'daily') {
                     return dailyMetrics;
@@ -688,7 +688,7 @@ export default function Taskboard() {
                     });
                     return Object.values(monthlyMap).sort((a, b) => a.dateStr.localeCompare(b.dateStr));
                   }
-                })()} 
+                })()}
               />
             </div>
 
@@ -766,7 +766,7 @@ function TokenUsageChart({ data = [] }) {
     // Total tokens line & area
     totalLinePath = `M ${getX(0)} ${getY(data[0].totalTokens)}`;
     totalAreaPath = `M ${getX(0)} ${getY(0)} L ${getX(0)} ${getY(data[0].totalTokens)}`;
-    
+
     for (let i = 1; i < data.length; i++) {
       totalLinePath += ` L ${getX(i)} ${getY(data[i].totalTokens)}`;
       totalAreaPath += ` L ${getX(i)} ${getY(data[i].totalTokens)}`;
@@ -776,7 +776,7 @@ function TokenUsageChart({ data = [] }) {
     // Completion tokens line & area
     compLinePath = `M ${getX(0)} ${getY(data[0].completionTokens)}`;
     compAreaPath = `M ${getX(0)} ${getY(0)} L ${getX(0)} ${getY(data[0].completionTokens)}`;
-    
+
     for (let i = 1; i < data.length; i++) {
       compLinePath += ` L ${getX(i)} ${getY(data[i].completionTokens)}`;
       compAreaPath += ` L ${getX(i)} ${getY(data[i].completionTokens)}`;
@@ -811,11 +811,11 @@ function TokenUsageChart({ data = [] }) {
     }
 
     setHoveredIndex(closestIndex);
-    
+
     // Position the tooltip based on DOM coordinates
     const tooltipWidth = 200;
     const tooltipHeight = 150;
-    
+
     let tooltipX = e.clientX - rect.left + 15;
     let tooltipY = e.clientY - rect.top - 80;
 
@@ -867,14 +867,14 @@ function TokenUsageChart({ data = [] }) {
   const activePoint = hoveredIndex !== null ? data[hoveredIndex] : null;
 
   return (
-    <div 
-      className="relative w-full overflow-hidden select-none animate-in fade-in duration-300" 
+    <div
+      className="relative w-full overflow-hidden select-none animate-in fade-in duration-300"
       ref={containerRef}
       onMouseMove={handlePointerMove}
       onMouseLeave={handlePointerLeave}
     >
-      <svg 
-        viewBox={`0 0 ${width} ${height}`} 
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
         className="w-full h-auto overflow-visible"
       >
         <defs>
@@ -892,19 +892,19 @@ function TokenUsageChart({ data = [] }) {
         {/* Horizontal grid lines and Y axis labels */}
         {gridLines.map((line, idx) => (
           <g key={idx} className="opacity-40">
-            <line 
-              x1={padding.left} 
-              y1={line.y} 
-              x2={width - padding.right} 
-              y2={line.y} 
-              stroke="#e2e8f0" 
+            <line
+              x1={padding.left}
+              y1={line.y}
+              x2={width - padding.right}
+              y2={line.y}
+              stroke="#e2e8f0"
               strokeWidth="1"
               strokeDasharray={idx === 0 ? "none" : "4 4"}
             />
-            <text 
-              x={padding.left - 12} 
-              y={line.y + 4} 
-              textAnchor="end" 
+            <text
+              x={padding.left - 12}
+              y={line.y + 4}
+              textAnchor="end"
               className="text-[10px] font-black fill-slate-400 tracking-tight"
             >
               {line.label}
@@ -923,21 +923,21 @@ function TokenUsageChart({ data = [] }) {
         {/* Lines */}
         {data.length > 1 && (
           <>
-            <path 
-              d={totalLinePath} 
-              fill="none" 
-              stroke="#0f172a" 
-              strokeWidth="2.5" 
-              strokeLinecap="round" 
-              strokeLinejoin="round" 
+            <path
+              d={totalLinePath}
+              fill="none"
+              stroke="#0f172a"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             />
-            <path 
-              d={compLinePath} 
-              fill="none" 
-              stroke="#10b981" 
-              strokeWidth="2" 
-              strokeLinecap="round" 
-              strokeLinejoin="round" 
+            <path
+              d={compLinePath}
+              fill="none"
+              stroke="#10b981"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             />
           </>
         )}
@@ -947,9 +947,9 @@ function TokenUsageChart({ data = [] }) {
           // Show at most 8 labels to prevent crowding
           const step = Math.max(1, Math.floor(data.length / 8));
           if (idx % step !== 0 && idx !== data.length - 1) return null;
-          
+
           return (
-            <text 
+            <text
               key={idx}
               x={getX(idx)}
               y={height - padding.bottom + 22}
@@ -964,36 +964,36 @@ function TokenUsageChart({ data = [] }) {
         {/* Interactive Crosshair & Highlight circles */}
         {activePoint && (
           <g>
-            <line 
-              x1={getX(hoveredIndex)} 
-              y1={padding.top} 
-              x2={getX(hoveredIndex)} 
-              y2={height - padding.bottom} 
-              stroke="#0f172a" 
-              strokeWidth="1" 
-              strokeDasharray="4 4" 
+            <line
+              x1={getX(hoveredIndex)}
+              y1={padding.top}
+              x2={getX(hoveredIndex)}
+              y2={height - padding.bottom}
+              stroke="#0f172a"
+              strokeWidth="1"
+              strokeDasharray="4 4"
               className="opacity-40 animate-fade-in"
             />
-            
+
             {/* Total tokens point */}
-            <circle 
-              cx={getX(hoveredIndex)} 
-              cy={getY(activePoint.totalTokens)} 
-              r="6" 
-              fill="#0f172a" 
-              stroke="#ffffff" 
-              strokeWidth="2" 
+            <circle
+              cx={getX(hoveredIndex)}
+              cy={getY(activePoint.totalTokens)}
+              r="6"
+              fill="#0f172a"
+              stroke="#ffffff"
+              strokeWidth="2"
               className="shadow-sm"
             />
-            
+
             {/* Completion tokens point */}
-            <circle 
-              cx={getX(hoveredIndex)} 
-              cy={getY(activePoint.completionTokens)} 
-              r="5" 
-              fill="#10b981" 
-              stroke="#ffffff" 
-              strokeWidth="1.5" 
+            <circle
+              cx={getX(hoveredIndex)}
+              cy={getY(activePoint.completionTokens)}
+              r="5"
+              fill="#10b981"
+              stroke="#ffffff"
+              strokeWidth="1.5"
               className="shadow-sm"
             />
           </g>
@@ -1002,10 +1002,10 @@ function TokenUsageChart({ data = [] }) {
 
       {/* Floating glassmorphic tooltip */}
       {activePoint && (
-        <div 
+        <div
           className="absolute z-50 pointer-events-none bg-white/95 backdrop-blur-md border border-slate-200/80 rounded-xl shadow-xl p-4 flex flex-col gap-2 min-w-[190px] animate-in fade-in zoom-in-95 duration-150"
-          style={{ 
-            left: `${tooltipPos.x}px`, 
+          style={{
+            left: `${tooltipPos.x}px`,
             top: `${tooltipPos.y}px`,
             transition: 'left 0.08s ease-out, top 0.08s ease-out'
           }}
@@ -1025,7 +1025,7 @@ function TokenUsageChart({ data = [] }) {
               <span className="text-[10px] font-bold text-slate-500">Total Tokens</span>
               <span className="text-xs font-black text-slate-900">{(activePoint.totalTokens || 0).toLocaleString()}</span>
             </div>
-            
+
             <div className="flex items-center justify-between text-[10px] font-medium text-slate-400">
               <span className="flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
