@@ -369,7 +369,8 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
             <span className={`px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider ${getStatusColor(mission.status)}`}>
               {mission.status === 'Planning' ? 'Planning (Plan Mode)' :
                 mission.status === 'Assigning' ? 'Assigning (Task Mode)' :
-                  mission.status}
+                  mission.status === 'Scheduled' ? 'Post Scheduled' :
+                    mission.status}
             </span>
             {mission.status === 'Scheduled' && (() => {
               const cd = getScheduledCountdown();
@@ -684,7 +685,7 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
                                       <div className="inline-flex items-center gap-2">
                                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-[10px] font-black text-sky-700 uppercase tracking-widest shadow-sm">
                                           <Clock size={11} className="text-sky-500" />
-                                          Scheduled
+                                          Post Scheduled
                                         </span>
                                         <a
                                           href={reviewUrl}

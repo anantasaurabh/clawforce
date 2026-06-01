@@ -96,18 +96,18 @@ export default function MediaLibrary() {
     const previewUrl = searchParams.get('previewUrl');
     if (previewUrl) {
       console.log('[MediaLibrary] previewUrl query parameter detected:', previewUrl);
-      
+
       // Determine folder from url to align gallery view
       if (previewUrl.includes('/ai-generated/')) {
         setCurrentFolder('ai-generated');
       } else if (previewUrl.includes('/ref-images/')) {
         setCurrentFolder('ref-images');
       }
-      
+
       // Create a virtual or actual preview file
       const filename = decodeURIComponent(previewUrl.split('/').pop() || 'asset.png');
       const isVideo = previewUrl.toLowerCase().match(/\.(mp4|webm|ogg|mov)$/) !== null;
-      
+
       setPreviewFile({
         name: filename,
         url: previewUrl,
@@ -115,7 +115,7 @@ export default function MediaLibrary() {
         size: 0,
         type: isVideo ? 'video' : 'image'
       });
-      
+
       // Clear the query parameter from the URL bar cleanly without reloading
       const newUrl = window.location.pathname;
       window.history.replaceState({}, '', newUrl);
@@ -354,7 +354,7 @@ export default function MediaLibrary() {
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 flex-grow-1">
       <header className="flex flex-col md:flex-row md:items-start justify-between gap-4 pb-4 border-b border-slate-200">
         <div className="space-y-1.5">
           <h1 className="text-4xl md:text-5xl font-black text-slate-900 flex items-center gap-3">
