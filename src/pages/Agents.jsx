@@ -416,8 +416,8 @@ export default function Agents() {
         )}
       </div>
 
-      <div className="flex flex-col lg:flex-row items-center justify-between gap-6 mt-10">
-        <div className="flex bg-white p-1 rounded-2xl border border-slate-100 shadow-sm w-full lg:w-auto overflow-x-auto">
+      <div className="flex flex-col lg:flex-row items-center justify-between gap-6 mt-10 w-full min-w-0">
+        <div className="flex bg-white p-1 rounded-2xl border border-slate-100 shadow-sm w-full lg:w-auto overflow-x-auto min-w-0 no-scrollbar">
           <button
             onClick={() => setActiveCategory('All')}
             className={cn(
