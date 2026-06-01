@@ -664,10 +664,11 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
                                   if (taskPost.status === 'completed') {
                                     return (
                                       <div className="inline-flex items-center gap-2">
-                                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[10px] font-black text-emerald-700 uppercase tracking-widest shadow-sm">
-                                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                        <div className="flex items-center gap-1.5 text-[10px] font-black text-emerald-600 uppercase tracking-widest">
+                                          <CheckCircle2 size={12} className="text-emerald-500" />
                                           Published
-                                        </span>
+                                        </div>
+                                        <span className="text-slate-300 text-xs font-bold">•</span>
                                         <a
                                           href={taskPost.livePostUrl || "#"}
                                           target="_blank"
@@ -683,10 +684,11 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
                                     const reviewUrl = `/review/${taskPost.agentId}?postId=${taskPost.id}`;
                                     return (
                                       <div className="inline-flex items-center gap-2">
-                                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-[10px] font-black text-sky-700 uppercase tracking-widest shadow-sm">
-                                          <Clock size={11} className="text-sky-500" />
+                                        <div className="flex items-center gap-1.5 text-[10px] font-black text-emerald-600 uppercase tracking-widest">
+                                          <CheckCircle2 size={12} className="text-emerald-500" />
                                           Post Scheduled
-                                        </span>
+                                        </div>
+                                        <span className="text-slate-300 text-xs font-bold">•</span>
                                         <a
                                           href={reviewUrl}
                                           target="_review"
@@ -700,20 +702,21 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
                                   }
                                 } else {
                                   return (
-                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-[10px] font-black text-rose-700 uppercase tracking-widest shadow-sm">
-                                      <AlertCircle size={11} className="text-rose-500" />
+                                    <div className="flex items-center gap-1.5 text-[10px] font-black text-rose-600 uppercase tracking-widest">
+                                      <AlertCircle size={12} className="text-rose-500" />
                                       Post Deleted
-                                    </span>
+                                    </div>
                                   );
                                 }
                               } else if (assetBadge) {
                                 const AssetIcon = assetBadge.icon;
                                 return (
                                   <div className="inline-flex items-center gap-2">
-                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-[10px] font-black text-amber-700 uppercase tracking-widest shadow-sm">
-                                      <AssetIcon size={11} className="text-amber-500" />
+                                    <div className="flex items-center gap-1.5 text-[10px] font-black text-amber-600 uppercase tracking-widest">
+                                      <AssetIcon size={12} className="text-amber-500" />
                                       {assetBadge.label}
-                                    </span>
+                                    </div>
+                                    <span className="text-slate-300 text-xs font-bold">•</span>
                                     <a
                                       href={assetBadge.linkUrl}
                                       target="_media"
