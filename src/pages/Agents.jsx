@@ -417,7 +417,7 @@ export default function Agents() {
       </div>
 
       <div className="flex flex-col lg:flex-row items-center justify-between gap-6 mt-10 w-full min-w-0">
-        <div className="flex bg-white p-1 rounded-2xl border border-slate-100 shadow-sm w-full lg:w-auto overflow-x-auto min-w-0 no-scrollbar">
+        <div className="flex bg-white p-1 rounded-2xl border border-slate-100 shadow-sm w-full lg:flex-1 lg:max-w-4xl min-w-0 overflow-x-auto no-scrollbar">
           <button
             onClick={() => setActiveCategory('All')}
             className={cn(
@@ -445,7 +445,7 @@ export default function Agents() {
           ))}
         </div>
 
-        <div className="relative w-full lg:max-w-md group">
+        <div className="relative w-full lg:max-w-md lg:shrink-0 group">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-emerald-600 transition-colors" size={20} />
           <input
             type="text"
