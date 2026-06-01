@@ -417,11 +417,11 @@ export default function Agents() {
       </div>
 
       <div className="flex flex-col lg:flex-row items-center justify-between gap-6 mt-10 w-full min-w-0">
-        <div className="flex bg-white p-1 rounded-2xl border border-slate-100 shadow-sm w-full lg:flex-1 lg:max-w-4xl min-w-0 overflow-x-auto no-scrollbar">
+        <div className="flex bg-white p-1 rounded-[1.5rem] border border-slate-100 shadow-sm w-full lg:flex-1 lg:max-w-4xl min-w-0 overflow-x-auto no-scrollbar">
           <button
             onClick={() => setActiveCategory('All')}
             className={cn(
-              "px-6 py-2 rounded-xl text-sm font-bold transition-all whitespace-nowrap",
+              "px-6 py-3 rounded-xl text-sm font-bold transition-all whitespace-nowrap",
               activeCategory === 'All'
                 ? "bg-slate-50 text-emerald-800 shadow-inner"
                 : "text-slate-400 hover:text-slate-600"
@@ -434,7 +434,7 @@ export default function Agents() {
               key={cat.id}
               onClick={() => setActiveCategory(cat.id)}
               className={cn(
-                "px-6 py-2 rounded-xl text-sm font-bold transition-all whitespace-nowrap",
+                "px-6 py-3 rounded-xl text-sm font-bold transition-all whitespace-nowrap",
                 activeCategory === cat.id
                   ? "bg-slate-50 text-emerald-800 shadow-inner"
                   : "text-slate-400 hover:text-slate-600"
