@@ -712,8 +712,8 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
                                 const AssetIcon = assetBadge.icon;
                                 return (
                                   <div className="inline-flex items-center gap-2">
-                                    <div className="flex items-center gap-1.5 text-[10px] font-black text-amber-600 uppercase tracking-widest">
-                                      <AssetIcon size={12} className="text-amber-500" />
+                                    <div className="flex items-center gap-1.5 text-[10px] font-black text-emerald-600 uppercase tracking-widest">
+                                      <AssetIcon size={12} className="text-emerald-500" />
                                       {assetBadge.label}
                                     </div>
                                     <span className="text-slate-300 text-xs font-bold">•</span>
