@@ -709,11 +709,10 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
                                   );
                                 }
                               } else if (assetBadge) {
-                                const AssetIcon = assetBadge.icon;
                                 return (
                                   <div className="inline-flex items-center gap-2">
                                     <div className="flex items-center gap-1.5 text-[10px] font-black text-emerald-600 uppercase tracking-widest">
-                                      <AssetIcon size={12} className="text-emerald-500" />
+                                      <CheckCircle2 size={12} className="text-emerald-500" />
                                       {assetBadge.label}
                                     </div>
                                     <span className="text-slate-300 text-xs font-bold">•</span>
