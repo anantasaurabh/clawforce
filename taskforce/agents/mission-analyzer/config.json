@@ -1,0 +1,8 @@
+{
+  "name": "Mission Analyzer",
+  "temperature": 0.2,
+  "skills": [
+    "get-mission-analytics",
+    "save-mission-analytics"
+  ]
+}

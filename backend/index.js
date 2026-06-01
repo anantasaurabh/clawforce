@@ -10,6 +10,7 @@ import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { COLLECTIONS, getUserConfigPath, getUserAuthsPath } from './constants.js';
 import { PROVIDERS, PERFORMANCE } from './providers/index.js';
+import { aggregateMissionAnalytics } from './mission_analytics.js';
 import multer from 'multer';
 import { Client as SSHClient } from 'ssh2';
 
@@ -1417,6 +1418,103 @@ app.post('/api/missions/post-tasks', validateReviewToken, async (req, res) => {
     res.json({ success: true, count: createdIds.length, ids: createdIds });
   } catch (err) {
     console.error('[PostTasks] Failure:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ═══════════════════════════════════════════════════════════════════════
+// Mission Analytics API
+// ═══════════════════════════════════════════════════════════════════════
+
+/**
+ * GET /api/missions/:missionId/analytics
+ * Aggregates performance metrics for a mission's published posts.
+ * Query: userId (required) — the mission owner's UID
+ */
+app.get('/api/missions/:missionId/analytics', async (req, res) => {
+  const { missionId } = req.params;
+  const { userId } = req.query;
+
+  if (!missionId || !userId) {
+    return res.status(400).json({ error: 'Missing missionId or userId' });
+  }
+
+  try {
+    // Verify mission exists and belongs to this user
+    const missionRef = db.collection('artifacts/clwhq-001/public/data/missions').doc(missionId);
+    const missionSnap = await missionRef.get();
+
+    if (!missionSnap.exists) {
+      return res.status(404).json({ error: 'Mission not found' });
+    }
+
+    const missionData = missionSnap.data();
+    if (missionData.ownerId !== userId) {
+      return res.status(403).json({ error: 'Unauthorized: mission does not belong to this user' });
+    }
+
+    const analytics = await aggregateMissionAnalytics(missionId, userId, db, PERFORMANCE);
+    res.json(analytics);
+  } catch (err) {
+    console.error('[MissionAnalytics] Error:', err.message);
+    res.status(500).json({ error: 'Failed to aggregate mission analytics' });
+  }
+});
+
+/**
+ * POST /api/missions/save-analytics-by-task
+ * Saves AI-generated analytics report and cached metrics to the mission document.
+ * Used by the mission-analyzer Taskforce agent via skill.
+ */
+app.post('/api/missions/save-analytics-by-task', async (req, res) => {
+  const { taskId, collectionName, missionId, report, metrics, status } = req.body;
+
+  if (!taskId || !missionId) {
+    return res.status(400).json({ error: 'Missing taskId or missionId' });
+  }
+
+  try {
+    const ownerId = await verifyTaskAndGetOwner(taskId, collectionName);
+
+    // Verify mission ownership
+    const missionRef = db.collection('artifacts/clwhq-001/public/data/missions').doc(missionId);
+    const missionSnap = await missionRef.get();
+
+    if (!missionSnap.exists) {
+      return res.status(404).json({ error: 'Mission not found' });
+    }
+
+    const missionData = missionSnap.data();
+    if (missionData.ownerId !== ownerId) {
+      return res.status(403).json({ error: 'Unauthorized: task owner does not match mission owner' });
+    }
+
+    const updateData = {
+      lastAnalyzedAt: admin.firestore.FieldValue.serverTimestamp(),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    };
+
+    // Validate and cap report size to prevent abuse (max 50KB)
+    if (report && typeof report === 'string') {
+      updateData.analytics_report = report.substring(0, 50000);
+    }
+
+    if (metrics && typeof metrics === 'object') {
+      updateData.analytics_metrics = metrics;
+    }
+
+    // Optionally update mission status (only allow valid transitions)
+    const validStatuses = ['Scheduled', 'Completed', 'In-Progress'];
+    if (status && typeof status === 'string' && validStatuses.includes(status)) {
+      updateData.status = status;
+    }
+
+    await missionRef.update(updateData);
+
+    console.log(`[SaveAnalytics] Success: Analytics saved for mission ${missionId} by owner ${ownerId} via task ${taskId}`);
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[SaveAnalytics] Failure:', err.message);
     res.status(500).json({ error: err.message });
   }
 });

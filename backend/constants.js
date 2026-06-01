@@ -6,6 +6,8 @@ export const COLLECTIONS = {
   PACKAGES: `artifacts/${APP_ID}/public/data/packages`,
   CATEGORIES: `artifacts/${APP_ID}/public/data/categories`,
   TASKS: `artifacts/${APP_ID}/public/data/tasks`,
+  MISSIONS: `artifacts/${APP_ID}/public/data/missions`,
+  PENDING_POSTS: `artifacts/${APP_ID}/public/data/pending_posts`,
 };
 
 export const getUserConfigPath = (userId) => `artifacts/${APP_ID}/userConfigs/${userId}/agentSettings`;

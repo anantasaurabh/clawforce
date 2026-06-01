@@ -70,6 +70,9 @@ High-level groupings of multiple tasks.
     * `tasksSpawned`: (boolean).
     * `tab_slug`, `tab_id`: References to the Command Center module.
     * `approvePlanBeforeLaunch`: (boolean).
+    * `analytics_report`: (string) Optional. AI-generated markdown analytics report.
+    * `analytics_metrics`: (map) Optional. Cached aggregated metrics (reach, engagement, CTR, post count, platforms).
+    * `lastAnalyzedAt`: (timestamp) Optional. When the analytics report was last generated.
 * **Sub-collections:** `comments`, `logs` (same schema as tasks).
 
 ### **1.8 `globalVars` Collection**

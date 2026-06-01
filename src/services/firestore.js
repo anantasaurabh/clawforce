@@ -16,6 +16,8 @@ import {
 import { db } from '../firebase';
 import { COLLECTIONS, getUserConfigPath, getUserAuthsPath } from '../constants/dbPaths';
 
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'https://dev-backend-clawforce.altovation.in';
+
 /**
  * User Services
  */
@@ -564,6 +566,26 @@ export const missionService = {
       const comments = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
       callback(comments);
     });
+  },
+
+  async fetchMissionAnalytics(missionId, userId) {
+    const url = `${BACKEND_URL}/api/missions/${missionId}/analytics?userId=${userId}`;
+    const response = await fetch(url);
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to fetch mission analytics');
+    }
+    return response.json();
+  },
+
+  async triggerMissionAnalysis(userId, missionId) {
+    return taskService.createSilentOperation(
+      userId,
+      'mission-analyzer',
+      'Mission Performance Analytics & AI Report',
+      'Aggregating live published posts and generating insight analysis report.',
+      { parent_mission_id: missionId }
+    );
   }
 };
 

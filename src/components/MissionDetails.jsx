@@ -7,6 +7,7 @@ import { COLLECTIONS } from '../constants/dbPaths';
 import { missionService, taskService } from '../services/firestore';
 import { useAuth } from '../contexts/AuthContext';
 import TaskDetailsModal from './TaskDetailsModal';
+import MissionAnalytics from './MissionAnalytics';
 
 function cn(...inputs) {
   return inputs.filter(Boolean).join(' ');
@@ -557,12 +558,7 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
         )}
 
         {activeTab === 'analytics' && (
-          <div className="flex flex-col items-center justify-center h-full text-slate-400 space-y-4">
-            <div className="w-16 h-16 rounded-2xl bg-white border border-slate-200 flex items-center justify-center shadow-sm">
-              <Activity size={24} className="text-slate-300" />
-            </div>
-            <p className="text-sm font-medium">Analytics aggregation will appear here once tasks are active.</p>
-          </div>
+          <MissionAnalytics mission={mission} tasks={tasks} posts={missionPosts} />
         )}
 
         {activeTab === 'tasks' && (
