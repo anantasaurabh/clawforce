@@ -7,7 +7,7 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import {
   ImageIcon, Upload, Trash2, Search, RefreshCw, Sparkles, X,
   Grid, List, FolderOpen, HardDrive, Film, Check, AlertCircle,
-  Download, Copy, ChevronLeft, Eye, Wand2, Ratio, Plus
+  Download, Copy, ChevronLeft, Eye, Wand2, Ratio, Plus, Bot
 } from 'lucide-react';
 
 // Format bytes to human-readable
@@ -424,11 +424,13 @@ export default function MediaLibrary() {
                 <div className="flex flex-col items-center max-w-sm w-full">
                   <div className="w-44 h-56">
                     {imageCreatorAgent?.imageUrl ? (
-                      <img src={imageCreatorAgent.imageUrl} alt="Pictor" className="w-full h-full object-cover" />
+                      <img src={imageCreatorAgent.imageUrl} alt="Pictor" className="w-full h-full object-cover rounded-2xl" />
                     ) : imageCreatorAgent?.avatar ? (
-                      <img src={imageCreatorAgent.avatar} alt="Pictor" className="w-full h-full object-cover" />
+                      <img src={imageCreatorAgent.avatar} alt="Pictor" className="w-full h-full object-cover rounded-2xl" />
                     ) : (
-                      <img src="https://api.dicebear.com/7.x/bottts/svg?seed=image-creator" alt="Pictor" className="w-full h-full object-cover" />
+                      <div className="w-full h-full flex flex-col items-center justify-center bg-slate-100 text-slate-300 rounded-2xl border-2 border-dashed border-slate-200 shadow-inner">
+                        <Bot size={64} />
+                      </div>
                     )}
                   </div>
 
