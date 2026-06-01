@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { X, Send, Loader2, Calendar, Image as ImageIcon, Type } from 'lucide-react';
+import { X, Send, Loader2, Calendar, Image as ImageIcon, Type, FolderOpen } from 'lucide-react';
+import MediaPickerModal from './MediaPickerModal';
 
 const toLocalISOString = (dateOrStr) => {
   if (!dateOrStr) return '';
@@ -21,6 +22,7 @@ export default function EditPostModal({ isOpen, onClose, onSave, post }) {
   const [mediaUrl, setMediaUrl] = useState('');
   const [scheduledAt, setScheduledAt] = useState('');
   const [loading, setLoading] = useState(false);
+  const [isMediaPickerOpen, setIsMediaPickerOpen] = useState(false);
 
   useEffect(() => {
     if (post) {
@@ -76,16 +78,37 @@ export default function EditPostModal({ isOpen, onClose, onSave, post }) {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-3">
-                <label className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">
-                  <ImageIcon size={14} /> Media URL
-                </label>
-                <input 
-                  type="url"
-                  value={mediaUrl}
-                  onChange={(e) => setMediaUrl(e.target.value)}
-                  className="w-full px-6 py-4 rounded-2xl bg-slate-50 border border-slate-100 focus:ring-4 focus:ring-brand-primary/10 focus:border-brand-primary focus:bg-white focus:outline-none text-xs font-bold transition-all"
-                  placeholder="https://..."
-                />
+                <div className="flex justify-between items-center ml-1">
+                  <label className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                    <ImageIcon size={14} /> Media URL
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setIsMediaPickerOpen(true)}
+                    className="text-[10px] font-black text-brand-primary hover:text-emerald-700 uppercase tracking-widest transition-colors flex items-center gap-1 cursor-pointer"
+                  >
+                    <FolderOpen size={12} /> Select from Library
+                  </button>
+                </div>
+                <div className="relative">
+                  <input 
+                    type="url"
+                    value={mediaUrl}
+                    onChange={(e) => setMediaUrl(e.target.value)}
+                    className="w-full pl-6 pr-14 py-4 rounded-2xl bg-slate-50 border border-slate-100 focus:ring-4 focus:ring-brand-primary/10 focus:border-brand-primary focus:bg-white focus:outline-none text-xs font-bold transition-all text-ellipsis overflow-hidden"
+                    placeholder="https://..."
+                  />
+                  {mediaUrl && (
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg overflow-hidden border border-slate-200/60 bg-white flex items-center justify-center pointer-events-none">
+                      <img 
+                        src={mediaUrl} 
+                        alt="Preview" 
+                        className="w-full h-full object-cover" 
+                        onError={(e) => { e.target.style.display = 'none'; }}
+                      />
+                    </div>
+                  )}
+                </div>
               </div>
               <div className="space-y-3">
                 <label className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">
@@ -113,6 +136,12 @@ export default function EditPostModal({ isOpen, onClose, onSave, post }) {
           </form>
         </div>
       </div>
+
+      <MediaPickerModal 
+        isOpen={isMediaPickerOpen}
+        onClose={() => setIsMediaPickerOpen(false)}
+        onSelect={(url) => setMediaUrl(url)}
+      />
     </div>
   );
 }
