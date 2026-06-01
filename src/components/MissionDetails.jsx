@@ -186,8 +186,8 @@ export default function MissionDetails({ mission, onClose, onUpdate }) {
         label,
         icon,
         linkText: mediaUrl ? 'View Asset ↗' : 'Media Library ↗',
-        linkUrl: mediaUrl || '/media',
-        isExternal: mediaUrl !== null
+        linkUrl: mediaUrl ? `/media?previewUrl=${encodeURIComponent(mediaUrl)}` : '/media',
+        isExternal: false
       };
     }
     

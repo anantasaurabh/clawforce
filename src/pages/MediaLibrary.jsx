@@ -90,6 +90,38 @@ export default function MediaLibrary() {
     });
   }, [currentUser?.uid]);
 
+  // Parse previewUrl from query params and set previewFile
+  useEffect(() => {
+    const searchParams = new URLSearchParams(window.location.search);
+    const previewUrl = searchParams.get('previewUrl');
+    if (previewUrl) {
+      console.log('[MediaLibrary] previewUrl query parameter detected:', previewUrl);
+      
+      // Determine folder from url to align gallery view
+      if (previewUrl.includes('/ai-generated/')) {
+        setCurrentFolder('ai-generated');
+      } else if (previewUrl.includes('/ref-images/')) {
+        setCurrentFolder('ref-images');
+      }
+      
+      // Create a virtual or actual preview file
+      const filename = decodeURIComponent(previewUrl.split('/').pop() || 'asset.png');
+      const isVideo = previewUrl.toLowerCase().match(/\.(mp4|webm|ogg|mov)$/) !== null;
+      
+      setPreviewFile({
+        name: filename,
+        url: previewUrl,
+        path: previewUrl.split('/cdn-clawforce/').pop() || `ai-generated/${filename}`, // fallback path
+        size: 0,
+        type: isVideo ? 'video' : 'image'
+      });
+      
+      // Clear the query parameter from the URL bar cleanly without reloading
+      const newUrl = window.location.pathname;
+      window.history.replaceState({}, '', newUrl);
+    }
+  }, []);
+
   // Fetch image-creator agent metadata on mount
   useEffect(() => {
     async function loadAgent() {
