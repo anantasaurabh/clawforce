@@ -22,6 +22,7 @@ This path contains shared data managed by the SuperAdmin and operational data fo
 * **Document ID:** Unique Agent Slug (e.g., `market-researcher`)
 * **Fields:**
     * `name`, `description`, `category`, `tier`, `icon`.
+    * `status`: (string) Optional. `published` or `unpublished`. Defaults to `published`.
     * `configFields`: (array) Custom configuration schema `{ label, slug, type, hint }`.
     * `releaseStatus`: (string) Optional. Custom coming soon or release status label (e.g., "Coming Soon", "Releasing this Friday").
 

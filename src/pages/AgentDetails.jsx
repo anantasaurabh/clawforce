@@ -86,7 +86,7 @@ function renderContentWithLinks(content) {
 export default function AgentDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { currentUser, userProfile } = useAuth();
+  const { currentUser, userProfile, isAdmin } = useAuth();
 
   const [agent, setAgent] = useState(null);
   const [categories, setCategories] = useState([]);
@@ -294,7 +294,7 @@ export default function AgentDetails() {
         window.history.replaceState({}, document.title, window.location.pathname);
       }
 
-      if (!agentSnap.exists()) {
+      if (!agentSnap.exists() || (!isAdmin && agentSnap.data().status === 'unpublished')) {
         navigate('/taskforce');
         return;
       }

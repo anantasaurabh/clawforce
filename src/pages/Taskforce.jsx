@@ -33,7 +33,7 @@ export default function Taskforce() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
   const navigate = useNavigate();
-  const { currentUser, userProfile } = useAuth();
+  const { currentUser, userProfile, isAdmin } = useAuth();
 
   useEffect(() => {
     fetchData();
@@ -105,6 +105,8 @@ export default function Taskforce() {
   };
 
   const filteredAgents = agents.filter(agent => {
+    if (!isAdmin && agent.status === 'unpublished') return false;
+
     const matchesCategory = activeCategory === 'All' || agent.category === activeCategory;
     const matchesSearch =
       agent.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||

@@ -22,7 +22,9 @@ import {
   Image as ImageIcon,
   Link2,
   Maximize2,
-  Minimize2
+  Minimize2,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import { catalogService } from '../services/firestore';
 import { useAuth } from '../contexts/AuthContext';
@@ -346,6 +348,8 @@ export default function Agents() {
   }
 
   const filteredAgents = agents.filter(agent => {
+    if (!isAdmin && agent.status === 'unpublished') return false;
+
     const matchesCategory = activeCategory === 'All' || agent.category === activeCategory;
     const matchesSearch =
       agent.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -361,6 +365,20 @@ export default function Agents() {
   const handleCreate = () => {
     setEditingAgent(null);
     setShowModal(true);
+  };
+
+  const handleTogglePublish = async (agent) => {
+    const newStatus = agent.status === 'unpublished' ? 'published' : 'unpublished';
+    try {
+      setLoading(true);
+      await catalogService.updateAgent(agent.id, { status: newStatus });
+      await fetchData();
+    } catch (err) {
+      console.error(err);
+      alert('Error updating agent status.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleDelete = async (id, name) => {
@@ -448,7 +466,15 @@ export default function Agents() {
           const cat = categories.find(c => c.id === agent.category);
 
           return (
-            <div key={agent.id} className="bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-[0_20px_50px_rgba(0,0,0,0.02)] hover:shadow-xl transition-all group relative overflow-hidden flex flex-col">
+            <div
+              key={agent.id}
+              className={cn(
+                "p-8 rounded-[2.5rem] border transition-all group relative overflow-hidden flex flex-col",
+                agent.status === 'unpublished'
+                  ? "bg-slate-50/50 border-dashed border-slate-300 shadow-none hover:shadow-md hover:border-slate-400 opacity-85 hover:opacity-100"
+                  : "bg-white border-slate-100 shadow-[0_20px_50px_rgba(0,0,0,0.02)] hover:shadow-xl"
+              )}
+            >
               <div className="flex items-start justify-between mb-6">
                 <div className={cn("w-14 h-20 rounded-xl overflow-hidden shadow-lg bg-slate-100 flex items-center justify-center")}>
                   {agent.imageUrl ? (
@@ -460,6 +486,18 @@ export default function Agents() {
                 <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                   {isAdmin && (
                     <>
+                      <button
+                        onClick={() => handleTogglePublish(agent)}
+                        className={cn(
+                          "p-3 rounded-2xl transition-all",
+                          agent.status === 'unpublished'
+                            ? "text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50"
+                            : "text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                        )}
+                        title={agent.status === 'unpublished' ? "Publish Agent" : "Unpublish Agent"}
+                      >
+                        {agent.status === 'unpublished' ? <Eye size={20} /> : <EyeOff size={20} />}
+                      </button>
                       <button
                         onClick={() => handleEdit(agent)}
                         className="p-3 text-slate-400 hover:text-emerald-800 hover:bg-emerald-50 rounded-2xl transition-all"
@@ -480,7 +518,7 @@ export default function Agents() {
               </div>
 
               <div className="flex-1">
-                <div className="flex items-center gap-2 mb-2">
+                <div className="flex items-center gap-2 mb-2 flex-wrap">
                   <span className={cn(
                     "px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border",
                     agent.tier === 'premium' ? "bg-amber-50 text-amber-700 border-amber-100" : "bg-slate-50 text-slate-500 border-slate-100"
@@ -490,6 +528,11 @@ export default function Agents() {
                   {agent.releaseStatus && (
                     <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border bg-rose-50 text-rose-700 border-rose-100">
                       {agent.releaseStatus}
+                    </span>
+                  )}
+                  {agent.status === 'unpublished' && (
+                    <span className="px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border bg-rose-50 text-rose-700 border-rose-100 flex items-center gap-1">
+                      <EyeOff size={10} /> Unpublished
                     </span>
                   )}
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{cat?.label || agent.category}</span>
@@ -550,7 +593,8 @@ function AgentModal({ agent, categories, authApps, authGroups, onClose, onSucces
     requiredAuths: Array.isArray(agent?.requiredAuths) ? agent.requiredAuths : [],
     customActions: Array.isArray(agent?.customActions) ? agent.customActions : [],
     configFields: Array.isArray(agent?.configFields) ? agent.configFields : [],
-    releaseStatus: agent?.releaseStatus || ''
+    releaseStatus: agent?.releaseStatus || '',
+    status: agent?.status || 'published'
   });
   const [imagePreview, setImagePreview] = useState(agent?.imageUrl || '');
   const fileInputRef = React.useRef(null);
@@ -753,6 +797,27 @@ function AgentModal({ agent, categories, authApps, authGroups, onClose, onSucces
                       <option key={c.id} value={c.id}>{c.label}</option>
                     ))}
                   </select>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-[9px] font-black uppercase tracking-widest text-slate-400 ml-1">Publishing Status</label>
+                <div className="flex gap-1 bg-slate-100 p-1 rounded-xl">
+                  {['published', 'unpublished'].map(status => (
+                    <button
+                      key={status}
+                      type="button"
+                      onClick={() => setFormData(prev => ({ ...prev, status }))}
+                      className={cn(
+                        "flex-1 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all",
+                        formData.status === status
+                          ? (status === 'published' ? "bg-white text-emerald-800 shadow-sm" : "bg-white text-rose-600 shadow-sm")
+                          : "text-slate-500 hover:text-slate-700"
+                      )}
+                    >
+                      {status}
+                    </button>
+                  ))}
                 </div>
               </div>
 
