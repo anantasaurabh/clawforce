@@ -112,6 +112,7 @@ export default function AgentDetails() {
   const [authResult, setAuthResult] = useState(null);
   const [userAuthorizations, setUserAuthorizations] = useState({});
   const [authApps, setAuthApps] = useState([]);
+  const [authorizationsLoaded, setAuthorizationsLoaded] = useState(false);
 
   // Deployment Modal State
   const [showDeployModal, setShowDeployModal] = useState(false);
@@ -133,15 +134,19 @@ export default function AgentDetails() {
     return false;
   });
 
-  const isAuthConfigured = missingAuths.length === 0;
+  const isAuthConfigured = authorizationsLoaded ? (missingAuths.length === 0) : true;
   const isConfigured = isAuthConfigured;
   const [showAuthModal, setShowAuthModal] = useState(false);
 
   useEffect(() => {
-    if (agent && !isAuthConfigured) {
-      setShowAuthModal(true);
+    if (!loading && authorizationsLoaded && agent) {
+      if (!isAuthConfigured) {
+        setShowAuthModal(true);
+      } else {
+        setShowAuthModal(false);
+      }
     }
-  }, [agent, isAuthConfigured]);
+  }, [agent, isAuthConfigured, loading, authorizationsLoaded]);
 
   // Performance Dashboard State
   const [metrics, setMetrics] = useState(null);
@@ -411,8 +416,10 @@ export default function AgentDetails() {
         authsMap[doc.id] = doc.data();
       });
       setUserAuthorizations(authsMap);
+      setAuthorizationsLoaded(true);
     }, (err) => {
       console.warn('Authorizations listener error:', err);
+      setAuthorizationsLoaded(true);
     });
 
     return () => unsubscribe();
