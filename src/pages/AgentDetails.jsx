@@ -793,129 +793,135 @@ export default function AgentDetails() {
 
       {/* Filter Bar outside the card directly on the backdrop */}
       <div className="space-y-4">
-        <div className="flex items-center justify-end gap-4 px-2">
+        <div className="flex items-center justify-between gap-4 px-2 w-full">
           {activeTab === 'performance' && agent?.requiredAuths?.length > 0 && (
-            <div className="flex flex-col md:flex-row items-center gap-3 animate-in fade-in slide-in-from-right-4 duration-500">
-              <div className="relative group">
-                <BarChart3 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-brand-primary transition-colors" size={12} />
-                <select
-                  value={selectedProvider}
-                  onChange={(e) => { setSelectedProvider(e.target.value); setSelectedTargetId(''); }}
-                  className="pl-8 pr-8 py-2 bg-slate-50 border border-slate-100 rounded-lg text-[10px] font-black uppercase tracking-widest text-slate-700 focus:outline-none focus:ring-4 focus:ring-brand-primary/5 focus:border-brand-primary/20 transition-all cursor-pointer appearance-none min-w-[180px]"
-                  style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`, backgroundRepeat: 'no-repeat', backgroundPosition: 'right 0.5rem center', backgroundSize: '0.75rem' }}
-                >
-                  {agent.requiredAuths.map(id => {
-                    const p = authApps.find(app => app.id === id);
-                    return <option key={id} value={id}>{p?.name || id}</option>
-                  })}
-                </select>
-              </div>
-
-              {(() => {
-                const creds = userAuthorizations[selectedProvider]?.credentials || {};
-                let subAccounts = [];
-                try {
-                  if (selectedProvider === 'linkedin_social') {
-                    if (creds.LINKEDIN_PAGE_URN) {
-                      subAccounts = JSON.parse(creds.LINKEDIN_PAGE_URN).map(org => ({ id: org.urn || `urn:li:organization:${org.id}`, name: org.name }));
-                    }
-                    if (creds.LINKEDIN_PERSONAL_INFO) {
-                      const personal = JSON.parse(creds.LINKEDIN_PERSONAL_INFO);
-                      if (personal.length > 0) {
-                        subAccounts = [{ id: personal[0].urn, name: `Personal Profile (${personal[0].name})` }, ...subAccounts];
-                      }
-                    }
-                  } else if (selectedProvider === 'facebook' && creds.FACEBOOK_PAGE_LIST) {
-                    subAccounts = JSON.parse(creds.FACEBOOK_PAGE_LIST).map(page => ({ id: page.id, name: page.name }));
-                  } else if (selectedProvider === 'instagram' && creds.INSTAGRAM_PAGE_LIST) {
-                    subAccounts = JSON.parse(creds.INSTAGRAM_PAGE_LIST).map(ig => ({ id: ig.id, name: ig.username || ig.name }));
-                  }
-                } catch (e) { }
-
-                if (subAccounts.length === 0) return null;
-
-                return (
-                  <div className="relative group animate-in fade-in slide-in-from-left-2 duration-300">
-                    <select
-                      value={selectedTargetId}
-                      onChange={(e) => setSelectedTargetId(e.target.value)}
-                      className="pl-4 pr-8 py-2 bg-slate-50 border border-slate-100 rounded-lg text-[10px] font-black uppercase tracking-widest text-slate-700 focus:outline-none focus:ring-4 focus:ring-brand-primary/5 focus:border-brand-primary/20 transition-all cursor-pointer appearance-none min-w-[180px]"
-                      style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`, backgroundRepeat: 'no-repeat', backgroundPosition: 'right 0.5rem center', backgroundSize: '0.75rem' }}
-                    >
-                      {subAccounts.map(sub => (
-                        <option key={sub.id} value={sub.id}>{sub.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                );
-              })()}
-
-              <div className="flex items-center gap-2">
+            <div className="w-full flex flex-col md:flex-row md:items-center justify-between gap-4 animate-in fade-in slide-in-from-right-4 duration-500">
+              {/* Left Group: Selectors */}
+              <div className="flex flex-wrap items-center gap-3">
                 <div className="relative group">
-                  <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-brand-primary transition-colors" size={12} />
+                  <BarChart3 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-brand-primary transition-colors" size={12} />
                   <select
-                    value={timeRange}
-                    onChange={(e) => setTimeRange(e.target.value)}
-                    className="pl-8 pr-8 py-2 bg-slate-50 border border-slate-100 rounded-lg text-[10px] font-black uppercase tracking-widest text-slate-700 focus:outline-none focus:ring-4 focus:ring-brand-primary/5 focus:border-brand-primary/20 transition-all cursor-pointer appearance-none min-w-[140px]"
+                    value={selectedProvider}
+                    onChange={(e) => { setSelectedProvider(e.target.value); setSelectedTargetId(''); }}
+                    className="pl-8 pr-8 py-2 bg-slate-50 border border-slate-100 rounded-lg text-[10px] font-black uppercase tracking-widest text-slate-700 focus:outline-none focus:ring-4 focus:ring-brand-primary/5 focus:border-brand-primary/20 transition-all cursor-pointer appearance-none min-w-[180px]"
                     style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`, backgroundRepeat: 'no-repeat', backgroundPosition: 'right 0.5rem center', backgroundSize: '0.75rem' }}
                   >
-                    <option value="7d">Last 7 Days</option>
-                    <option value="30d">Last 30 Days</option>
-                    <option value="90d">Last 90 Days</option>
-                    <option value="custom">Custom Range</option>
+                    {agent.requiredAuths.map(id => {
+                      const p = authApps.find(app => app.id === id);
+                      return <option key={id} value={id}>{p?.name || id}</option>
+                    })}
                   </select>
                 </div>
 
-                {timeRange === 'custom' && (
-                  <div className="flex flex-col gap-1.5 animate-in fade-in slide-in-from-left-2 duration-300">
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="date"
-                        value={startDate}
-                        max={new Date().toISOString().split('T')[0]}
-                        min={new Date(Date.now() - 365 * 2 * 86400 * 1000).toISOString().split('T')[0]}
-                        onChange={(e) => setStartDate(e.target.value)}
-                        className="px-3 py-2 bg-slate-50 border border-slate-100 rounded-lg text-[10px] font-black uppercase text-slate-700 focus:outline-none focus:ring-4 focus:ring-brand-primary/5 focus:border-brand-primary/20 transition-all cursor-pointer"
-                      />
-                      <span className="text-slate-300 text-[10px] font-black">TO</span>
-                      <input
-                        type="date"
-                        value={endDate}
-                        max={new Date().toISOString().split('T')[0]}
-                        min={new Date(Date.now() - 365 * 2 * 86400 * 1000).toISOString().split('T')[0]}
-                        onChange={(e) => setEndDate(e.target.value)}
-                        className="px-3 py-2 bg-slate-50 border border-slate-100 rounded-lg text-[10px] font-black uppercase text-slate-700 focus:outline-none focus:ring-4 focus:ring-brand-primary/5 focus:border-brand-primary/20 transition-all cursor-pointer"
-                      />
+                {(() => {
+                  const creds = userAuthorizations[selectedProvider]?.credentials || {};
+                  let subAccounts = [];
+                  try {
+                    if (selectedProvider === 'linkedin_social') {
+                      if (creds.LINKEDIN_PAGE_URN) {
+                        subAccounts = JSON.parse(creds.LINKEDIN_PAGE_URN).map(org => ({ id: org.urn || `urn:li:organization:${org.id}`, name: org.name }));
+                      }
+                      if (creds.LINKEDIN_PERSONAL_INFO) {
+                        const personal = JSON.parse(creds.LINKEDIN_PERSONAL_INFO);
+                        if (personal.length > 0) {
+                          subAccounts = [{ id: personal[0].urn, name: `Personal Profile (${personal[0].name})` }, ...subAccounts];
+                        }
+                      }
+                    } else if (selectedProvider === 'facebook' && creds.FACEBOOK_PAGE_LIST) {
+                      subAccounts = JSON.parse(creds.FACEBOOK_PAGE_LIST).map(page => ({ id: page.id, name: page.name }));
+                    } else if (selectedProvider === 'instagram' && creds.INSTAGRAM_PAGE_LIST) {
+                      subAccounts = JSON.parse(creds.INSTAGRAM_PAGE_LIST).map(ig => ({ id: ig.id, name: ig.username || ig.name }));
+                    }
+                  } catch (e) { }
+
+                  if (subAccounts.length === 0) return null;
+
+                  return (
+                    <div className="relative group animate-in fade-in slide-in-from-left-2 duration-300">
+                      <select
+                        value={selectedTargetId}
+                        onChange={(e) => setSelectedTargetId(e.target.value)}
+                        className="pl-4 pr-8 py-2 bg-slate-50 border border-slate-100 rounded-lg text-[10px] font-black uppercase tracking-widest text-slate-700 focus:outline-none focus:ring-4 focus:ring-brand-primary/5 focus:border-brand-primary/20 transition-all cursor-pointer appearance-none min-w-[180px]"
+                        style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`, backgroundRepeat: 'no-repeat', backgroundPosition: 'right 0.5rem center', backgroundSize: '0.75rem' }}
+                      >
+                        {subAccounts.map(sub => (
+                          <option key={sub.id} value={sub.id}>{sub.name}</option>
+                        ))}
+                      </select>
                     </div>
-                    {dateError && (
-                      <p className="text-[9px] font-black text-rose-500 uppercase tracking-widest leading-none mt-1 animate-in fade-in duration-200">
-                        ⚠️ {dateError}
-                      </p>
-                    )}
+                  );
+                })()}
+
+                <div className="flex items-center gap-2">
+                  <div className="relative group">
+                    <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-brand-primary transition-colors" size={12} />
+                    <select
+                      value={timeRange}
+                      onChange={(e) => setTimeRange(e.target.value)}
+                      className="pl-8 pr-8 py-2 bg-slate-50 border border-slate-100 rounded-lg text-[10px] font-black uppercase tracking-widest text-slate-700 focus:outline-none focus:ring-4 focus:ring-brand-primary/5 focus:border-brand-primary/20 transition-all cursor-pointer appearance-none min-w-[140px]"
+                      style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`, backgroundRepeat: 'no-repeat', backgroundPosition: 'right 0.5rem center', backgroundSize: '0.75rem' }}
+                    >
+                      <option value="7d">Last 7 Days</option>
+                      <option value="30d">Last 30 Days</option>
+                      <option value="90d">Last 90 Days</option>
+                      <option value="custom">Custom Range</option>
+                    </select>
                   </div>
-                )}
+
+                  {timeRange === 'custom' && (
+                    <div className="flex flex-col gap-1.5 animate-in fade-in slide-in-from-left-2 duration-300">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="date"
+                          value={startDate}
+                          max={new Date().toISOString().split('T')[0]}
+                          min={new Date(Date.now() - 365 * 2 * 86400 * 1000).toISOString().split('T')[0]}
+                          onChange={(e) => setStartDate(e.target.value)}
+                          className="px-3 py-2 bg-slate-50 border border-slate-100 rounded-lg text-[10px] font-black uppercase text-slate-700 focus:outline-none focus:ring-4 focus:ring-brand-primary/5 focus:border-brand-primary/20 transition-all cursor-pointer"
+                        />
+                        <span className="text-slate-300 text-[10px] font-black">TO</span>
+                        <input
+                          type="date"
+                          value={endDate}
+                          max={new Date().toISOString().split('T')[0]}
+                          min={new Date(Date.now() - 365 * 2 * 86400 * 1000).toISOString().split('T')[0]}
+                          onChange={(e) => setEndDate(e.target.value)}
+                          className="px-3 py-2 bg-slate-50 border border-slate-100 rounded-lg text-[10px] font-black uppercase text-slate-700 focus:outline-none focus:ring-4 focus:ring-brand-primary/5 focus:border-brand-primary/20 transition-all cursor-pointer"
+                        />
+                      </div>
+                      {dateError && (
+                        <p className="text-[9px] font-black text-rose-500 uppercase tracking-widest leading-none mt-1 animate-in fade-in duration-200">
+                          ⚠️ {dateError}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
 
-              {metrics?.lastFetched && (
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest whitespace-nowrap md:inline hidden select-none animate-in fade-in duration-300">
-                  Last fetched: {formatLastFetched(metrics.lastFetched)}
-                </span>
-              )}
+              {/* Right Group: Last Fetched Status & Refresh Button */}
+              <div className="flex items-center gap-3 shrink-0 ml-auto md:ml-0">
+                {metrics?.lastFetched && (
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest whitespace-nowrap md:inline hidden select-none animate-in fade-in duration-300">
+                    Last fetched: {formatLastFetched(metrics.lastFetched)}
+                  </span>
+                )}
 
-              <button
-                onClick={() => fetchMetrics(true)}
-                disabled={loadingMetrics}
-                className="pl-3 pr-4 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-100 rounded-lg text-[10px] font-black uppercase tracking-widest text-slate-700 focus:outline-none focus:ring-4 focus:ring-brand-primary/5 focus:border-brand-primary/20 transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50 select-none shadow-sm hover:scale-[1.02]"
-                title="Fetch fresh data"
-              >
-                <RefreshCw size={12} className={cn("transition-transform", loadingMetrics && "animate-spin")} />
-                <span>Fetch Now</span>
-              </button>
+                <button
+                  onClick={() => fetchMetrics(true)}
+                  disabled={loadingMetrics}
+                  className="pl-3 pr-4 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-100 rounded-lg text-[10px] font-black uppercase tracking-widest text-slate-700 focus:outline-none focus:ring-4 focus:ring-brand-primary/5 focus:border-brand-primary/20 transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50 select-none shadow-sm hover:scale-[1.02]"
+                  title="Fetch fresh data"
+                >
+                  <RefreshCw size={12} className={cn("transition-transform", loadingMetrics && "animate-spin")} />
+                  <span>Fetch Now</span>
+                </button>
+              </div>
             </div>
           )}
 
           {activeTab === 'history' && (
-            <div className="flex flex-col md:flex-row items-center gap-2 animate-in fade-in duration-300">
+            <div className="flex flex-col md:flex-row items-center gap-2 animate-in fade-in duration-300 ml-auto">
               <div className="relative group w-full max-w-sm">
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-brand-primary transition-colors" size={14} />
                 <input
