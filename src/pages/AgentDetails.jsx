@@ -644,7 +644,30 @@ export default function AgentDetails() {
               </div>
             </div>
 
-            <div className="pt-4 flex flex-wrap items-center justify-center md:justify-start gap-4">
+            <div className="pt-4 flex flex-wrap items-center justify-center md:justify-start gap-6">
+              <button
+                onClick={() => setActiveTab('performance')}
+                className={cn(
+                  "text-xs uppercase transition-all flex items-center justify-center gap-2 font-bold pb-1.5 border-b-2",
+                  activeTab === 'performance' ? "text-slate-900 border-slate-900" : "text-black/50 border-transparent hover:text-black/90"
+                )}
+              >
+                <BarChart3 size={16} />
+                Performance
+              </button>
+              <button
+                onClick={() => setActiveTab('history')}
+                className={cn(
+                  "text-xs uppercase transition-all flex items-center justify-center gap-2 font-bold pb-1.5 border-b-2",
+                  activeTab === 'history' ? "text-slate-900 border-slate-900" : "text-black/50 border-transparent hover:text-black/90"
+                )}
+              >
+                <History size={16} />
+                Tasks
+              </button>
+
+              <div className="h-4 w-px bg-slate-200 self-center" />
+
               <div className="relative" ref={humanControlsRef}>
                 <button
                   onClick={() => setShowHumanControls(!showHumanControls)}
@@ -770,27 +793,7 @@ export default function AgentDetails() {
 
       {/* Main Content Tabs */}
       <div ref={tabsRef} className="bg-white rounded-2xl border border-slate-100 shadow-[0_20px_50px_rgba(0,0,0,0.02)] overflow-hidden">
-        <div className="border-b border-slate-50 px-10 pt-8 flex items-end justify-between gap-10">
-          <div className="flex gap-10">
-            <button
-              onClick={() => setActiveTab('performance')}
-              className={cn(
-                "pb-6 text-sm font-black uppercase tracking-widest transition-all border-b-2",
-                activeTab === 'performance' ? "text-slate-900 border-slate-900" : "text-slate-400 border-transparent hover:text-slate-600"
-              )}
-            >
-              Performance
-            </button>
-            <button
-              onClick={() => setActiveTab('history')}
-              className={cn(
-                "pb-6 text-sm font-black uppercase tracking-widest transition-all border-b-2",
-                activeTab === 'history' ? "text-slate-900 border-slate-900" : "text-slate-400 border-transparent hover:text-slate-600"
-              )}
-            >
-              Tasks
-            </button>
-          </div>
+        <div className="border-b border-slate-50 px-10 pt-8 flex items-end justify-end gap-10">
 
           <div className="flex items-center gap-4 pb-6">
             {activeTab === 'performance' && agent?.requiredAuths?.length > 0 && (
