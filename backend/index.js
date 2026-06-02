@@ -1521,7 +1521,7 @@ app.post('/api/missions/save-analytics-by-task', async (req, res) => {
 
 app.get('/metrics/:provider', async (req, res) => {
   const { provider } = req.params;
-  const { timeRange, targetId, userId, startDate, endDate } = req.query;
+  const { timeRange, targetId, userId, startDate, endDate, force } = req.query;
 
   try {
     const performanceLogic = PERFORMANCE[provider];
@@ -1529,7 +1529,59 @@ app.get('/metrics/:provider', async (req, res) => {
       return res.status(404).json({ error: `Performance tracking not implemented for ${provider}` });
     }
 
+    // Generate unique user-scoped cache key
+    const cacheKey = crypto.createHash('sha256').update(JSON.stringify({
+      provider,
+      timeRange: timeRange || '',
+      targetId: targetId || '',
+      userId: userId || '',
+      startDate: startDate || '',
+      endDate: endDate || ''
+    })).digest('hex');
+
+    const cacheRef = db.collection('artifacts/clwhq-001/metricsCache').doc(cacheKey);
+
+    // 2-hour cache expiration check
+    const CACHE_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
+
+    if (force !== 'true') {
+      const cachedDoc = await cacheRef.get();
+      if (cachedDoc.exists) {
+        const cacheData = cachedDoc.data();
+        const age = Date.now() - (cacheData.lastFetched || 0);
+        if (age < CACHE_TTL_MS) {
+          console.log(`[Metrics] Serving cached metrics for ${provider} (key: ${cacheKey}, age: ${Math.round(age / 1000)}s)`);
+          return res.json({
+            ...cacheData.metrics,
+            lastFetched: cacheData.lastFetched,
+            isCached: true
+          });
+        }
+      }
+    }
+
+    console.log(`[Metrics] Fetching live metrics for ${provider} (force: ${force === 'true'})`);
     const metrics = await performanceLogic.fetchMetrics(timeRange, targetId, userId, db, startDate, endDate);
+
+    if (metrics && !metrics.error) {
+      const lastFetched = Date.now();
+      await cacheRef.set({
+        metrics,
+        lastFetched,
+        provider,
+        timeRange: timeRange || '',
+        targetId: targetId || '',
+        userId: userId || '',
+        startDate: startDate || '',
+        endDate: endDate || '',
+        updatedAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+      return res.json({
+        ...metrics,
+        lastFetched,
+        isCached: false
+      });
+    }
 
     res.json(metrics);
   } catch (err) {

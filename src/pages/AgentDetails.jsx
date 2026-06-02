@@ -83,6 +83,17 @@ function renderContentWithLinks(content) {
   });
 }
 
+function formatLastFetched(timestamp) {
+  if (!timestamp) return '';
+  const diffMs = Date.now() - timestamp;
+  const diffMins = Math.floor(diffMs / 60000);
+  if (diffMins < 1) return 'just now';
+  if (diffMins < 60) return `${diffMins}m ago`;
+  const diffHours = Math.floor(diffMins / 60);
+  if (diffHours < 24) return `${diffHours}h ago`;
+  return new Date(timestamp).toLocaleDateString();
+}
+
 export default function AgentDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -141,6 +152,14 @@ export default function AgentDetails() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [dateError, setDateError] = useState('');
+
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setTick(t => t + 1);
+    }, 30000);
+    return () => clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     if (timeRange === 'custom') {
@@ -231,7 +250,7 @@ export default function AgentDetails() {
     }
   }, [selectedProvider, selectedTargetId, timeRange, activeTab, startDate, endDate, userAuthorizations]);
 
-  async function fetchMetrics() {
+  async function fetchMetrics(force = false) {
     try {
       setLoadingMetrics(true);
       setMetrics(null);
@@ -241,6 +260,9 @@ export default function AgentDetails() {
       }
       if (timeRange === 'custom') {
         url += `&startDate=${startDate}&endDate=${endDate}`;
+      }
+      if (force) {
+        url += `&force=true`;
       }
       const res = await fetch(url);
       if (!res.ok) throw new Error('Failed to fetch metrics');
@@ -872,6 +894,22 @@ export default function AgentDetails() {
                     </div>
                   )}
                 </div>
+
+                {metrics?.lastFetched && (
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest whitespace-nowrap md:inline hidden select-none animate-in fade-in duration-300">
+                    Last fetched: {formatLastFetched(metrics.lastFetched)}
+                  </span>
+                )}
+
+                <button
+                  onClick={() => fetchMetrics(true)}
+                  disabled={loadingMetrics}
+                  className="pl-3 pr-4 py-2 bg-slate-50 hover:bg-slate-100 border border-slate-100 rounded-lg text-[10px] font-black uppercase tracking-widest text-slate-700 focus:outline-none focus:ring-4 focus:ring-brand-primary/5 focus:border-brand-primary/20 transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50 select-none shadow-sm hover:scale-[1.02]"
+                  title="Fetch fresh data"
+                >
+                  <RefreshCw size={12} className={cn("transition-transform", loadingMetrics && "animate-spin")} />
+                  <span>Fetch Now</span>
+                </button>
               </div>
             )}
 

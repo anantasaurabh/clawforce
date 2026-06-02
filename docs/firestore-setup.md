@@ -131,3 +131,20 @@ Stores high-level user-specific state.
     * `credentials`: (map) OAuth tokens (access, refresh), expires_at, URNs.
     * `authMetadata`: (map) `{ provider, lastAuth }`.
     * `updatedAt`: (timestamp).
+
+---
+
+## **4. Performance Metrics Cache (`metricsCache/`)**
+
+* **Path:** `/artifacts/clwhq-001/metricsCache/`
+* **Document ID:** SHA-256 hash of `{provider, timeRange, targetId, userId, startDate, endDate}`
+* **Fields:**
+    * `metrics`: (map) The cached metrics payload returned by the provider.
+    * `lastFetched`: (number) Epoch timestamp in milliseconds indicating when the metrics were fetched from the Graph/REST API.
+    * `provider`: (string) The provider ID (e.g. `facebook`, `linkedin_social`).
+    * `userId`: (string) The UID of the user who requested the metrics.
+    * `targetId`: (string) Optional. The specific sub-account or page ID.
+    * `timeRange`: (string) e.g. `7d`, `30d`, `90d`, `custom`.
+    * `startDate`: (string) Optional. Custom range start date.
+    * `endDate`: (string) Optional. Custom range end date.
+
