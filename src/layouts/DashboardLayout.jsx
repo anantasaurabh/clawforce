@@ -4,6 +4,7 @@ import { catalogService } from '../services/firestore';
 import { useAuth } from '../contexts/AuthContext';
 import ProfileModal from '../components/ProfileModal';
 import GlobalAlert from '../components/GlobalAlert';
+import OnboardingChat from '../components/OnboardingChat';
 import {
   LayoutDashboard,
   Users,
@@ -325,6 +326,7 @@ export default function DashboardLayout() {
         {/* Page Content */}
         <div className="flex-1 overflow-y-auto pt-0 bg-[#F8FAFC]">
           <GlobalAlert />
+          <OnboardingChat />
           <div className="flex px-10 pb-2">
             <Outlet />
           </div>

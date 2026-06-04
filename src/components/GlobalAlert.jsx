@@ -42,23 +42,7 @@ export default function GlobalAlert() {
     if (!currentUser) return;
 
     const checkData = (data) => {
-      setAlerts(prev => {
-        const otherAlerts = prev.filter(a => a.id !== 'icp-warning');
-        if (!data.companyInfo || !data.icp) {
-          return [
-            ...otherAlerts,
-            {
-              id: 'icp-warning',
-              type: 'warning',
-              title: 'Company Identity Missing',
-              message: 'Please complete your company information and generate an Ideal Customer Profile (ICP) for better agent performance.',
-              link: '/settings#my-company',
-              linkText: 'Configure Identity'
-            }
-          ];
-        }
-        return otherAlerts;
-      });
+      setAlerts(prev => prev.filter(a => a.id !== 'icp-warning'));
     };
 
     // Real-time listener for ICP status
