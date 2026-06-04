@@ -18,7 +18,7 @@ This document provides a concise overview of the Clawforce HQ project architectu
     - Provides authorization services for agents.
     - Serves as the bridge between the **Runner** and the **Frontend**.
     - Handles complex logic like cron scheduling for social media posts.
-- **Key Files**: `backend/server.js`, `backend/cron-scheduler.js`.
+- **Key Files**: `backend/server.js`, `taskforce/execute-scheduled-tasks.js`.
 
 ### III. Runner (`/runner`)
 - **Role**: The execution engine that interacts with the AI framework.
