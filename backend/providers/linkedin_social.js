@@ -20,13 +20,18 @@ export default {
       'LinkedIn-Version': '202505'
     };
 
-    // Use /rest/me for versioned API
-    const meRes = await axios.get('https://api.linkedin.com/rest/me', { headers });
+    const meHeaders = {
+      Authorization: `Bearer ${accessToken}`,
+      'X-Restli-Protocol-Version': '2.0.0'
+    };
+
+    // Use /v2/me for member profile retrieval (works with r_basicprofile scope)
+    const meRes = await axios.get('https://api.linkedin.com/v2/me', { headers: meHeaders });
     const meData = meRes.data;
     const memberId = meData.id;
 
-    const firstName = meData.firstName?.localized?.en_US || '';
-    const lastName = meData.lastName?.localized?.en_US || '';
+    const firstName = meData.localizedFirstName || meData.firstName?.localized?.en_US || '';
+    const lastName = meData.localizedLastName || meData.lastName?.localized?.en_US || '';
     const personalName = `${firstName} ${lastName}`.trim() || 'Personal Profile';
     const personalUrn = `urn:li:person:${memberId}`;
 
