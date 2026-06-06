@@ -17,7 +17,7 @@ export default {
     const headers = {
       Authorization: `Bearer ${accessToken}`,
       'X-Restli-Protocol-Version': '2.0.0',
-      'LinkedIn-Version': '202505'
+      'LinkedIn-Version': '202605'
     };
 
     const meHeaders = {

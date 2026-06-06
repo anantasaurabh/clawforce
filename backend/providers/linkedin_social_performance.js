@@ -30,7 +30,7 @@ export async function fetchMetrics(timeRange, targetId, userId, db) {
     const headers = {
       Authorization: `Bearer ${token}`,
       'X-Restli-Protocol-Version': '2.0.0',
-      'LinkedIn-Version': '202505'
+      'LinkedIn-Version': '202605'
     };
 
     const days = timeRange === '30d' ? 30 : (timeRange === '90d' ? 90 : 7);
