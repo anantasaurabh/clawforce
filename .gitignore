@@ -35,3 +35,4 @@ trello-*
 trello*
 .agents
 migrations
+taskforce/ecosystem.config.cjs
